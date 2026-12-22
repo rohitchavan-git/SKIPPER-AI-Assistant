@@ -152,6 +152,28 @@ PHRASES: dict[str, dict[str, str]] = {
         "mr": "माफ करा {title}, माझ्या मेंदूशी संपर्क तुटला. {error}",
         "hinglish": "Sorry {title}, mere brain se connection toot gaya. {error}",
     },
+    # her greeting when she starts: {hello} is one of the three below
+    "hello_morning": {"en": "Good morning", "hi": "सुप्रभात", "mr": "सुप्रभात", "hinglish": "Good morning"},
+    "hello_afternoon": {"en": "Good afternoon", "hi": "नमस्ते", "mr": "नमस्कार", "hinglish": "Good afternoon"},
+    "hello_evening": {"en": "Good evening", "hi": "शुभ संध्या", "mr": "शुभ संध्याकाळ", "hinglish": "Good evening"},
+    "greet_1": {
+        "en": "{hello}, {title}. {name} online.",
+        "hi": "{hello}, {title}। {name} ऑनलाइन है।",
+        "mr": "{hello}, {title}. {name} ऑनलाइन आहे.",
+        "hinglish": "{hello}, {title}. {name} online hai.",
+    },
+    "greet_2": {
+        "en": "{name} here. What do you need, {title}?",
+        "hi": "मैं {name}, हाज़िर हूँ। बताइए {title}, क्या करना है?",
+        "mr": "मी {name}, हजर आहे. सांगा {title}, काय करायचं?",
+        "hinglish": "{name} haazir hai. Batao {title}, kya karna hai?",
+    },
+    "greet_3": {
+        "en": "{hello}, {title}. All systems ready.",
+        "hi": "{hello}, {title}। सारे सिस्टम तैयार हैं।",
+        "mr": "{hello}, {title}. सगळ्या सिस्टिम्स तयार आहेत.",
+        "hinglish": "{hello}, {title}. Saare systems ready hain.",
+    },
     "no_brain": {
         "en": "Sorry {title}, I can't reach my brain right now.",
         "hi": "माफ़ कीजिए {title}, अभी मेरा दिमाग़ से संपर्क नहीं हो पा रहा।",

@@ -279,3 +279,56 @@ def test_listening_loads_the_speech_model_while_she_says_hello():
     _warm_up(SlowEars(), Console("Friday"))
     assert loaded.wait(2)
     _warm_up(object(), Console("Friday"))  # engines with nothing to load: nothing happens
+
+
+# ---- her greeting ------------------------------------------------------------------
+
+def _greeting(tmp_path, language, monkeypatch, hour=19):
+    import time as _time
+
+    from friday.assistant import Assistant
+    from friday.config import Config
+
+    real = _time.localtime
+    monkeypatch.setattr(_time, "localtime", lambda *a: _time.struct_time(real()[:3] + (hour,) + real()[4:]))
+    a = Assistant.__new__(Assistant)
+    a.cfg = Config(home=tmp_path, language=language)
+    return {a.greeting() for _ in range(60)}
+
+
+def test_she_greets_you_in_hinglish(tmp_path, monkeypatch):
+    said = _greeting(tmp_path, "hinglish", monkeypatch)
+    assert said == {"Good evening, Boss. Friday online hai.", "Friday haazir hai. Batao Boss, kya karna hai?",
+                    "Good evening, Boss. Saare systems ready hain."}
+
+
+def test_she_greets_you_in_hindi_and_marathi(tmp_path, monkeypatch):
+    assert "सुप्रभात, Boss। Friday ऑनलाइन है।" in _greeting(tmp_path, "hi", monkeypatch, hour=8)
+    assert "शुभ संध्याकाळ, Boss. Friday ऑनलाइन आहे." in _greeting(tmp_path, "mr", monkeypatch)
+
+
+def test_on_auto_or_another_language_she_greets_in_english(tmp_path, monkeypatch):
+    assert "Good afternoon, Boss. Friday online." in _greeting(tmp_path, "", monkeypatch, hour=14)
+    assert "Good evening, Boss. All systems ready." in _greeting(tmp_path, "ta", monkeypatch)
+
+
+def test_the_speech_model_loads_from_this_mac_without_the_network(monkeypatch, tmp_path):
+    import sys
+    import types
+
+    from friday.speech.stt import model_folder
+
+    calls = []
+
+    def snapshot_download(repo, local_files_only=False):
+        calls.append(local_files_only)
+        if local_files_only and repo != "cached/model":
+            raise FileNotFoundError("not in the cache")
+        return f"/cache/{repo}"
+
+    monkeypatch.setitem(sys.modules, "huggingface_hub", types.SimpleNamespace(snapshot_download=snapshot_download))
+    assert model_folder("cached/model") == "/cache/cached/model" and calls == [True]  # no network, no output
+    calls.clear()
+    assert model_folder("new/model") == "/cache/new/model" and calls == [True, False]  # the first time: download
+    calls.clear()
+    assert model_folder(str(tmp_path)) == str(tmp_path) and calls == []  # a folder of your own
