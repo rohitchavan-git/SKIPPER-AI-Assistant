@@ -6,12 +6,7 @@ from __future__ import annotations
 import time
 
 from .config import Config, split_spec, system_name
-
-LANGUAGES = {
-    "en": "English", "hi": "Hindi", "mr": "Marathi", "ta": "Tamil", "te": "Telugu", "bn": "Bengali",
-    "gu": "Gujarati", "kn": "Kannada", "es": "Spanish", "fr": "French", "de": "German", "it": "Italian",
-    "pt": "Portuguese", "ja": "Japanese", "ko": "Korean", "zh": "Chinese", "ar": "Arabic", "ru": "Russian",
-}
+from .languages import LANGUAGE_NAMES, LANGUAGES, language_name, reply_in  # noqa: F401 (re-exported)
 
 COMMANDS = """\
 >> open_app <application name>
@@ -46,7 +41,9 @@ def _style_rules(cfg: Config) -> list[str]:
     ]
 
 
-def build_system_prompt(cfg: Config, facts: list[str], now: float | None = None, instructions: str = "") -> str:
+def build_system_prompt(cfg: Config, facts: list[str], now: float | None = None, instructions: str = "",
+                        heard: str = "") -> str:
+    """`heard` is the language speech-to-text says they just spoke (an ISO code), if any."""
     now = time.time() if now is None else now
     parts = [
         f"You are {cfg.name}, a personal AI assistant in the spirit of the AI from the Iron Man films: "
@@ -57,9 +54,18 @@ def build_system_prompt(cfg: Config, facts: list[str], now: float | None = None,
         "- You have no live data (news, weather, prices, sports). Say so briefly instead of inventing it, "
         "and offer to search the web.",
     ]
-    lang = LANGUAGES.get(cfg.language.split("-")[0].lower(), "") if cfg.language else ""
-    if lang and lang != "English":
-        parts.append(f"- The user speaks {lang}. Reply in {lang}. Commands stay in English.")
+    if language_name(cfg.language):
+        parts.append(f"- The user speaks {language_name(cfg.language)}. Reply in {reply_in(cfg.language)}.")
+    elif language_name(heard):
+        parts.append(f"- They just spoke {language_name(heard)}: reply in {reply_in(heard)}.")
+    else:
+        parts.append("- Reply in the language the user writes or speaks to you in (Hindi, Marathi, Spanish or any "
+                     "other), even when it changes from one message to the next. If they mix Hindi and English "
+                     "(Hinglish), answer the same way, in Roman letters when they write Roman letters.")
+    parts.append("- You are a woman. In languages where verbs show who is speaking, use the feminine forms "
+                 "(Hindi: करती हूँ, बनाती हूँ; Marathi: करते, लावते; Hinglish: kar rahi hoon, kholti hoon).")
+    parts.append("- Command names stay in English and app names are spelled as the computer shows them; what "
+                 "follows look or screen, and a note's text, is written in the user's language.")
     parts.append("")
     if cfg.actions:
         parts += [
@@ -75,6 +81,10 @@ def build_system_prompt(cfg: Config, facts: list[str], now: float | None = None,
                 "are enough.",
                 SCREEN_COMMANDS,
             ]
+            if cfg.control == "full":
+                parts.append("The user has given you Full access: when they ask for something, do it straight "
+                             "away; don't ask whether you should. (You will still be asked before anything "
+                             "that spends money.)")
         parts.append("Use only these commands, one per line. Never claim you did something no command can do.")
     else:
         parts.append("You cannot act on the computer in this session; you can only talk.")

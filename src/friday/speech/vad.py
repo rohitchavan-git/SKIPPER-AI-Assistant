@@ -6,6 +6,11 @@ quickly down, slowly up, so a fan or hum is learned and ignored. An
 utterance opens after `start_ms` of speech, keeps `preroll_ms` of audio from
 before it opened (so the first syllable is not clipped) and closes after
 `hangover_ms` of quiet. Works on 16-bit mono PCM.
+
+With `offers` on, it also hands out what has been said so far, before you finish: ("so_far", audio)
+at each pause of `pause_ms` inside an utterance, and once after `first_offer_ms` of talking without
+one. `spoken_ms` says how much speech the utterance (or the one just ended) holds, so a reading of
+an offer can stand in for the whole when nothing was said after it (speech/live.py).
 """
 
 from __future__ import annotations
@@ -37,6 +42,12 @@ class EnergyVAD:
     max_utterance_s: float = 25.0
     noise_db: float = -60.0
     boost_db: float = 0.0  # extra margin, e.g. while she is talking (barge-in)
+    offers: bool = False  # hand out ("so_far", audio) while you are still talking
+    pause_ms: float = 300.0
+    first_offer_ms: float = 1600.0
+    spoken_ms: float = 0.0  # speech in the current utterance, or in the one that just ended
+    _offered: bool = False  # this utterance has had an offer already
+    paused: bool = False  # you are pausing, and the offer for this pause was made
     _active: bool = False
     _voiced_ms: float = 0.0
     _silent_ms: float = 0.0
@@ -50,6 +61,13 @@ class EnergyVAD:
         self._voiced_ms = self._silent_ms = self._utter_ms = self._pre_ms = 0.0
         self._buf = bytearray()
         self._pre.clear()
+
+    def take(self) -> bytes:
+        """What has been said so far if speech has started (b"" if not), and start over. For when
+        you say you're done before the pause that would end the sentence."""
+        pcm = bytes(self._buf) if self._active else b""
+        self.reset()
+        return pcm
 
     @property
     def active(self) -> bool:
@@ -79,6 +97,8 @@ class EnergyVAD:
             self._voiced_ms = self._voiced_ms + ms if voiced else 0.0
             if self._voiced_ms >= self.start_ms:
                 self._active = True
+                self.spoken_ms = self._voiced_ms
+                self._offered = self.paused = False
                 self._buf = bytearray(b"".join(self._pre))
                 self._utter_ms = self._pre_ms
                 self._pre.clear()
@@ -88,7 +108,19 @@ class EnergyVAD:
             return events
         self._buf += pcm
         self._utter_ms += ms
-        self._silent_ms = 0.0 if voiced else self._silent_ms + ms
+        if voiced:
+            self._silent_ms = 0.0
+            self.spoken_ms += ms
+            self.paused = False
+        else:
+            self._silent_ms += ms
+        if self.offers and self._silent_ms < self.hangover_ms:
+            pause = not self.paused and self._silent_ms >= self.pause_ms
+            first = not self._offered and voiced and self.spoken_ms >= self.first_offer_ms
+            if pause or first:
+                self.paused = self.paused or pause
+                self._offered = True
+                events.append(("so_far", bytes(self._buf)))
         if self._silent_ms >= self.hangover_ms or self._utter_ms >= self.max_utterance_s * 1000:
             speech_ms = self._utter_ms - self._silent_ms
             utterance = bytes(self._buf)

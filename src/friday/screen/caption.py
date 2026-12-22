@@ -130,6 +130,24 @@ def render(text: str, name: str = "FRIDAY", scale: int = 2):
     return img, w_pt, h_pt
 
 
+def render_png(text: str, name: str = "FRIDAY") -> tuple[bytes, int, int]:
+    """The bubble as PNG bytes: drawn by macOS when it can, so Hindi, Marathi and every other
+    script come out right (see drawing.py), else by Pillow. Returns (png, width_pt, height_pt)."""
+    from . import drawing
+
+    if drawing.available():
+        try:
+            return drawing.caption_png(text, name, WIDTH_PT, MAX_LINES, ACCENT)
+        except Exception:  # never lose a caption over a drawing problem
+            pass
+    import io
+
+    img, w_pt, h_pt = render(text, name)
+    out = io.BytesIO()
+    img.save(out, "PNG")
+    return out.getvalue(), w_pt, h_pt
+
+
 # ---- FRIDAY's side ------------------------------------------------------------
 
 
@@ -186,17 +204,26 @@ class Captions:
 # ---- the helper process -------------------------------------------------------
 
 
-def serve(panel, fd: int, name: str = "FRIDAY", clock=None) -> None:
+def serve(panel, fd: int, name: str = "FRIDAY", clock=None, where=None) -> None:
     """The helper's loop. `panel` shows and hides a picture (appkit.FloatingPanel);
     `fd` is where FRIDAY's JSON lines arrive. When FRIDAY exits (a one-off
     `friday chat "..."` exits as soon as it has replied) the last caption stays
-    up until it has been read, then the helper exits too."""
-    import io
+    up until it has been read, then the helper exits too. `where()` gives the
+    display to show it on (displays.Display); the main one if not given."""
     import os
     import select
     import time
 
+    from .displays import Display
+
     clock = clock or time.monotonic
+
+    def display():
+        try:
+            return where() if where else Display(1, 0.0, 0.0, panel.screen_w, panel.screen_h)
+        except Exception:
+            return Display(1, 0.0, 0.0, panel.screen_w, panel.screen_h)
+
     state = CaptionState()
     buf = b""
     listening = True
@@ -219,11 +246,9 @@ def serve(panel, fd: int, name: str = "FRIDAY", clock=None) -> None:
                     changed = state.add(msg["text"], clock()) or changed
         if state.visible(clock()):
             if changed:
-                img, w_pt, h_pt = render(state.text, name)
-                out = io.BytesIO()
-                img.save(out, "PNG")
-                panel.show(out.getvalue(), (panel.screen_w - w_pt) / 2, panel.screen_h - BOTTOM_PT - h_pt,
-                           w_pt, h_pt)
+                png, w_pt, h_pt = render_png(state.text, name)
+                d = display()  # the display you're on: bottom centre
+                panel.show(png, d.x + (d.w - w_pt) / 2, d.y + d.h - BOTTOM_PT - h_pt, w_pt, h_pt)
                 shown, changed = True, False
         else:
             if shown:
@@ -237,5 +262,7 @@ def serve(panel, fd: int, name: str = "FRIDAY", clock=None) -> None:
 if __name__ == "__main__":  # pragma: no cover - needs a display
     if sys.platform == "darwin":
         from .appkit import FloatingPanel
+        from .displays import pointer_display
 
-        serve(FloatingPanel(), sys.stdin.fileno(), sys.argv[1] if len(sys.argv) > 1 else "FRIDAY")
+        serve(FloatingPanel(), sys.stdin.fileno(), sys.argv[1] if len(sys.argv) > 1 else "FRIDAY",
+              where=pointer_display)

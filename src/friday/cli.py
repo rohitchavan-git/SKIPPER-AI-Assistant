@@ -2,8 +2,10 @@
 
   friday                       hands-free: say "Friday, ..." (falls back to chat without a microphone)
   friday listen [--ptt] [--no-wake] [--barge-in]
+  friday app                   the panel: a floating bar you open with ⌃Space, type or talk to (macOS)
+  friday install-app           make FRIDAY.app, to open her like any Mac app (Spotlight, at login)
   friday chat ["one question"] type to her, she replies on screen
-  friday do "task"             she does it on screen (with --control live; guide mode points)
+  friday do "task"             she does it on screen (with --control live or full; guide mode points)
   friday look ["question"]     she looks at the screen and answers
   friday instructions ["..."]  show or set your standing instructions (--clear to remove)
   friday memory [reset]        show what she remembers, or forget it all
@@ -35,8 +37,9 @@ def _options() -> argparse.ArgumentParser:
                    "openai[:voice] | elevenlabs[:voice id] (spoken) | off (terminal only)")
     g.add_argument("--voice", help="voice name (macOS: Moira, Samantha, Daniel, Rishi...; OpenAI: coral, nova...)")
     g.add_argument("--rate", type=int, help="speaking rate in words per minute (system voice)")
-    g.add_argument("--stt", help="speech to text: openai[:model] | groq[:model] | local[:size]")
-    g.add_argument("--language", help="your language as an ISO code: en, hi, mr, es... (default: auto)")
+    g.add_argument("--stt", help="speech to text: auto (default) | mlx[:turbo|small] (on this Mac, any language) "
+                                 "| openai[:model] | groq[:model] | local[:size]")
+    g.add_argument("--language", help="your language: an ISO code (en, hi, mr, es...) or hinglish (default: auto)")
     g = p.add_argument_group("persona and actions")
     g.add_argument("--name", help="her name (default Friday)")
     g.add_argument("--title", help="what she calls you (default Boss)")
@@ -44,9 +47,13 @@ def _options() -> argparse.ArgumentParser:
     g.add_argument("--no-actions", dest="actions", action="store_false", help="talk only, never touch the computer")
     g.add_argument("--dry-run", dest="dry_run", action="store_true", help="print commands instead of running them")
     g = p.add_argument_group("screen")
-    g.add_argument("--control", choices=["off", "guide", "dry-run", "live"],
-                   help="off | guide: look and point (default) | dry-run: print the first step | live: click and type")
+    g.add_argument("--control", choices=["off", "guide", "dry-run", "live", "full"],
+                   help="off | guide: look and point (default) | dry-run: print the first step | live: click and "
+                        "type, asking before sending or deleting | full: Full access, acts without asking (still "
+                        "asks before spending money)")
     g.add_argument("--mouse-speed", dest="mouse_speed", choices=["fast", "slow"], help="slow: a glide you can follow")
+    g.add_argument("--pointer", choices=["keep", "move"],
+                   help="keep (default): press buttons without moving your pointer, when she can; move: every click moves it")
     return p
 
 
@@ -62,6 +69,8 @@ def build_parser() -> argparse.ArgumentParser:
     listen.add_argument("--ptt", action="store_true", help="push to talk: press Enter, then speak")
     listen.add_argument("--no-wake", dest="wake", action="store_false", help="no wake word: every sentence is for her")
     listen.add_argument("--barge-in", action="store_true", help="talk over her to interrupt (use headphones)")
+    sub.add_parser("app", parents=[opts], help="the panel: open it with ctrl+space, type or talk (macOS)")
+    sub.add_parser("install-app", parents=[opts], help="make ~/Applications/FRIDAY.app (macOS)")
     chat = sub.add_parser("chat", parents=[opts], help="type to her; she replies on screen")
     chat.add_argument("text", nargs="*", help="ask one thing and exit")
     say = sub.add_parser("say", parents=[opts], help="speak some text")
@@ -81,7 +90,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 _FIELDS = ("model", "effort", "tts", "voice", "rate", "stt", "language", "name", "title", "wake_word", "actions",
-           "dry_run", "control", "mouse_speed")
+           "dry_run", "control", "mouse_speed", "pointer")
 
 
 def _config(args: argparse.Namespace) -> Config:
@@ -218,6 +227,24 @@ def cmd_chat(cfg: Config, text: list[str], out: Console) -> int:
     return 0
 
 
+def _warm_up(stt, out: Console) -> None:
+    """Load the speech model in the background while she says hello, so your first command
+    isn't slow (the first time ever, this is also when it downloads, ~460 MB)."""
+    import threading
+
+    load = getattr(stt, "load", None)
+    if load is None:
+        return
+
+    def run() -> None:
+        try:
+            load()
+        except Exception as e:  # she says so when you speak; here, only a note
+            out.warn(f"speech model didn't load yet: {e}")
+
+    threading.Thread(target=run, name="friday-stt-load", daemon=True).start()
+
+
 def cmd_listen(cfg: Config, args: argparse.Namespace, out: Console) -> int:
     from .listen import run_listen
     from .speech.mic import MicUnavailable, Microphone  # noqa: F401
@@ -237,6 +264,7 @@ def cmd_listen(cfg: Config, args: argparse.Namespace, out: Console) -> int:
     assistant, speaker = _make_assistant(cfg, out)
     if assistant is None:
         return 2
+    _warm_up(stt, out)
     try:
         return run_listen(assistant, speaker, stt, cfg, out, wake=getattr(args, "wake", True),
                           ptt=getattr(args, "ptt", False), barge_in=getattr(args, "barge_in", False))
@@ -274,6 +302,23 @@ def cmd_voices() -> int:
     return 0
 
 
+def cmd_install_app(cfg: Config, out: Console) -> int:
+    from .app.bundle import APP_PATH, InstallError, install_app
+
+    try:
+        done = install_app(cfg.home)
+    except InstallError as e:
+        out.error(str(e))
+        return 1
+    for line in done:
+        print(f"  {line}")
+    print(f"FRIDAY.app is in {APP_PATH.parent}. Open it from Spotlight (⌘Space, type FRIDAY) or with:")
+    print(f'  open "{APP_PATH}"')
+    print("The first time, macOS asks to let FRIDAY use the microphone and the screen; for clicking and typing,")
+    print("open ✨ > Permissions… and turn FRIDAY on. ✨ > Start at Login starts her when you log in.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -291,6 +336,12 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_say(cfg, args.text, out)
         if command == "chat":
             return cmd_chat(cfg, args.text, out)
+        if command == "app":
+            from .app.run import run_app
+
+            return run_app(cfg, out)
+        if command == "install-app":
+            return cmd_install_app(cfg, out)
         if command in {"do", "look"}:
             return cmd_screen(cfg, args.text, out, look=command == "look")
         if command == "instructions":

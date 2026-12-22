@@ -1,11 +1,16 @@
 """Rules enforced in code, whatever the model says.
 
-key_risk()   key combinations that quit, close, delete, log out or send: she asks you first
-text_risk()  text she must never type for you (card and ID numbers): refused outright
+key_risk()    key combinations that quit, close, delete, log out or send: she asks you first
+              (with Full access, only for the ones that can't be undone: see FULL_ACCESS_ASKS)
+text_risk()   text she must never type for you (card and ID numbers): refused outright
+money_risk()  words that mean a step spends money: with Full access she still asks first
 
-Clicks on Send, Delete, Pay and similar can't be recognised from pixels yet,
-so for those the model is told to ask first (status "ask"); reading real
-button labels through Accessibility is planned (phase 2).
+button_risk() what clicking a button with this real label does (read through Accessibility,
+              screen/ax.py): send, delete, pay... She asks first unless you already said yes
+              (with Full access, only for money and for what can't be undone)
+
+The model is also told to ask before such clicks (status "ask"); the label check catches it when it
+forgets, and when the button under the click isn't the one it meant.
 """
 
 from __future__ import annotations
@@ -40,6 +45,39 @@ for _combo, _why in [
     _risky(_combo, _why)
 
 
+# With Full access she presses the risky keys above without asking, except these: they can't be
+# undone (or, logging out, they end everything you have open).
+FULL_ACCESS_ASKS = {"delete immediately", "empty the Trash", "log out"}
+
+
+# (pattern, what clicking it does, can it be undone?) for button labels, in English, Hindi and Marathi.
+_BUTTONS = [
+    (r"delete (?:immediately|permanently|forever)|permanently delete|empty (?:the )?(?:trash|bin)|"
+     r"erase|delete (?:my |this |your )?account|factory reset|format", "delete it for good", False),
+    (r"shut ?down|restart|log ?out|log off", "end everything you have open", False),
+    (r"send|send now|reply|reply all|post|publish|tweet|submit|share", "send or post it", True),
+    (r"delete|remove|trash|move to (?:the )?trash|discard|uninstall|sign out", "delete or remove it", True),
+]
+_BUTTONS_HI_MR = [
+    (r"भेजें|भेजो|भेजिए|पाठवा|पाठव|पोस्ट|सबमिट|शेयर", "send or post it", True),
+    (r"हटाएँ|हटाएं|हटाओ|डिलीट|हटवा|काढून टाका", "delete or remove it", True),
+]
+
+
+def button_risk(label: str) -> tuple[str, bool] | None:
+    """(what clicking it does, can it be undone) for a button labelled like this, or None."""
+    low = " ".join((label or "").lower().split())
+    if not low:
+        return None
+    for pattern, what, undoable in _BUTTONS:
+        if re.search(rf"\b(?:{pattern})\b", low):
+            return what, undoable
+    for pattern, what, undoable in _BUTTONS_HI_MR:
+        if re.search(pattern, low):
+            return what, undoable
+    return None
+
+
 def key_risk(combo: str) -> str | None:
     """What a risky combination would do ("quit the app"), or None."""
     try:
@@ -47,6 +85,23 @@ def key_risk(combo: str) -> str | None:
     except ValueError:
         return None
     return RISKY_KEYS.get(mods | {key})
+
+
+# Paying, buying, ordering, subscribing, transferring: in English, Hindi, Marathi and Hinglish.
+_MONEY = re.compile(
+    r"[₹$€£]|\b(?:pay|pays|paying|paid|payments?|purchas\w*|buy|buying|checkout|check out|"
+    r"place (?:the |your |this )?order|order now|confirm (?:the |your )?order|subscrib\w*|donat\w*|"
+    r"(?:money|bank|wire|fund) transfer|transfer(?:ring)? (?:money|funds)|send(?:ing)? money|"
+    r"upi|gpay|google pay|paytm|phonepe|bhim|wallet|credit card|debit card|rs\.?|rupees?|"
+    r"rupaye|paise|paisa|kharid\w*|khareed\w*|bhugtan)\b|"
+    r"पेमेंट|भुगतान|ख़?रीद|पैसे|रुपय|रुपए|ऑर्डर|विकत|खरेदी|पैसे पाठव",
+    re.IGNORECASE,
+)
+
+
+def money_risk(*texts: str) -> bool:
+    """Do these words (what she says, her question, what she'd type) mean spending money?"""
+    return any(_MONEY.search(t or "") for t in texts)
 
 
 _DIGIT_RUN = re.compile(r"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)")

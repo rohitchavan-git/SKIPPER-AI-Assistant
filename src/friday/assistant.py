@@ -1,6 +1,9 @@
 """One request, start to finish: instant answer or model, spoken as it streams.
 
-    text ──► instant grammar ──match──► reply + commands (no model, ~1 ms)
+    text ──► "open <app> and ..." ──► open it, then straight to the screen agent (no model call to decide)
+               │ no
+               ▼
+             instant grammar ──match──► reply + commands (no model, ~1 ms)
                │ no match
                ▼
              model stream ──► ReplyParser ──► "say" sentences ──► Speaker (voice starts after sentence one)
@@ -18,6 +21,7 @@ from . import instant
 from .actions import Actions
 from .config import Config
 from .console import Console
+from .languages import guess_language, phrase
 from .memory import Memory
 from .persona import build_system_prompt
 from .providers import Provider, ProviderError
@@ -43,7 +47,13 @@ class Assistant:
         self.history: list[dict] = []
         # Asked before risky screen actions; the command line replaces it. Default: no.
         self.confirm: Callable[[str], bool] = lambda question: False
+        # Told when the screen agent starts (True) and ends (False): the panel steps out of the way.
+        self.on_screen_change: Callable[[bool], None] | None = None
+        self.screen_mode = ""  # of the screen task starting now (guide, look, live, full...), for the panel
         self._agent = None
+        self.keyboard = None  # the panel's bar, when there is one (see screen/hands.py)
+        self.apps: dict[str, str] | None = None  # installed apps, for "open <app>" (None: look on this Mac)
+        self.app_wait_s = 3.0  # after opening an app, how long to wait for it to come to the front
 
     # ---- the screen -------------------------------------------------------
 
@@ -54,7 +64,22 @@ class Assistant:
             self._agent = build_agent(self.cfg, self.provider, say=self.say, log=self.out.act,
                                       confirm=self._confirm, run_command=self.actions.run,
                                       instructions=self.memory.instructions())
+            hands = getattr(self._agent, "hands", None)
+            if self.keyboard is not None and hasattr(hands, "keyboard"):
+                hands.keyboard = self.keyboard  # the panel's bar: you can type to her while she works
         return self._agent
+
+    def tell_screen(self, text: str) -> bool:
+        """Something you typed while she works on screen: she reads it before her next step.
+        False when she isn't working on screen right now."""
+        agent = self._agent
+        return bool(agent is not None and agent.tell(text))
+
+    def stop_screen(self, reason: str = "", quietly: bool = False) -> None:
+        """Stop what she is doing on screen, from another thread (a spoken "stop", a new task)."""
+        agent = self._agent
+        if agent is not None:
+            agent.stop_by(reason, quietly)
 
     def screen_agent_mode(self, look: bool = False) -> str:
         from .screen.agent import control_mode
@@ -82,7 +107,14 @@ class Assistant:
             self.say(str(e))
             self.out.end()
             return "unavailable"
-        result = agent.run(task, look=look)
+        self.screen_mode = self.screen_agent_mode(look)
+        if self.on_screen_change:
+            self.on_screen_change(True)
+        try:
+            result = agent.run(task, look=look)
+        finally:
+            if self.on_screen_change:
+                self.on_screen_change(False)
         self.out.end()
         return result
 
@@ -109,15 +141,73 @@ class Assistant:
 
     # ---- one request -----------------------------------------------------
 
-    def handle(self, text: str) -> bool:
-        """Answer one request (on screen or aloud). Returns False when the session should end."""
+    def handle(self, text: str, language: str = "", opened: str = "") -> bool:
+        """Answer one request (on screen or aloud). Returns False when the session should end.
+
+        `language` is what speech-to-text heard (mr, hi ...), so the reply comes back in it.
+        `opened`: the app she already opened while you were still talking."""
         text = text.strip()
         if not text:
             return True
+        start = self.opening(text)
+        if start is not None:
+            return self._handle_opening(text, start, language, opened)
         quick = instant.match(text, self.cfg.title, self.cfg.wake_word)
         if quick is not None:
             return self._handle_instant(text, quick)
-        return self._handle_model(text)
+        return self._handle_model(text, language)
+
+    def opening(self, text: str, complete: bool = True):
+        """The installed app `text` starts by asking her to open (opening.Opening), or None."""
+        if not self.cfg.actions:
+            return None
+        from .opening import find_opening
+
+        try:
+            return find_opening(text, self.cfg.wake_word, complete=complete, apps=self.apps)
+        except Exception:  # never let this get in the way of an ordinary request
+            return None
+
+    def _handle_opening(self, text: str, start, language: str, opened: str) -> bool:
+        """ "open Notes and start a note called Groceries": open Notes (unless that happened while
+        you talked) and go straight to the screen work. The model isn't asked what to do first:
+        that saves a whole round trip (about 4 s with ChatGPT)."""
+        lang = language or guess_language(text)
+        reply = phrase("opening", lang, app=start.app)
+        self.say(reply)
+        if opened != start.app:
+            problem = self.actions.run(f"open_app {start.app}")
+            if problem:  # it couldn't be opened: say so, and do nothing else
+                self.say(problem)
+                self.out.end()
+                self._remember_turn(text, f"{reply} {problem}")
+                return True
+        self.out.end()
+        if not start.rest:
+            self._remember_turn(text, f"{reply}\n>> open_app {start.app}")
+            return True
+        if self.screen_agent_mode() == "off":  # she can't use the screen: the model decides the rest
+            return self._handle_model(text, language)
+        self._wait_for_app(start.app)
+        self.on_screen(text)
+        self._remember_turn(text, f"{reply}\n>> screen {text}")
+        return True
+
+    def _wait_for_app(self, app: str) -> None:
+        """Until the app just opened is in front, so her first look shows it (at most app_wait_s)."""
+        if not self.app_wait_s or self.cfg.dry_run:
+            return
+        try:
+            from .screen import macos
+            from .screen.agent import same_app
+
+            if not macos.IS_MAC:
+                return
+            deadline = time.monotonic() + self.app_wait_s
+            while time.monotonic() < deadline and not same_app(macos.front_app(), app):
+                time.sleep(0.1)
+        except Exception:
+            return
 
     def _handle_instant(self, text: str, quick: instant.Instant) -> bool:
         if quick.stop:
@@ -135,8 +225,9 @@ class Assistant:
         self._remember_turn(text, reply or "(done)")
         return not quick.exit
 
-    def _handle_model(self, text: str) -> bool:
-        system = build_system_prompt(self.cfg, self.memory.facts(), instructions=self.memory.instructions())
+    def _handle_model(self, text: str, language: str = "") -> bool:
+        system = build_system_prompt(self.cfg, self.memory.facts(), instructions=self.memory.instructions(),
+                                     heard=language)
         messages = self.history + [{"role": "user", "content": text}]
         parser = ReplyParser()
         raw: list[str] = []
@@ -148,7 +239,7 @@ class Assistant:
         except ProviderError as e:
             self.out.end()
             self.out.error(str(e))
-            self.say(f"Sorry {self.cfg.title}, I can't reach my brain right now.")
+            self.say(phrase("no_brain", language or guess_language(text), title=self.cfg.title))
             self.out.end()
             return True
         except KeyboardInterrupt:

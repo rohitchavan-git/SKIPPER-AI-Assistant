@@ -20,7 +20,7 @@ _vp = ctypes.c_void_p
 
 
 class FloatingPanel:  # pragma: no cover - needs a display
-    def __init__(self) -> None:
+    def __init__(self, hidden_from_screenshots: bool = False) -> None:
         self._objc = objc = ctypes.CDLL(ctypes.util.find_library("objc"))
         ctypes.CDLL(ctypes.util.find_library("AppKit"))  # loads the AppKit classes
         objc.objc_getClass.restype = _vp
@@ -45,6 +45,8 @@ class FloatingPanel:  # pragma: no cover - needs a display
         send_ptr(panel, self._sel("setBackgroundColor:"), send(self._cls("NSColor"), self._sel("clearColor")))
         send_bool(panel, self._sel("setHasShadow:"), False)
         send_bool(panel, self._sel("setIgnoresMouseEvents:"), True)
+        if hidden_from_screenshots:  # so the next screenshot the model sees doesn't show it
+            send_long(panel, self._sel("setSharingType:"), 0)
         send_long(panel, self._sel("setLevel:"), 101)  # pop-up menu level: above normal windows
         # every Space, stationary, over full-screen apps
         send_long(panel, self._sel("setCollectionBehavior:"), (1 << 0) | (1 << 4) | (1 << 8))

@@ -117,7 +117,47 @@ def test_watchdog_stops_when_you_move_the_mouse():
     assert not stop.is_set()
     hands._pos = (300, 100)  # you grabbed the mouse
     dog.check_once()
+    assert not stop.is_set()  # one reading could be a glitch
+    dog.check_once()
     assert stop.is_set() and dog.reason == "you moved the mouse"
+    assert dog.detail == "the pointer moved 200 points, from 100,100 to 300,100"
+
+
+def test_watchdog_ignores_one_odd_reading():
+    stop = threading.Event()
+    hands = RecordingHands((100, 100))
+    dog = Watchdog(stop, hands)
+    hands._pos = (900, 900)
+    dog.check_once()
+    hands._pos = (100, 100)  # back where she left it on the next check
+    dog.check_once()
+    dog.check_once()
+    assert not stop.is_set()
+
+
+def test_the_app_friday_was_started_from():
+    from friday.screen.macos import app_from_ps
+
+    claude = """
+      1     0 /sbin/launchd
+    500     1 /Applications/Claude.app/Contents/MacOS/Claude
+    510   500 /Applications/Claude.app/Contents/Helpers/disclaimer
+    520   510 /Users/me/Library/Application Support/Claude/claude-code/claude.app/Contents/MacOS/claude
+    530   520 /bin/zsh
+    540   530 /Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python
+    """
+    assert app_from_ps(claude, 540) == "Claude"  # the outermost app, not Python.app or a helper
+    terminal = """
+      1     0 /sbin/launchd
+    700     1 /System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal
+    710   700 login
+    720   710 -zsh
+    730   720 /Users/me/.local/share/uv/python/cpython-3.12/bin/python3.12
+    """
+    assert app_from_ps(terminal, 730) == "Terminal"
+    tmux = "  1 0 /sbin/launchd\n  800 1 tmux\n  810 800 -zsh\n  820 810 python3\n"
+    assert app_from_ps(tmux, 820) == ""  # not started from an app: no guard
+    assert app_from_ps("", 820) == ""
 
 
 def test_watchdog_ignores_her_own_moves():
