@@ -1,11 +1,11 @@
 # FRIDAY
 
-A personal voice assistant on ChatGPT that answers out loud, sees your screen and uses your apps. Say "Friday, ..." and she replies in a calm Irish voice, starting as soon as her first sentence is ready. Ask her to do something on screen and she looks, points or clicks, telling you what she is doing as she goes.
+A personal assistant on ChatGPT that sees your screen and uses your apps. Talk or type to her ("Friday, ...") and her replies appear as text in a small caption on screen, the way Skydive shows them, with no audio. Ask her to do something on screen and she looks, points or clicks, telling you what she is doing as she goes. If you'd rather hear her, she can speak in a calm Irish voice instead.
 
-- **Talks:** spoken replies, hands-free with a wake word, or typed chat.
+- **Replies on screen:** a caption bubble near the bottom of the screen, which clicks pass through and which never takes focus. Hands-free with a wake word, or typed chat. Spoken replies are one flag away.
 - **Sees and acts:** "Friday, start a new note called Groceries" opens Notes, clicks and types. "Friday, where's dark mode?" points at the switch.
 - **Runs on your ChatGPT plan:** through OpenAI's official Codex CLI, so there is no API key and no per-token bill. An OpenAI API key works too, and is faster.
-- **Stays safe in code:** she asks before risky actions, never types card or ID numbers, and stops the moment you press Esc twice or move the mouse.
+- **Stays safe in code:** she asks before risky actions, never types card or ID numbers, and stops the moment you press Esc twice or move the mouse while she acts.
 
 The plan for what comes next is in [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
 
@@ -18,7 +18,7 @@ uv tool install --python 3.12 "friday-assistant[voice] @ git+https://github.com/
 friday --demo chat
 ```
 
-`--demo` uses scripted replies: no account and no network, but the voice and actions are real. Type to her and she answers out loud.
+`--demo` uses scripted replies: no account and no network, but the captions and actions are real. Type to her and her reply appears on screen.
 
 ### Give her a brain: your ChatGPT plan
 
@@ -93,7 +93,7 @@ A task ends when it's done, when she needs your OK and you say no, when you stop
 
 **Pointing.** The ring and label are a see-through panel that clicks pass through, and it never takes focus from your app.
 
-**Stopping her.** Press Esc twice within a second, press Ctrl+C, or just move the mouse. She stops at once and says the screen is yours.
+**Stopping her.** Press Esc twice within a second, press Ctrl+C, or move the mouse while she is acting. She stops at once and says the screen is yours. Moving the mouse while she is only thinking doesn't stop her: she looks at the screen again before she acts, so she never clicks on a screen that has changed. If you keep moving it for three looks in a row, she takes that as you working and stops.
 
 **Safety, in code:**
 
@@ -113,39 +113,43 @@ A task ends when it's done, when she needs your OK and you say no, when you stop
 | Push to talk | `friday listen --ptt`: press Enter, then speak |
 | No wake word | `friday listen --no-wake` |
 | Interrupt her by talking | `friday listen --barge-in` (wear headphones, or she can hear herself) |
-| Type, she speaks | `friday chat`, or one question: `friday chat "what's 15% of 2400"` |
+| Type to her | `friday chat`, or one question: `friday chat "what's 15% of 2400"` |
 | On screen | `friday do "..."`, `friday look "..."` |
 | Your instructions | `friday instructions "Keep answers short."`, `friday instructions --clear` |
 | Her memory | `friday memory`, `friday memory reset` |
-| Hear the voice | `friday say "All systems ready, Boss."` |
+| Try a reply | `friday say "All systems ready, Boss."` |
 | Check setup | `friday doctor` |
 
 Ctrl+C stops her mid-sentence; press it again to quit. Saying "stop" or "never mind" also works, and "goodbye" ends the session.
 
 Things she understands without a model: *what time is it, what's the date, open Safari, open github.com, volume 40, volume up, mute, set a 10 minute timer for tea, how much battery is left, search for pav bhaji recipe, play lo-fi on YouTube, stop, goodbye*. Everything else goes to ChatGPT, which can use the same commands, plus the screen.
 
-## Her voice
+## How she replies
 
 | `--tts` | What | Needs |
 |---|---|---|
-| `system` (default) | The computer's own voice. On macOS she uses **Moira** (Irish English) if installed | nothing |
+| `screen` (default) | No audio. Her replies appear as text in a caption near the bottom of the screen and stay up long enough to read. On other systems, text in the terminal only | macOS |
+| `system` | The computer's own voice. On macOS she uses **Moira** (Irish English) if installed | nothing |
 | `openai[:voice]` | `gpt-4o-mini-tts`, instructed to sound like a calm, witty Irish AI | `OPENAI_API_KEY` |
 | `elevenlabs[:voice_id]` | Any ElevenLabs voice, including a custom one you make | `ELEVENLABS_API_KEY` |
-| `off` | Text only | |
+| `off` | Text in the terminal only | |
+
+Her replies are always printed in the terminal too.
 
 ```bash
+friday --tts system chat              # hear her instead
 friday voices                         # list macOS voices
 friday --voice Samantha chat          # another system voice
 friday --tts openai:coral chat        # OpenAI voice
 ```
 
-If a cloud voice fails (network, quota), she keeps talking in the system voice. If Moira is missing on macOS: System Settings > Accessibility > Spoken Content > System voice > Manage Voices > English (Ireland).
+To hear her by default, put `FRIDAY_TTS=system` in `~/.friday/.env`. If a cloud voice fails (network, quota), she keeps talking in the system voice. If Moira is missing on macOS: System Settings > Accessibility > Spoken Content > System voice > Manage Voices > English (Ireland).
 
 **Other languages:** `friday --language hi --voice Lekha` makes her reply in Hindi with a Hindi system voice. `--voice Rishi` is an Indian English voice.
 
 ## Commands she can run
 
-The model writes commands on their own lines; you hear the sentences, never the commands:
+The model writes commands on their own lines; you see (or hear) the sentences, never the commands:
 
 ```
 On it, Boss. Pulling that up.
@@ -159,7 +163,7 @@ On it, Boss. Pulling that up.
 | `search <query>` / `youtube <query>` | Web or YouTube search in the browser |
 | `volume <0-100\|up\|down\|mute\|unmute>` | System volume |
 | `timer <duration> <label>` | Chimes and tells you when it is done (while FRIDAY is running) |
-| `battery` | Reads the battery level out loud |
+| `battery` | Tells you the battery level |
 | `note <text>` | Appends to `~/.friday/notes.md` |
 | `remember <fact>` / `forget <words>` | Long-term memory in `~/.friday/memory.json` |
 | `look <question>` | Hands a question about the screen to the screen agent |
@@ -177,7 +181,7 @@ flowchart LR
     I -->|yes| A
     I -->|no| L[ChatGPT]
     L --> P[Reply parser]
-    P -->|sentence| T[Her voice]
+    P -->|sentence| T[Caption or voice]
     P -->|>> command| A[Gate, then run]
     P -->|>> screen / look| G[Screen agent]
     G -->|screenshot| L2[ChatGPT: one JSON step]
@@ -188,17 +192,18 @@ flowchart LR
 ```
 src/friday/
   cli.py          commands and flags
-  assistant.py    one request: instant answer or model, spoken as it streams
+  assistant.py    one request: instant answer or model, shown or spoken as it streams
   reply.py        streaming text -> sentences to say + command lines to run
   instant.py      answers that need no model
   actions.py      the command gate
-  persona.py      the system prompt (she knows everything is spoken)
+  persona.py      the system prompt (short, plain replies)
   memory.py       remembered facts, notes, your instructions
   listen.py       hands-free loop: wake word, follow-ups, push to talk, barge-in
   doctor.py       setup check
   providers/      chatgpt (Codex CLI, default), openai_compat (API key and local models), anthropic, demo
-  screen/         agent.py (the loop), capture.py, hands.py, overlay.py, watch.py, safety.py, macos.py
-  speech/         tts.py (voices), stt.py, vad.py, mic.py
+  screen/         agent.py (the loop), capture.py, hands.py, overlay.py (pointer), caption.py (her replies),
+                  appkit.py (the click-through window), watch.py, safety.py, macos.py
+  speech/         tts.py (on-screen text and voices), stt.py, vad.py, mic.py
 ```
 
 ## Settings
@@ -211,7 +216,7 @@ Flags win over `FRIDAY_*` environment variables, which win over a `.env` file (i
 | | `FRIDAY_CODEX_ARGS` | extra `codex exec` flags, e.g. `-p fast` for a Codex profile |
 | `--control` | `FRIDAY_CONTROL` | `guide` |
 | `--mouse-speed` | `FRIDAY_MOUSE_SPEED` | `fast` |
-| `--tts` / `--voice` / `--rate` | `FRIDAY_TTS` / `FRIDAY_VOICE` / `FRIDAY_RATE` | `system` / Moira / default |
+| `--tts` / `--voice` / `--rate` | `FRIDAY_TTS` / `FRIDAY_VOICE` / `FRIDAY_RATE` | `screen` / Moira / default |
 | `--stt` | `FRIDAY_STT` | `openai:gpt-4o-mini-transcribe` |
 | `--language` | `FRIDAY_LANGUAGE` | auto |
 | `--name` / `--title` / `--wake-word` | `FRIDAY_NAME` / `FRIDAY_TITLE` / `FRIDAY_WAKE_WORD` | Friday / Boss / friday |
@@ -224,7 +229,7 @@ Other brains still work for chat: `ollama:<model>` and `lmstudio:<model>` (local
 
 - **To ChatGPT:** what you said, the recent conversation, remembered facts, your instructions, and the date and time. Nothing leaves with `--demo` or a local model.
 - **Screenshots:** only during `friday do` and `friday look` (or when you ask her to do something on screen), only after you allowed it once, and only to the brain you chose.
-- **To speech-to-text:** your recorded utterances, unless you use `--stt local`. The microphone is muted while she thinks and talks, unless you use `--barge-in`.
+- **To speech-to-text:** your recorded utterances, unless you use `--stt local`. The microphone is muted while she thinks (and while she talks, with a voice), unless you use `--barge-in`.
 - **To a cloud voice:** the sentences she speaks, only with `--tts openai` or `elevenlabs`.
 
 ## Tests

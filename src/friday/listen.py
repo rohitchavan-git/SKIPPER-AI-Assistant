@@ -1,4 +1,4 @@
-"""Hands-free mode: listen, wait for the wake word, answer out loud, repeat.
+"""Hands-free mode: listen, wait for the wake word, answer, repeat.
 
   wake word    "Friday, what's on my mind?" Anything said without it is ignored.
   follow-up    for a few seconds after she answers, talk again without the wake word

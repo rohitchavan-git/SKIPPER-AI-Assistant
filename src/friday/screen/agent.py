@@ -17,6 +17,7 @@ Control levels (cfg.control):
 from __future__ import annotations
 
 import json
+import math
 import threading
 import time
 from dataclasses import dataclass, field
@@ -31,6 +32,7 @@ from .capture import ScreenUnavailable, Shot
 from .safety import key_risk, text_risk
 
 MAX_STEPS = 20
+MAX_RELOOKS = 3  # pointer moved while she thought, this many looks in a row: you're using the computer
 MAX_ACTIONS = 8
 MAX_TYPE = 2000
 POINTER_VERBS = {"click", "double_click", "right_click", "move", "drag", "scroll", "point"}
@@ -43,7 +45,7 @@ STEP_SCHEMA = {
     "additionalProperties": False,
     "required": ["say", "actions", "status", "question"],
     "properties": {
-        "say": {"type": "string", "description": "One short sentence to say out loud. Plain speech. May be empty."},
+        "say": {"type": "string", "description": "One short sentence for the user. Plain words. May be empty."},
         "actions": {
             "type": "array",
             "description": "Actions to do now, in order. Coordinates are pixels in the attached screenshot.",
@@ -198,8 +200,8 @@ def build_system(cfg: Config, mode: str, instructions: str = "") -> str:
         "Coordinates are pixels in that screenshot: x to the right, y down. Aim at the centre of the target.",
         "",
         "Answer with one JSON object:",
-        "- say: one short sentence, read aloud, about what you are doing or what you found. Plain speech, "
-        "no markdown. Empty when there is nothing new to say.",
+        "- say: one short sentence for the user (shown as a caption, or read aloud) about what you are doing "
+        "or what you found. Plain words, no markdown. Empty when there is nothing new to say.",
         "- actions: what to do now, in order (at most 8). Each has do plus the fields it needs (others null):",
         "    click / double_click / right_click / move: x, y",
         "    drag: x, y to to_x, to_y",
@@ -326,11 +328,15 @@ class ScreenAgent:
             watchdog.start()
             self.log("Esc twice or a mouse move stops me.")
         history: list[str] = []
+        relooks = 0
         try:
             for n in range(1, self.max_steps + 1):
                 if self.stop.is_set():
                     return self._stopped(watchdog)
+                if watchdog:
+                    watchdog.disarm()  # moving the mouse while she thinks is not a takeover
                 shot = self.screen.grab()
+                seen_at = self.hands.position()
                 if self.stop.is_set():
                     return self._stopped(watchdog)
                 try:
@@ -343,6 +349,19 @@ class ScreenAgent:
                     continue
                 if self.stop.is_set():
                     return self._stopped(watchdog)
+                if watchdog and step.actions:
+                    x, y = self.hands.position()
+                    if math.hypot(x - seen_at[0], y - seen_at[1]) > watchdog.tolerance:
+                        relooks += 1
+                        if relooks >= MAX_RELOOKS:
+                            self.say("You seem to be using the computer, so I'll stop. It's all yours.")
+                            return "stopped"
+                        self.log("you moved the mouse while I was thinking, so I'm taking a fresh look")
+                        history.append("the user moved the mouse while you were thinking, so that step was not "
+                                       "done; this is a fresh look")
+                        continue
+                    relooks = 0
+                    watchdog.arm()  # from here until the next look, a mouse move stops her
                 if step.say:
                     self.say(step.say)
                 for p in step.problems:
