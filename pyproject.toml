@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "friday-assistant"
-version = "0.3.0"
+version = "0.10.1"
 description = "FRIDAY: a personal assistant on ChatGPT that sees your screen, uses your apps and replies on screen"
 readme = "README.md"
 license = { text = "MIT" }
@@ -13,14 +13,24 @@ authors = [{ name = "Rohit Chavan" }]
 dependencies = [
   "httpx>=0.27",      # OpenAI API and other compatible models, cloud speech-to-text and voices
   "pillow>=10",       # screenshots: resize and grid; the on-screen pointer
+  # macOS draws her on-screen text, so Hindi, Marathi and every other script come out right
+  "pyobjc-framework-Cocoa>=10; sys_platform == 'darwin'",
+  # Accessibility: the real label of the button under a click, and pressing it without the pointer
+  "pyobjc-framework-ApplicationServices>=10; sys_platform == 'darwin'",
 ]
 
 [project.urls]
 Repository = "https://github.com/rohitchavan-git/friday-assistant"
 
 [project.optional-dependencies]
-# Live microphone. Not needed for `friday chat` (type in, voice out).
-voice = ["sounddevice>=0.4.6"]
+# Talk to her: the microphone, and on Apple silicon Macs Whisper on the graphics chip, which
+# understands Hindi, Marathi, English and ~100 other languages with no key (the model,
+# ~460 MB, downloads the first time she listens).
+voice = [
+  "sounddevice>=0.4.6",
+  "mlx-whisper>=0.4; sys_platform == 'darwin' and platform_machine == 'arm64'",
+  "numpy>=1.24",
+]
 # Speech-to-text on this computer, no key, nothing leaves the machine (~150 MB).
 local-stt = ["faster-whisper>=1.0", "numpy>=1.24"]
 # Claude as an optional brain for chat (--model anthropic:claude-opus-5-5).

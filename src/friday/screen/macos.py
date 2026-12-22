@@ -13,7 +13,10 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.util
+import os
 import platform
+import re
+import subprocess
 
 IS_MAC = platform.system() == "Darwin"
 
@@ -72,6 +75,7 @@ def _libs():
     sig(cg, "CGEventKeyboardSetUnicodeString", None, vp, ctypes.c_ulong, ctypes.POINTER(ctypes.c_uint16))
     sig(cg, "CGEventCreateScrollWheelEvent2", vp, vp, u32, u32, i32, i32, i32)
     sig(cg, "CGEventPost", None, u32, vp)
+    sig(cg, "CGEventPostToPid", None, i32, vp)
     sig(cg, "CGEventSourceKeyState", b, u32, ctypes.c_uint16)
     sig(cg, "CGPreflightScreenCaptureAccess", b)
     sig(cg, "CGRequestScreenCaptureAccess", b)
@@ -110,6 +114,17 @@ def post(event) -> None:
         cf.CFRelease(event)
 
 
+def post_to(pid: int, event) -> None:
+    """Straight to one app, whatever has the keyboard (her keys, while you type to her in the bar)."""
+    cg, _, cf = _libs()
+    if not event:
+        raise OSError("macOS refused to create the input event")
+    try:
+        cg.CGEventPostToPid(int(pid), event)
+    finally:
+        cf.CFRelease(event)
+
+
 def mouse_event(kind: int, x: float, y: float, button: int = BUTTON_LEFT, clicks: int = 0):
     cg, _, _ = _libs()
     e = cg.CGEventCreateMouseEvent(None, kind, CGPoint(x, y), button)
@@ -141,6 +156,61 @@ def key_down(code: int) -> bool:
     """Is this key held right now? Needs Input Monitoring; without it, always False."""
     cg, _, _ = _libs()
     return bool(cg.CGEventSourceKeyState(STATE_HID_SYSTEM, code))
+
+
+def _out(args: list[str]) -> str:
+    try:
+        return subprocess.run(args, capture_output=True, text=True, timeout=3).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def front_app() -> str:
+    """The app in front, where keys and typing go ("" if unknown)."""
+    if not IS_MAC:
+        return ""
+    asn = _out(["lsappinfo", "front"]).strip()
+    if not asn:
+        return ""
+    m = re.match(r'\s*"([^"]+)"', _out(["lsappinfo", "info", "-only", "name", asn]))
+    return m.group(1) if m else ""
+
+
+def front_pid() -> int:
+    """The process id of the app in front, read live (0 if unknown). Works even when that app is too
+    busy to answer Accessibility, which Electron apps (Claude, Slack, VS Code) sometimes are."""
+    if not IS_MAC:
+        return 0
+    asn = _out(["lsappinfo", "front"]).strip()
+    m = re.search(r"pid\s*=\s*(\d+)", _out(["lsappinfo", "info", "-only", "pid", asn])) if asn else None
+    return int(m.group(1)) if m else 0
+
+
+def app_from_ps(table: str, pid: int) -> str:
+    """The outermost app among a process's parents, from `ps -A -o pid=,ppid=,comm=` output.
+
+    That is the app `friday` was started from: Terminal, iTerm, Claude, Visual Studio Code ...
+    Bundles inside a framework (Python.app) and helper bundles inside an app don't count.
+    """
+    parent: dict[int, int] = {}
+    path: dict[int, str] = {}
+    for line in table.splitlines():
+        parts = line.strip().split(None, 2)
+        if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
+            parent[int(parts[0])], path[int(parts[0])] = int(parts[1]), parts[2]
+    found, seen = "", set()
+    while pid in parent and pid not in seen and pid > 1:
+        seen.add(pid)
+        m = re.search(r"/([^/]+)\.app/", path[pid])  # the leftmost bundle: the app, not a helper inside it
+        if m and ".framework/" not in path[pid][:m.start()]:
+            found = m.group(1)  # keep climbing: the last one found is the outermost
+        pid = parent[pid]
+    return found
+
+
+def host_app() -> str:
+    """The app this process was started from ("" if none, say under tmux or launchd)."""
+    return app_from_ps(_out(["ps", "-A", "-o", "pid=,ppid=,comm="]), os.getpid()) if IS_MAC else ""
 
 
 def can_record_screen() -> bool:

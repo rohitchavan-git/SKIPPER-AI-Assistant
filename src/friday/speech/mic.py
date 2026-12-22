@@ -12,7 +12,7 @@ import queue
 import threading
 from typing import Callable
 
-from .vad import EnergyVAD
+from .vad import EnergyVAD, rms_db
 
 RATE = 16000
 FRAME_MS = 30
@@ -29,6 +29,8 @@ class Microphone:
         device: int | str | None = None,
         on_speech_start: Callable[[], None] | None = None,
         boost_db: Callable[[], float] | None = None,
+        on_level: Callable[[float], None] | None = None,
+        on_so_far: Callable[[bytes, float, bool], None] | None = None,
     ) -> None:
         try:
             import sounddevice as sd
@@ -39,6 +41,9 @@ class Microphone:
         self.device = device
         self.on_speech_start = on_speech_start
         self.boost_db = boost_db
+        self.on_level = on_level  # 0..1 for every frame heard, for a level meter
+        # what you have said so far, how much speech it holds (ms), and whether you are pausing: speech/live.py
+        self.on_so_far = on_so_far
         self.vad = EnergyVAD(rate=rate)
         self.utterances: queue.Queue[bytes] = queue.Queue()
         self.muted = threading.Event()
@@ -66,8 +71,10 @@ class Microphone:
             self._stream.start()
         except Exception as e:
             raise MicUnavailable(f"could not open the microphone: {e}") from e
+        self.vad.offers = self.on_so_far is not None
         self._running.set()
-        threading.Thread(target=self._loop, name="friday-mic", daemon=True).start()
+        self._thread = threading.Thread(target=self._loop, name="friday-mic", daemon=True)
+        self._thread.start()
 
     def stop(self) -> None:
         self._running.clear()
@@ -77,6 +84,13 @@ class Microphone:
                 self._stream.close()
             except Exception:
                 pass
+        thread = getattr(self, "_thread", None)
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout=1)
+
+    def take(self) -> bytes:
+        """After stop(): what was being said when you stopped, b"" if nothing."""
+        return self.vad.take()
 
     def _loop(self) -> None:
         while self._running.is_set():
@@ -90,6 +104,11 @@ class Microphone:
             if self.muted.is_set():
                 self._reset.set()
                 continue
+            if self.on_level is not None:
+                try:
+                    self.on_level(level(frame))
+                except Exception:
+                    pass
             self.vad.boost_db = self.boost_db() if self.boost_db else 0.0
             for kind, pcm in self.vad.push(frame):
                 if kind == "start" and self.on_speech_start:
@@ -99,6 +118,11 @@ class Microphone:
                         pass
                 elif kind == "end":
                     self.utterances.put(pcm)
+                elif kind == "so_far" and self.on_so_far is not None:
+                    try:
+                        self.on_so_far(pcm, self.vad.spoken_ms, self.vad.paused)
+                    except Exception:
+                        pass
 
     def mute(self) -> None:
         self.muted.set()
@@ -122,6 +146,11 @@ class Microphone:
             return self.utterances.get(timeout=timeout)
         except queue.Empty:
             return None
+
+
+def level(pcm: bytes) -> float:
+    """0 (silence, -60 dB) to 1 (loud, -10 dB): how tall to draw the waveform."""
+    return min(1.0, max(0.0, (rms_db(pcm) + 60.0) / 50.0))
 
 
 def input_device_name(device: int | str | None = None) -> str | None:

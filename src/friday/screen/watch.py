@@ -4,10 +4,12 @@ While a task runs, a thread checks every 30 ms:
 - Esc down-presses, always (needs Input Monitoring for the terminal app;
   without it this check is skipped and Ctrl+C and the mouse still work);
 - the pointer, while she is acting (`armed`): when FRIDAY isn't moving it
-  and it is more than `tolerance` points from where she left it, you took over.
+  and it is more than `tolerance` points from where she left it on two
+  checks in a row (one odd reading is not you), you took over.
 Either one sets `stop` (a threading.Event the agent checks between actions)
-and records why. While she is only thinking the agent disarms the pointer
-check and instead looks again if the pointer moved (see agent.py).
+and records why, plus where the pointer went in `detail`. While she is only
+thinking the agent disarms the pointer check and instead looks again if the
+pointer moved (see agent.py).
 """
 
 from __future__ import annotations
@@ -28,7 +30,9 @@ class Watchdog:
         self.interval = interval
         self.double_press_s = double_press_s
         self.reason = ""
+        self.detail = ""  # for the log: how far the pointer went, and where
         self.armed = True  # watch the pointer; the agent turns this off while she thinks
+        self._away = 0  # checks in a row with the pointer away from where she left it
         self._quit = threading.Event()
         self._thread: threading.Thread | None = None
         self._esc_was_down = False
@@ -54,10 +58,12 @@ class Watchdog:
     def arm(self) -> None:
         """Watch the pointer from where it is now."""
         self.hands.last = self.hands.position()
+        self._away = 0
         self.armed = True
 
     def disarm(self) -> None:
         self.armed = False
+        self._away = 0
 
     def trigger(self, reason: str) -> None:
         if not self.stop.is_set():
@@ -76,7 +82,10 @@ class Watchdog:
         if self.armed and not self.hands.busy:
             x, y = self.hands.position()
             lx, ly = self.hands.last
-            if math.hypot(x - lx, y - ly) > self.tolerance:
+            moved = math.hypot(x - lx, y - ly)
+            self._away = self._away + 1 if moved > self.tolerance else 0
+            if self._away >= 2:
+                self.detail = f"the pointer moved {moved:.0f} points, from {lx:.0f},{ly:.0f} to {x:.0f},{y:.0f}"
                 self.trigger("you moved the mouse")
 
     def _run(self) -> None:

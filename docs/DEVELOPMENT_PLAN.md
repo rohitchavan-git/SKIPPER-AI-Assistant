@@ -44,7 +44,7 @@ From OpenAI's [Skydive page](https://learn.chatgpt.com/docs/features/skydive) an
 - **One JSON step per turn.** The model answers with a fixed schema (structured output), so every action is parsed and checked before anything moves. The same schema works with the Codex CLI (`--output-schema`), the OpenAI API (`response_format`) and local models.
 - **A labelled grid on every screenshot.** Light lines every 100 pixels with their coordinates help the model give exact click points. FRIDAY maps image pixels back to screen points itself.
 - **Only the latest screenshot is sent.** Earlier steps are kept as text ("clicked Notes at 640,402"), which keeps each request small.
-- **Control levels:** `off` (never looks), `guide` (looks, explains and points, never clicks), `dry-run` (prints the first step without doing it) and `live` (acts). The default is `guide`. Clicking needs `--control live`, or `FRIDAY_CONTROL=live` in `.env`.
+- **Control levels:** `off` (never looks), `guide` (looks, explains and points, never clicks), `dry-run` (prints the first step without doing it), `live` (acts, asking before sending or deleting) and `full` (Full access: acts without asking, except before spending money and keys that can't be undone). The default is `guide`. Clicking needs `--control live` or `full`, or `FRIDAY_CONTROL` in `.env`.
 - **Safety in code:**
   - **Asks first** before risky key combinations: quit, close, force quit, log out, empty the Trash, delete, send.
   - **Never types** card numbers or ID numbers.
@@ -61,6 +61,7 @@ From OpenAI's [Skydive page](https://learn.chatgpt.com/docs/features/skydive) an
 | Feature | Before | After phase 1 | Phase |
 |---|---|---|---|
 | Voice in, typing | ✓ | ✓ | |
+| Speak Hindi, Marathi, Hinglish or any language; she answers in it | ◐ needed a key and a set language | ✓ Whisper on the Mac, Marathi told from Hindi, Hinglish answered in Roman letters, captions in every script | P1 |
 | Replies as text on screen, no audio (the default) | ✗ | ✓ caption bubble, macOS | P1, Windows and Linux in P4 |
 | Spoken replies (optional) | ✓ | ✓ `--tts system` | |
 | ChatGPT plan as the brain (Codex CLI sign-in) | ✗ | ✓ default | P1 |
@@ -70,22 +71,29 @@ From OpenAI's [Skydive page](https://learn.chatgpt.com/docs/features/skydive) an
 | Click, double click, right click, drag, scroll, type, key shortcuts | ✗ | ✓ macOS | P1, Windows and Linux in P4 |
 | Multi-step tasks across apps | ✗ | ✓ up to 20 steps | P1 |
 | Point and label on screen | ✗ | ✓ overlay | P1 |
-| Arrows, numbered steps, drawing | ✗ | ✗ | P2 |
+| Arrows, numbered steps, drawing | ✗ | ✓ numbered steps with arrows and instructions, ticked off as you click them, then the next ones; no free drawing yet | P2, done early |
 | Voice hands tasks to the screen agent ("Friday, rename this file") | ✗ | ✓ | P1 |
 | Emergency stop: Esc twice | ✗ | ✓ needs Input Monitoring | P1 |
 | Take over by moving the mouse | ✗ | ✓ stops the task while she acts; while she thinks, she looks again instead | P1, resume on pause in P2 |
 | Confirmation before risky actions | ✗ | ✓ keys and secrets in code, model asks for the rest | P1, button labels in P2 |
+| Full access: act on voice commands without asking | ✗ | ✓ `--control full`; still asks before money (checked in code, four languages) and keys that can't be undone | P1 |
+| Keys go to the right app | ✗ | ✓ knows the app in front, waits for an opened app, pauses after shortcuts, never types into her own terminal | P1 |
 | Control levels | ✗ | ✓ off, guide, dry run, live | P1 |
 | Mouse speed | ✗ | ✓ `--mouse-speed slow` | P1 |
 | Custom instructions | ✗ | ✓ `friday instructions` | P1 |
 | Reset memory | ◐ forget by keyword | ✓ `friday memory reset` | P1 |
 | Consent before the first screenshot leaves the computer | ✗ | ✓ | P1 |
-| Model speed (Default or Fastest) | ✗ | ✗ | P2 |
-| Global shortcut, menu bar, floating text box | ✗ | ✗ | P2 |
-| Act without moving your pointer | ✗ | ✗ | P2 |
-| Multiple displays, hide apps from capture | ✗ | ◐ main display | P2 |
-| Start acting while you are still talking, interrupt by voice mid-task | ✗ | ✗ | P3 |
-| Signed Mac app | ✗ | ✗ | P4 |
+| Model speed (Default or Fastest) | ✗ | ✓ Settings, `FRIDAY_SPEED=fastest` (less reasoning) | P2, done early |
+| Global shortcut, menu bar, floating text box | ✗ | ✓ `friday app`: ⌃Space, ✨ menu bar icon, text box, microphone with waveform, Stop, Yes/No, settings window; left out of screenshots | P2, done early |
+| Act without moving your pointer | ✗ | ✓ buttons, links, menus, checkboxes and one-line fields through Accessibility; a ring shows where; `FRIDAY_POINTER=move` to turn off | P2, done early |
+| Ask before Send, Delete, Pay by the real button label | ✗ | ✓ read through Accessibility before each click, English, Hindi, Marathi | P2, done early |
+| Multiple displays, hide apps from capture | ✗ | ◐ every display (the one you're using, or the one she asks for); hiding apps from capture still to do | P2, displays done early |
+| Interrupt or redirect by voice mid-task ("stop", "Friday, ... instead") | ✗ | ✓ panel and hands-free, en/hi/mr/Hinglish | P3, done early |
+| Type to her while she works in another app ("keep focus") | ✗ | ✓ ⌃Space or the setting; her keys go straight to that app; what you type joins her task, stops, answers or redirects her | P2, done early |
+| Answer her questions by voice | ✗ | ✓ yes/no in four languages; money still needs a click or a typed y | P2, done early |
+| Start acting while you are still talking | ✗ | ✓ your words appear as you speak; the app you name opens before you finish; "open X and ..." skips the routing call | P3, done early |
+| Mac app you open from Spotlight, with its own permissions, Start at Login | ✗ | ✓ `friday install-app` builds FRIDAY.app on your Mac | P2, done early |
+| Signed Mac app (to share with others) | ✗ | ✗ | P4 |
 
 ## Phase 1: eyes and hands (this branch)
 
@@ -115,18 +123,18 @@ From OpenAI's [Skydive page](https://learn.chatgpt.com/docs/features/skydive) an
 
 ## Phase 2: Skydive-grade control on the Mac
 
-- **Menu bar app and global shortcut:** a floating text box, a waveform and Stop. Type to her while she works in another app.
-- **Read the element under each click** through the Accessibility API. Confirmations then follow the real button label (Send, Delete, Pay, Buy), and she can target elements by name instead of by pixels.
-- **Act without moving your pointer:** press buttons and set text through Accessibility.
+- **Menu bar app and global shortcut:** done early (`friday app`), with typing to her while she works in another app ("keep focus"): her keys go to that app directly (`CGEventPostToPid`) while yours go to her bar.
+- **Read the element under each click:** done early (`screen/ax.py`). Confirmations follow the real button label (Send, Delete, Pay, Buy). Still to do: let the model target elements by name instead of by pixels.
+- **Act without moving your pointer:** done early for buttons, links, menus, checkboxes and one-line fields. Still to do: right click through the element's own menu (AXShowMenu), and scrolling without the pointer.
 - **Resume after takeover:** when you stop touching the mouse for a few seconds, she asks before carrying on.
-- **Teaching overlays:** arrows, numbered steps, and text callouts next to the control.
+- **Teaching overlays:** done early (`screen/guide.py`): numbered steps, arrows and instructions next to each control, which follow your clicks. Still to do: placing the instruction beside the whole control (its Accessibility frame) rather than beside the ring, and free drawing (circling an area).
 - **Model speed:** a Fastest option, once the matching Codex and API settings are verified.
-- **Multiple displays,** hiding chosen apps from capture, and skipping frames that didn't change.
+- **Multiple displays:** done early (`screen/displays.py`): she looks at the display you're using and can ask for another; clicks, steps, captions and the bar follow. Still to do: drags from one display to another, hiding chosen apps from capture, and skipping frames that didn't change.
 
 ## Phase 3: real time
 
 - **OpenAI Realtime voice:** talk over her and she stops; say "stop" and the task stops too.
-- **Starts acting before you finish talking,** using partial transcripts.
+- **Starts acting before you finish talking:** done early (`speech/live.py`, `opening.py`) for opening the app you name. Still to do: more early steps that are safe to take before the sentence ends. Tried and dropped: making Whisper faster by giving its encoder only the spoken audio instead of a padded 30 s window. It was 2–5× faster but the transcripts broke (repeats, wrong language): 0 of 34 test recordings came out right.
 - **Live screen video** to realtime models, a few frames a second.
 - **Echo cancellation,** so interrupting works through speakers, not only headphones.
 - **Speed target:** under 3 seconds from your last word to her first action.
