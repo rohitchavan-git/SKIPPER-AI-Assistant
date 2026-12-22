@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import os
 import platform
 import threading
 from typing import Protocol
@@ -126,6 +127,19 @@ class LocalWhisper:
         return " ".join(s.text.strip() for s in segments).strip()
 
 
+def model_folder(repo: str) -> str:
+    """The speech model's folder. Once it has been downloaded, from the cache on this Mac: nothing goes
+    over the network and nothing is printed. Only the first time it downloads, showing its progress."""
+    if os.path.isdir(repo):
+        return repo
+    from huggingface_hub import snapshot_download
+
+    try:
+        return snapshot_download(repo, local_files_only=True)
+    except Exception:  # not downloaded yet
+        return snapshot_download(repo)
+
+
 MLX_MODELS = {
     "turbo": "mlx-community/whisper-large-v3-turbo-q4",
     "large": "mlx-community/whisper-large-v3-turbo",
@@ -173,6 +187,7 @@ class MLXWhisper:  # pragma: no cover - needs Apple silicon and the model; see t
         self._last_feats = None  # the last clip's audio features, for transcribe_for_ears
         self.last_confidence = 0.0  # Whisper's average log-probability for the last transcription
         self._model = None
+        self.path = ""  # the model's folder on this Mac, once loaded
         self._lock = threading.Lock()
 
     def load(self) -> None:
@@ -182,7 +197,8 @@ class MLXWhisper:  # pragma: no cover - needs Apple silicon and the model; see t
                 import mlx.core as mx
                 from mlx_whisper.load_models import load_model
 
-                self._model = load_model(self.repo, dtype=mx.float16)
+                self.path = model_folder(self.repo)
+                self._model = load_model(self.path, dtype=mx.float16)
 
     def _decode(self, feats, language: str):
         from mlx_whisper import decoding
@@ -237,7 +253,7 @@ class MLXWhisper:  # pragma: no cover - needs Apple silicon and the model; see t
         if len(audio) > 29 * 16000:  # longer than one window: the library's own loop
             import mlx_whisper
 
-            r = mlx_whisper.transcribe(audio, path_or_hf_repo=self.repo, language=whisper_language(self.language) or None,
+            r = mlx_whisper.transcribe(audio, path_or_hf_repo=self.path or self.repo, language=whisper_language(self.language) or None,
                                        initial_prompt=whisper_prompt(self.language, self.who),
                                        condition_on_previous_text=False)
             self.last_language = self.language or str(r.get("language") or "")

@@ -131,13 +131,12 @@ class Assistant:
         self.out.end()
 
     def greeting(self) -> str:
+        """In the language you chose (English when it's on auto: she doesn't know yet)."""
         hour = time.localtime().tm_hour
         part = "morning" if 5 <= hour < 12 else "afternoon" if 12 <= hour < 17 else "evening"
-        return random.choice([
-            f"Good {part}, {self.cfg.title}. {self.cfg.name} online.",
-            f"{self.cfg.name} here. What do you need, {self.cfg.title}?",
-            f"Good {part}, {self.cfg.title}. All systems ready.",
-        ])
+        lang = self.cfg.language or "en"
+        return phrase(random.choice(["greet_1", "greet_2", "greet_3"]), lang, hello=phrase(f"hello_{part}", lang),
+                      title=self.cfg.title, name=self.cfg.name)
 
     # ---- one request -----------------------------------------------------
 
