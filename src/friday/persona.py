@@ -25,8 +25,12 @@ COMMANDS = """\
 >> remember <a lasting fact about the user worth keeping>
 >> forget <words that match a remembered fact>"""
 
+SCREEN_COMMANDS = """\
+>> look <a question about what is on the screen right now>
+>> screen <a task to do in the apps on screen, described fully, e.g. "in Notes, start a new note titled Groceries">"""
 
-def build_system_prompt(cfg: Config, facts: list[str], now: float | None = None) -> str:
+
+def build_system_prompt(cfg: Config, facts: list[str], now: float | None = None, instructions: str = "") -> str:
     now = time.time() if now is None else now
     parts = [
         f"You are {cfg.name}, a personal AI assistant in the spirit of the AI from the Iron Man films: "
@@ -49,12 +53,22 @@ def build_system_prompt(cfg: Config, facts: list[str], now: float | None = None)
             "You can act on this computer. To act, write a command alone on its own line, starting with \">> \", "
             "and say a few words about what you are doing in the same reply. Commands:",
             COMMANDS,
-            "Use only these commands, one per line. Never claim you did something no command can do.",
         ]
+        if cfg.control != "off":
+            parts += [
+                "You can also see the screen and use the mouse and keyboard. For a question about what is on "
+                "screen use look; for anything that needs clicking or typing inside apps use screen, with the "
+                "whole task in one line. Say a few words first. The simple commands above are quicker when they "
+                "are enough.",
+                SCREEN_COMMANDS,
+            ]
+        parts.append("Use only these commands, one per line. Never claim you did something no command can do.")
     else:
         parts.append("You cannot act on the computer in this session; you can only talk.")
     if facts:
         parts += ["", "Things you remember about the user:"] + [f"- {f}" for f in facts]
+    if instructions.strip():
+        parts += ["", "The user's own instructions for you (follow them):", instructions.strip()]
     stamp = time.strftime("%A %d %B %Y, %H:%M", time.localtime(now))
     parts += ["", f"Right now it is {stamp}. The computer runs {system_name()}."]
     return "\n".join(parts)

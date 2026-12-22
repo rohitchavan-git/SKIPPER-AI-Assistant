@@ -36,7 +36,20 @@ def run_doctor(cfg: Config) -> int:
     # Brain
     vendor, model = split_spec(cfg.model)
     print("Brain")
-    if vendor in {"anthropic", "claude"}:
+    if vendor in {"chatgpt", "codex"}:
+        from .providers.chatgpt import codex_signed_in, find_codex
+
+        exe = find_codex()
+        if not exe:
+            _line(False, f"model {cfg.model}", "the Codex CLI isn't installed",
+                  "curl -fsSL https://chatgpt.com/codex/install.sh | sh   then: codex login")
+            problems += 1
+        else:
+            ok = codex_signed_in(exe)
+            _line(ok, f"model {cfg.model}", "your ChatGPT plan, through the Codex CLI" if ok else "not signed in",
+                  "codex login   (signs in with your ChatGPT account in the browser)")
+            problems += not ok
+    elif vendor in {"anthropic", "claude"}:
         has_key = bool(cfg.api_key("anthropic"))
         signed_in = not has_key and _claude_signed_in()
         ok = has_key or signed_in
@@ -97,15 +110,56 @@ def run_doctor(cfg: Config) -> int:
         _line(False, "microphone", "sounddevice not installed", "pip install 'friday-assistant[voice]'")
         mic_ok = False
 
+    print("\nScreen (for `friday do` and `friday look`)")
+    screen_ok = _screen_checks(cfg)
+
     print("\nData")
     _line(True, str(cfg.home), "memory.json, notes.md")
     _line(True, "actions", "off" if not cfg.actions else ("dry run" if cfg.dry_run else "on"))
+    _line(True, "custom instructions", "set" if (cfg.home / "instructions.md").exists() else "none (friday instructions)")
 
     print()
     if problems:
         print(red("Fix the ✗ items above to talk to her.") + dim("  `friday --demo chat` works with nothing set up."))
     elif not (stt_ok and mic_ok):
         print(yellow("Ready for `friday chat` (type, she speaks). Fix the ears to use `friday listen`."))
+    elif not screen_ok:
+        print(yellow("Ready to talk. Fix the screen items to let her see and use your apps."))
     else:
         print(green("All set. Run `friday` and say her name."))
     return 1 if problems else 0
+
+
+def _screen_checks(cfg: Config) -> bool:
+    """Pillow, then the three macOS permissions. Returns True when the chosen control level can work."""
+    from .screen.agent import control_mode
+
+    mode = control_mode(cfg)
+    _line(True, f"control {mode}", {
+        "off": "she never looks at the screen",
+        "guide": "she looks and points, never clicks (--control live to let her act)",
+        "dry-run": "she prints her first step instead of doing it",
+        "live": "she clicks, types and scrolls; Esc twice or moving the mouse stops her",
+    }[mode])
+    if mode == "off":
+        return True
+    ok = importlib.util.find_spec("PIL") is not None
+    _line(ok, "Pillow", "resizes screenshots" if ok else "missing", "pip install pillow")
+    if platform.system() != "Darwin":
+        _line(False, "screen control", "macOS only for now; Windows and Linux are planned")
+        return False
+    from .screen import macos
+
+    where = "System Settings > Privacy & Security > {}: turn on your terminal app, then restart it"
+    rec = macos.can_record_screen()
+    _line(rec, "Screen Recording", "she can see your windows" if rec else "not allowed",
+          where.format("Screen & System Audio Recording"))
+    ok = ok and rec
+    if mode == "live":
+        acc = macos.can_control()
+        _line(acc, "Accessibility", "she can click and type" if acc else "not allowed", where.format("Accessibility"))
+        keys = macos.can_listen_keys()
+        _line(keys or None, "Input Monitoring", "Esc twice stops her" if keys else
+              "not allowed: Esc twice won't stop her (Ctrl+C and the mouse still do)", where.format("Input Monitoring"))
+        ok = ok and acc
+    return ok

@@ -14,6 +14,8 @@ from pathlib import Path
 
 # vendor -> the environment variable that holds its key (None: no key needed)
 KEY_ENV = {
+    "chatgpt": None,  # your ChatGPT plan, signed in with `codex login`
+    "codex": None,
     "anthropic": "ANTHROPIC_API_KEY",
     "openai": "OPENAI_API_KEY",
     "groq": "GROQ_API_KEY",
@@ -29,7 +31,7 @@ KEY_ENV = {
 
 
 def split_spec(spec: str) -> tuple[str, str]:
-    """'anthropic:claude-opus-5-5' -> ('anthropic', 'claude-opus-5-5'); 'demo' -> ('demo', '')."""
+    """'openai:gpt-6.3-astra' -> ('openai', 'gpt-6.3-astra'); 'chatgpt' -> ('chatgpt', '')."""
     vendor, _, rest = spec.strip().partition(":")
     return vendor.lower(), rest.strip()
 
@@ -72,8 +74,10 @@ class Config:
     name: str = "Friday"
     title: str = "Boss"  # how she addresses you
     wake_word: str = "friday"
-    # The brain: vendor:model (anthropic, openai, groq, openrouter, gemini, ollama, lmstudio, demo)
-    model: str = "anthropic:claude-opus-5-5"
+    # The brain: vendor:model. chatgpt = your ChatGPT plan through the Codex CLI (no API key);
+    # openai[:model] = an OpenAI API key; also anthropic, groq, openrouter, gemini, ollama, lmstudio, demo
+    model: str = "chatgpt"
+    codex_args: str = ""  # extra flags for `codex exec`, e.g. "-p fast" for a Codex profile
     effort: str = "low"  # Claude only: low | medium | high. Low keeps spoken replies quick.
     # Her voice: system | openai[:voice] | elevenlabs:<voice id> | off
     tts: str = "system"
@@ -85,6 +89,9 @@ class Config:
     # Acting on the computer
     actions: bool = True
     dry_run: bool = False
+    # Screen control: off | guide (look and point, never click) | dry-run | live (click and type)
+    control: str = "guide"
+    mouse_speed: str = "fast"  # fast | slow (a visible glide you can follow)
     # Conversation
     history_turns: int = 12
     follow_up_s: float = 8.0  # after she answers, talk again within this many seconds without the wake word

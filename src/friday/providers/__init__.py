@@ -1,8 +1,9 @@
-"""The brain. One `vendor:model` string picks it, as in freefall:
+"""The brain. One `vendor:model` string picks it:
 
-  anthropic:claude-opus-5-5        Claude (default), through the official Anthropic SDK
-  anthropic:claude-haiku-5-5       Claude Haiku: fastest and cheapest Claude
-  openai:<model>                   OpenAI
+  chatgpt                          ChatGPT on your ChatGPT plan, through OpenAI's Codex CLI (default)
+  chatgpt:<model>                  the same, with a model your plan offers
+  openai[:<model>]                 OpenAI with an API key (default model gpt-6.3-astra)
+  anthropic:claude-opus-5-5        Claude, through the official Anthropic SDK
   groq:<model>                     Groq (very low latency)
   openrouter:<vendor/model>        any model on OpenRouter
   gemini:<model>                   Google Gemini (OpenAI-compatible endpoint)
@@ -11,6 +12,8 @@
   demo                             scripted replies: no key, no network
 
 Every provider streams plain text deltas; nothing waits for the whole reply.
+Screen control (`step`) works with chatgpt, openai and other OpenAI-compatible
+models that read images, and with demo.
 """
 
 from __future__ import annotations
@@ -23,6 +26,10 @@ __all__ = ["Provider", "ProviderError", "create_provider"]
 
 def create_provider(cfg: Config) -> Provider:
     vendor, model = split_spec(cfg.model)
+    if vendor in {"chatgpt", "codex"}:
+        from .chatgpt import ChatGPTProvider
+
+        return ChatGPTProvider(model, home=cfg.home, extra_args=cfg.codex_args)
     if vendor in {"anthropic", "claude"}:
         from .anthropic_provider import AnthropicProvider
 
@@ -36,5 +43,5 @@ def create_provider(cfg: Config) -> Provider:
     if vendor in VENDORS:
         return OpenAICompatProvider(vendor, model, cfg.api_key(vendor))
     raise ProviderError(
-        f"unknown model vendor {vendor!r}. Use anthropic, openai, groq, openrouter, gemini, ollama, lmstudio or demo."
+        f"unknown model vendor {vendor!r}. Use chatgpt, openai, anthropic, groq, openrouter, gemini, ollama, lmstudio or demo."
     )

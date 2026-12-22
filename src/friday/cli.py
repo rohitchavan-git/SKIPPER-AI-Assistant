@@ -3,6 +3,10 @@
   friday                       hands-free: say "Friday, ..." (falls back to chat without a microphone)
   friday listen [--ptt] [--no-wake] [--barge-in]
   friday chat ["one question"] type to her, she answers out loud
+  friday do "task"             she does it on screen (with --control live; guide mode points)
+  friday look ["question"]     she looks at the screen and answers
+  friday instructions ["..."]  show or set your standing instructions (--clear to remove)
+  friday memory [reset]        show what she remembers, or forget it all
   friday say "text"            hear her voice
   friday voices                list the system voices
   friday doctor                check the setup
@@ -24,7 +28,7 @@ def _options() -> argparse.ArgumentParser:
     # reset by the subcommand's own copy of it.
     p = argparse.ArgumentParser(add_help=False, argument_default=argparse.SUPPRESS)
     g = p.add_argument_group("brain and voice")
-    g.add_argument("--model", help="vendor:model, e.g. anthropic:claude-opus-5-5, anthropic:claude-haiku-5-5, ollama:llama3.2")
+    g.add_argument("--model", help="chatgpt (your ChatGPT plan, default), openai[:model] (API key), ollama:llama3.2 ...")
     g.add_argument("--demo", action="store_true", help="scripted replies: no key, no network")
     g.add_argument("--effort", choices=["low", "medium", "high"], help="Claude thinking effort (default low)")
     g.add_argument("--tts", help="her voice: system | openai[:voice] | elevenlabs[:voice id] | off")
@@ -38,6 +42,10 @@ def _options() -> argparse.ArgumentParser:
     g.add_argument("--wake-word", dest="wake_word", help="word that gets her attention (default: friday)")
     g.add_argument("--no-actions", dest="actions", action="store_false", help="talk only, never touch the computer")
     g.add_argument("--dry-run", dest="dry_run", action="store_true", help="print commands instead of running them")
+    g = p.add_argument_group("screen")
+    g.add_argument("--control", choices=["off", "guide", "dry-run", "live"],
+                   help="off | guide: look and point (default) | dry-run: print the first step | live: click and type")
+    g.add_argument("--mouse-speed", dest="mouse_speed", choices=["fast", "slow"], help="slow: a glide you can follow")
     return p
 
 
@@ -57,12 +65,22 @@ def build_parser() -> argparse.ArgumentParser:
     chat.add_argument("text", nargs="*", help="ask one thing and exit")
     say = sub.add_parser("say", parents=[opts], help="speak some text")
     say.add_argument("text", nargs="+")
+    do = sub.add_parser("do", parents=[opts], help="do a task on screen")
+    do.add_argument("text", nargs="+")
+    look = sub.add_parser("look", parents=[opts], help="look at the screen and answer")
+    look.add_argument("text", nargs="*")
+    ins = sub.add_parser("instructions", parents=[opts], help="show or set your standing instructions")
+    ins.add_argument("text", nargs="*")
+    ins.add_argument("--clear", action="store_true", help="remove them")
+    mem = sub.add_parser("memory", parents=[opts], help="show what she remembers, or reset it")
+    mem.add_argument("action", nargs="?", choices=["show", "reset"], default="show")
     sub.add_parser("voices", parents=[opts], help="list the system voices")
     sub.add_parser("doctor", parents=[opts], help="check what is set up and what is missing")
     return parser
 
 
-_FIELDS = ("model", "effort", "tts", "voice", "rate", "stt", "language", "name", "title", "wake_word", "actions", "dry_run")
+_FIELDS = ("model", "effort", "tts", "voice", "rate", "stt", "language", "name", "title", "wake_word", "actions",
+           "dry_run", "control", "mouse_speed")
 
 
 def _config(args: argparse.Namespace) -> Config:
@@ -94,7 +112,69 @@ def _make_assistant(cfg: Config, out: Console):
     except ProviderError as e:
         out.error(str(e))
         return None, speaker
-    return Assistant(cfg, provider, speaker, Memory(cfg.home), out), speaker
+    assistant = Assistant(cfg, provider, speaker, Memory(cfg.home), out)
+    assistant.confirm = ask_in_terminal
+    return assistant, speaker
+
+
+def ask_in_terminal(question: str) -> bool:
+    """Yes or no, typed. Anything but yes is no; no terminal means no."""
+    if not sys.stdin.isatty():
+        return False
+    try:
+        answer = input(f"  {question} {dim('[y/N]')} ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return False
+    return answer in {"y", "yes", "ok", "sure", "go", "go ahead", "do it"}
+
+
+def cmd_screen(cfg: Config, text: list[str], out: Console, look: bool) -> int:
+    assistant, speaker = _make_assistant(cfg, out)
+    if assistant is None:
+        return 2
+    task = " ".join(text)
+    out.info(f"{cfg.name} ({assistant.provider.name}, control: {assistant.screen_agent_mode(look)})")
+    try:
+        result = assistant.on_screen(task, look=look)
+        speaker.wait()
+    except KeyboardInterrupt:
+        speaker.stop()
+        result = "stopped"
+    return 0 if result in {"done", "dry run", "declined", "stopped"} else 1
+
+
+def cmd_instructions(cfg: Config, args: argparse.Namespace) -> int:
+    from .memory import Memory
+
+    memory = Memory(cfg.home)
+    if getattr(args, "clear", False):
+        memory.set_instructions("")
+        print("Instructions removed.")
+        return 0
+    if args.text:
+        memory.set_instructions(" ".join(args.text))
+        print(f"Saved. She will follow these from now on ({memory.instructions_path}).")
+        return 0
+    current = memory.instructions()
+    print(current or dim('No instructions yet. Set some: friday instructions "Keep answers under two sentences."'))
+    return 0
+
+
+def cmd_memory(cfg: Config, action: str) -> int:
+    from .memory import Memory
+
+    memory = Memory(cfg.home)
+    if action == "reset":
+        n = memory.reset()
+        print(f"Forgot {n} thing{'s' if n != 1 else ''}." + (dim(f" A copy is in {memory.path}.bak") if n else ""))
+        return 0
+    facts = memory.facts()
+    if not facts:
+        print(dim("She doesn't remember anything about you yet."))
+    for f in facts:
+        print(f"  • {f}")
+    return 0
 
 
 def cmd_chat(cfg: Config, text: list[str], out: Console) -> int:
@@ -209,6 +289,12 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_say(cfg, args.text, out)
         if command == "chat":
             return cmd_chat(cfg, args.text, out)
+        if command in {"do", "look"}:
+            return cmd_screen(cfg, args.text, out, look=command == "look")
+        if command == "instructions":
+            return cmd_instructions(cfg, args)
+        if command == "memory":
+            return cmd_memory(cfg, args.action)
         return cmd_listen(cfg, args, out)
     except KeyboardInterrupt:
         print()
