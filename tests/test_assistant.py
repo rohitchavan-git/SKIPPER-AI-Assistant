@@ -102,6 +102,7 @@ def test_demo_provider_end_to_end(tmp_path):
 def test_system_prompt(tmp_path):
     cfg = Config(home=tmp_path, language="hi")
     prompt = build_system_prompt(cfg, ["Rohit likes chai"], now=0)
-    assert "read aloud" in prompt and ">> open_app" in prompt
+    assert "caption" in prompt and ">> open_app" in prompt  # on-screen text is the default
+    assert "read aloud" in build_system_prompt(Config(home=tmp_path, tts="system"), [], now=0)
     assert "Reply in Hindi" in prompt and "- Rohit likes chai" in prompt
     assert ">> open_app" not in build_system_prompt(Config(home=tmp_path, actions=False), [], now=0)

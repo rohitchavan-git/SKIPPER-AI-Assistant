@@ -67,7 +67,7 @@ def run_doctor(cfg: Config) -> int:
         problems += not ok
 
     # Voice
-    print("\nVoice (text to speech)")
+    print("\nReplies (on-screen text or a voice)")
     try:
         from .speech.tts import create_engine
 
@@ -81,7 +81,7 @@ def run_doctor(cfg: Config) -> int:
                 _line(None, "Moira (Irish voice) not installed",
                       "System Settings > Accessibility > Spoken Content > System voice > Manage Voices")
     except Exception as e:
-        _line(False, cfg.tts, str(e), "use --tts system, or set the key for the voice you picked")
+        _line(False, cfg.tts, str(e), "use --tts screen or system, or set the key for the voice you picked")
         problems += 1
 
     # Ears

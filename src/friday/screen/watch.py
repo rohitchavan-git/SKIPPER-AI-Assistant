@@ -1,12 +1,13 @@
 """Stop her at once: Esc pressed twice within a second, or you moving the mouse.
 
 While a task runs, a thread checks every 30 ms:
-- Esc down-presses (needs Input Monitoring for the terminal app; without it
-  this check is skipped and Ctrl+C and the mouse still work);
-- the pointer: when FRIDAY isn't moving it and it is more than `tolerance`
-  points from where she left it, you took over.
+- Esc down-presses, always (needs Input Monitoring for the terminal app;
+  without it this check is skipped and Ctrl+C and the mouse still work);
+- the pointer, while she is acting (`armed`): when FRIDAY isn't moving it
+  and it is more than `tolerance` points from where she left it, you took over.
 Either one sets `stop` (a threading.Event the agent checks between actions)
-and records why.
+and records why. While she is only thinking the agent disarms the pointer
+check and instead looks again if the pointer moved (see agent.py).
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ class Watchdog:
         self.interval = interval
         self.double_press_s = double_press_s
         self.reason = ""
+        self.armed = True  # watch the pointer; the agent turns this off while she thinks
         self._quit = threading.Event()
         self._thread: threading.Thread | None = None
         self._esc_was_down = False
@@ -49,6 +51,14 @@ class Watchdog:
         if self._thread:
             self._thread.join(timeout=1)
 
+    def arm(self) -> None:
+        """Watch the pointer from where it is now."""
+        self.hands.last = self.hands.position()
+        self.armed = True
+
+    def disarm(self) -> None:
+        self.armed = False
+
     def trigger(self, reason: str) -> None:
         if not self.stop.is_set():
             self.reason = reason
@@ -63,7 +73,7 @@ class Watchdog:
                     self.trigger("you pressed Esc twice")
                 self._last_esc = now
             self._esc_was_down = down
-        if not self.hands.busy:
+        if self.armed and not self.hands.busy:
             x, y = self.hands.position()
             lx, ly = self.hands.last
             if math.hypot(x - lx, y - ly) > self.tolerance:
