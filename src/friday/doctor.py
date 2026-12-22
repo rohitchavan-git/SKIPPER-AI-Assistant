@@ -87,7 +87,21 @@ def run_doctor(cfg: Config) -> int:
     # Ears
     print("\nEars (speech to text, for `friday listen`)")
     svendor, smodel = split_spec(cfg.stt)
-    if svendor in {"local", "whisper", "whisper-local"}:
+    from .speech.stt import mlx_available
+
+    if svendor == "auto":
+        if mlx_available():
+            svendor = "mlx"
+        elif cfg.api_key("openai"):
+            svendor = "openai"
+        else:
+            svendor = "local"
+    if svendor == "mlx":
+        ok = mlx_available()
+        _line(ok, "mlx (Whisper on this Mac)", "Hindi, Marathi, English and ~100 more, no key, nothing leaves the Mac"
+              if ok else "needs an Apple silicon Mac and the voice extra",
+              "pip install 'friday-assistant[voice]'")
+    elif svendor in {"local", "whisper", "whisper-local"}:
         ok = importlib.util.find_spec("faster_whisper") is not None
         _line(ok, cfg.stt, "on this computer, no key" if ok else "faster-whisper not installed",
               "pip install 'friday-assistant[local-stt]'")
@@ -140,6 +154,8 @@ def _screen_checks(cfg: Config) -> bool:
         "guide": "she looks and points, never clicks (--control live to let her act)",
         "dry-run": "she prints her first step instead of doing it",
         "live": "she clicks, types and scrolls; Esc twice or moving the mouse stops her",
+        "full": "Full access: she acts without asking first, except before spending money; "
+                "Esc twice or moving the mouse stops her",
     }[mode])
     if mode == "off":
         return True
@@ -155,7 +171,7 @@ def _screen_checks(cfg: Config) -> bool:
     _line(rec, "Screen Recording", "she can see your windows" if rec else "not allowed",
           where.format("Screen & System Audio Recording"))
     ok = ok and rec
-    if mode == "live":
+    if mode in {"live", "full"}:
         acc = macos.can_control()
         _line(acc, "Accessibility", "she can click and type" if acc else "not allowed", where.format("Accessibility"))
         keys = macos.can_listen_keys()

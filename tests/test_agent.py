@@ -12,6 +12,7 @@ from friday.screen.agent import (
     build_system,
     control_mode,
     parse_step,
+    same_app,
 )
 from friday.screen.capture import FakeScreen, Shot
 from friday.screen.hands import RecordingHands
@@ -51,6 +52,9 @@ class PointRecorder:
     def point(self, x, y, label=""):
         self.points.append((x, y, label))
 
+    def flash(self, x, y):
+        self.points.append((x, y, "flash"))
+
     def clear(self):
         pass
 
@@ -71,6 +75,7 @@ def make(tmp_path, steps, control="live", answers=(), consent=True, dry_run=Fals
         return None
 
     brain = ScriptedBrain(steps)
+    kw.setdefault("key_settle_s", 0)
     agent = ScreenAgent(cfg, brain, FakeScreen(1440, 900), hands or RecordingHands((10, 10)), said.append,
                         logged.append, confirm, run_command, overlay=PointRecorder(),
                         consent_path=tmp_path / "consent.json", settle_s=0, **kw)
@@ -196,9 +201,9 @@ def test_ask_answered_no_stops_without_acting(tmp_path):
 def test_risky_keys_need_a_yes_even_when_the_model_doesnt_ask(tmp_path):
     agent, *_, asked, _ = make(tmp_path, [step("", [act("keys", text="cmd+q"), act("keys", text="cmd+t")])],
                                answers=[False])
-    agent.run("quit it")
+    assert agent.run("quit it") == "declined"
     assert asked == ["Pressing cmd+q will quit the app. Go ahead?"]
-    assert agent.hands.calls == [("keys", "cmd+t")]
+    assert agent.hands.calls == []  # after a no, the rest of that step (which counted on it) isn't done
 
 
 def test_risky_keys_inside_an_approved_ask_run(tmp_path):
@@ -342,3 +347,95 @@ def test_moving_it_while_she_acts_still_stops_her(tmp_path):
     assert agent.run("click twice") == "stopped"
     assert [c[0] for c in agent.hands.calls] == ["click"]
     assert "moved the mouse" in said[-1]
+
+
+# ---- which app the keys go to ---------------------------------------------
+
+
+def test_same_app_matches_short_and_long_names():
+    assert same_app("Notes", "notes") and same_app("iTerm", "iTerm2") and same_app("Visual Studio Code", "Code")
+    assert same_app("Chrome", "Google Chrome")
+    assert not same_app("Notes", "Terminal") and not same_app("", "Notes") and not same_app("Notes", "")
+    assert not same_app("Xcode", "Code")
+
+
+def test_the_prompt_says_which_app_is_in_front():
+    assert "In front now, so keys and typing go here: Notes." in build_prompt("t", 1, [], SHOT, 20, "Notes")
+    assert "In front now" not in build_prompt("t", 1, [], SHOT, 20, "")  # unknown, as on Linux
+    warned = build_prompt("t", 1, [], SHOT, 20, "Terminal", "Terminal")
+    assert "the app the user started you from" in warned
+
+
+def test_she_wont_type_into_the_app_she_was_started_from(tmp_path):
+    hands = RecordingHands((10, 10))
+    hands.host = hands.front = "Terminal"  # Notes never came forward: keys would land in her own terminal
+    agent, brain, said, logged, *_ = make(tmp_path, [
+        step("New note.", [act("keys", text="cmd+n"), act("type", text="Groceries")]),
+        step("Done.", status="done"),
+    ], hands=hands)
+    assert agent.run("start a note called Groceries") == "done"
+    assert hands.calls == []
+    assert "did not press cmd+n: Terminal, the app the user started you from" in brain.calls[1]["prompt"]
+    assert "the app the user started you from" in brain.calls[0]["prompt"]
+    assert any("that's where I'm running" in line for line in logged)
+
+
+def test_she_types_when_another_app_is_in_front(tmp_path):
+    hands = RecordingHands((10, 10))
+    hands.host, hands.front = "Terminal", "Notes"
+    agent, *_ = make(tmp_path, [step("", [act("keys", text="cmd+n"), act("type", text="Groceries")]),
+                                step("Done.", status="done")], hands=hands)
+    assert agent.run("start a note called Groceries") == "done"
+    assert hands.calls == [("keys", "cmd+n"), ("type", "Groceries")]
+
+
+def test_open_app_waits_for_the_app_to_come_forward(tmp_path):
+    class SlowNotes(RecordingHands):
+        asked = 0
+
+        def front_app(self):
+            self.asked += 1
+            return "Terminal" if self.asked < 4 else "Notes"  # Notes takes a moment to come forward
+
+    hands = SlowNotes((10, 10))
+    hands.host = "Terminal"
+    agent, brain, _, logged, _, commands = make(tmp_path, [
+        step("", [act("open_app", text="Notes"), act("keys", text="cmd+n")]),
+        step("Done.", status="done"),
+    ], hands=hands, app_wait_s=2)
+    assert agent.run("new note") == "done"
+    assert commands == ["open_app Notes"] and hands.calls == [("keys", "cmd+n")]  # typed only once it was in front
+    assert "did not come to the front" not in brain.calls[1]["prompt"]
+    assert "open_app Notes" not in logged  # the command runner logs it, so she doesn't log it again
+
+
+def test_open_app_says_so_when_the_app_never_comes_forward(tmp_path):
+    hands = RecordingHands((10, 10))
+    hands.front = "Terminal"
+    agent, brain, *_ = make(tmp_path, [step("", [act("open_app", text="Notes")]), step("Done.", status="done")],
+                            hands=hands, app_wait_s=0.2)
+    assert agent.run("open Notes") == "done"
+    assert "open_app Notes (Notes did not come to the front; Terminal is in front)" in brain.calls[1]["prompt"]
+
+
+def test_she_pauses_after_a_shortcut_before_typing(tmp_path):
+    import time
+
+    class Timed(RecordingHands):
+        def __init__(self, *a):
+            super().__init__(*a)
+            self.at = []
+
+        def press(self, combo):
+            super().press(combo)
+            self.at.append(time.monotonic())
+
+        def type_text(self, text):
+            super().type_text(text)
+            self.at.append(time.monotonic())
+
+    hands = Timed((10, 10))
+    agent, *_ = make(tmp_path, [step("", [act("keys", text="cmd+n"), act("type", text="Groceries")]),
+                                step("Done.", status="done")], hands=hands, key_settle_s=0.2)
+    assert agent.run("new note") == "done"
+    assert hands.at[1] - hands.at[0] >= 0.19

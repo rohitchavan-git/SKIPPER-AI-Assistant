@@ -29,7 +29,10 @@ def create_provider(cfg: Config) -> Provider:
     if vendor in {"chatgpt", "codex"}:
         from .chatgpt import ChatGPTProvider
 
-        return ChatGPTProvider(model, home=cfg.home, extra_args=cfg.codex_args)
+        extra = cfg.codex_args
+        if cfg.speed == "fastest":  # "minimal" isn't accepted by every model; "low" is
+            extra = f"{extra} -c model_reasoning_effort=low".strip()
+        return ChatGPTProvider(model, home=cfg.home, extra_args=extra)
     if vendor in {"anthropic", "claude"}:
         from .anthropic_provider import AnthropicProvider
 

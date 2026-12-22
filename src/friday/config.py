@@ -78,20 +78,31 @@ class Config:
     # openai[:model] = an OpenAI API key; also anthropic, groq, openrouter, gemini, ollama, lmstudio, demo
     model: str = "chatgpt"
     codex_args: str = ""  # extra flags for `codex exec`, e.g. "-p fast" for a Codex profile
+    speed: str = "default"  # default | fastest (ChatGPT thinks less before answering)
     effort: str = "low"  # Claude only: low | medium | high. Low keeps spoken replies quick.
     # Her voice: system | openai[:voice] | elevenlabs:<voice id> | off
     tts: str = "screen"  # her replies as text on screen; system / openai / elevenlabs to hear them
     voice: str = ""  # system voice name (macOS: Moira is Irish), or the OpenAI voice
     rate: int = 0  # words per minute for the system voice, 0 = its default
-    # Your voice: openai:<model> | groq:<model> | local:<whisper size>
-    stt: str = "openai:gpt-4o-mini-transcribe"
-    language: str = ""  # ISO code such as en, hi, es; empty = auto-detect
+    # Your voice: auto (Whisper on this Mac if installed, else OpenAI) | mlx[:model] | openai[:model] |
+    # groq[:model] | local:<whisper size>
+    stt: str = "auto"
+    language: str = ""  # ISO code such as mr, hi, en; empty = auto: she answers in the language you use
     # Acting on the computer
     actions: bool = True
     dry_run: bool = False
-    # Screen control: off | guide (look and point, never click) | dry-run | live (click and type)
+    # Screen control: off | guide (look and point, never click) | dry-run | live (click and type) |
+    # full (Full access: click and type without asking, except before spending money)
     control: str = "guide"
     mouse_speed: str = "fast"  # fast | slow (a visible glide you can follow)
+    pointer: str = "keep"  # keep: press buttons and fill fields without moving your pointer, when she can | move
+    # The panel (`friday app`)
+    shortcut: str = "ctrl+space"  # opens the panel from any app
+    listen_while_working: str = "on"  # on | off: while she works, "stop" or "Friday, ..." stops or redirects her,
+    #                                   and you can answer her questions by voice
+    act_while_talking: str = "on"  # on | off: read your words as you speak, and open the app you name before you finish
+    keep_focus: str = "off"  # on | off: while she works, the keyboard stays in her bar so you can type to her;
+    #                          her own keys go straight to the app she is using (⌃Space moves it either way)
     # Conversation
     history_turns: int = 12
     follow_up_s: float = 8.0  # after she answers, talk again within this many seconds without the wake word
