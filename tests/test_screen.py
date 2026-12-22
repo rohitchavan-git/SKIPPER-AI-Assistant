@@ -170,3 +170,22 @@ def test_pointer_image_is_transparent_with_the_ring_where_promised():
     assert img.getpixel((cx * 2, cy * 2))[3] == 255  # the dot in the middle
     plain, w2, _, _, _ = render("")
     assert w2 < w
+
+
+def test_a_disarmed_watchdog_ignores_the_pointer_but_not_escape():
+    stop = threading.Event()
+    hands = RecordingHands((0, 0))
+    pressed = [False]
+    dog = Watchdog(stop, hands, esc_down=lambda: pressed[0])
+    dog.disarm()
+    hands._pos = (500, 500)
+    dog.check_once(0.0)
+    assert not stop.is_set()
+    dog.arm()  # watches from where the pointer is now
+    dog.check_once(0.1)
+    assert not stop.is_set()
+    dog.disarm()
+    for now, down in [(1.0, True), (1.1, False), (1.4, True)]:
+        pressed[0] = down
+        dog.check_once(now)
+    assert stop.is_set() and "Esc" in dog.reason

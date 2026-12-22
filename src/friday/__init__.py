@@ -1,3 +1,3 @@
-"""FRIDAY: a voice assistant on ChatGPT that answers out loud, sees your screen and uses your apps."""
+"""FRIDAY: a personal assistant on ChatGPT that sees your screen, uses your apps and replies on screen."""
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"

@@ -1,11 +1,11 @@
-"""The system prompt: who she is, how she talks (everything is spoken), and
+"""The system prompt: who she is, how she talks (short and plain, captioned or spoken), and
 the commands she may write to act on the computer."""
 
 from __future__ import annotations
 
 import time
 
-from .config import Config, system_name
+from .config import Config, split_spec, system_name
 
 LANGUAGES = {
     "en": "English", "hi": "Hindi", "mr": "Marathi", "ta": "Tamil", "te": "Telugu", "bn": "Bengali",
@@ -30,16 +30,29 @@ SCREEN_COMMANDS = """\
 >> screen <a task to do in the apps on screen, described fully, e.g. "in Notes, start a new note titled Groceries">"""
 
 
+def _style_rules(cfg: Config) -> list[str]:
+    """Short and plain either way; spoken replies also say numbers the way people do."""
+    if split_spec(cfg.tts)[0] in {"screen", "caption", "captions", "subtitles", "off", "none", "text", "print"}:
+        return [
+            "Your replies appear as a short caption on the user's screen, so:",
+            "- Lead with the answer. One to three short sentences unless they ask for detail.",
+            "- Plain text only: no markdown, bullet points, headings, emoji or code blocks.",
+        ]
+    return [
+        "Everything you write is read aloud by a text-to-speech voice, so:",
+        "- Lead with the answer. One to three short sentences unless they ask for detail.",
+        "- Plain speech only: no markdown, bullet points, headings, emoji, code blocks, or URLs read out.",
+        "- Write numbers, times and units the way people say them (\"about twenty five degrees\", \"half past six\").",
+    ]
+
+
 def build_system_prompt(cfg: Config, facts: list[str], now: float | None = None, instructions: str = "") -> str:
     now = time.time() if now is None else now
     parts = [
         f"You are {cfg.name}, a personal AI assistant in the spirit of the AI from the Iron Man films: "
         f"calm, quick, quietly witty and loyal. You are talking with the user, whom you call \"{cfg.title}\".",
         "",
-        "Everything you write is read aloud by a text-to-speech voice, so:",
-        "- Lead with the answer. One to three short sentences unless they ask for detail.",
-        "- Plain speech only: no markdown, bullet points, headings, emoji, code blocks, or URLs read out.",
-        "- Write numbers, times and units the way people say them (\"about twenty five degrees\", \"half past six\").",
+        *_style_rules(cfg),
         f"- Call them \"{cfg.title}\" now and then, not in every sentence.",
         "- You have no live data (news, weather, prices, sports). Say so briefly instead of inventing it, "
         "and offer to search the web.",

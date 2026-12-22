@@ -281,3 +281,64 @@ def test_missing_permissions_are_explained(tmp_path):
 
     agent, brain, said, *_ = make(tmp_path, [], hands=NoHands())
     assert agent.run("click it") == "no hands" and "Accessibility" in said[0]
+
+
+# ---- you moving the mouse ---------------------------------------------------
+
+
+class MovingBrain(ScriptedBrain):
+    """Moves the pointer while 'thinking', on the calls listed in move_on."""
+
+    def __init__(self, steps, hands, move_on):
+        super().__init__(steps)
+        self.hands, self.move_on = hands, set(move_on)
+
+    def step(self, *a, **k):
+        if len(self.calls) + 1 in self.move_on:
+            x, y = self.hands._pos
+            self.hands._pos = (x + 200, y)
+        return super().step(*a, **k)
+
+
+def live_agent(tmp_path, steps, move_on):
+    from friday.screen.watch import Watchdog
+
+    hands = RecordingHands((10, 10))
+    agent, brain, said, logged, *_ = make(tmp_path, [], hands=hands,
+                                          watchdog_factory=lambda stop, h: Watchdog(stop, h, interval=0.005))
+    agent.provider = MovingBrain(steps, hands, move_on)
+    return agent, said, logged
+
+
+def test_moving_the_mouse_while_she_thinks_means_a_fresh_look(tmp_path):
+    agent, said, logged = live_agent(tmp_path, [step("Clicking.", [act("click", 100, 100)]),
+                                                step("Clicking now.", [act("click", 100, 100)]),
+                                                step("Done.", status="done")], move_on=[1])
+    assert agent.run("click it") == "done"
+    assert [c[0] for c in agent.hands.calls] == ["click"]  # the first step was dropped, the second done
+    assert "Clicking." not in said  # she never announces a step she dropped
+    assert any("fresh look" in line for line in logged)
+    assert "moved the mouse while you were thinking" in agent.provider.calls[1]["prompt"]
+
+
+def test_moving_it_three_looks_in_a_row_hands_the_screen_back(tmp_path):
+    agent, said, _ = live_agent(tmp_path, [step("", [act("click", 1, 1)])] * 5, move_on=[1, 2, 3])
+    assert agent.run("click it") == "stopped"
+    assert agent.hands.calls == [] and "using the computer" in said[-1]
+
+
+def test_moving_it_while_she_acts_still_stops_her(tmp_path):
+    from friday.screen.watch import Watchdog
+
+    class GrabbedHands(RecordingHands):
+        def click(self, *a, **k):
+            super().click(*a, **k)
+            self._pos = (900, 900)  # you grab the mouse right after her click
+
+    agent, brain, said, *_ = make(tmp_path, [step("", [act("click", 1, 1), act("wait", amount=1),
+                                                       act("click", 2, 2)])],
+                                  hands=GrabbedHands((10, 10)),
+                                  watchdog_factory=lambda stop, h: Watchdog(stop, h, interval=0.005))
+    assert agent.run("click twice") == "stopped"
+    assert [c[0] for c in agent.hands.calls] == ["click"]
+    assert "moved the mouse" in said[-1]

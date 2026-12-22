@@ -80,7 +80,7 @@ class Config:
     codex_args: str = ""  # extra flags for `codex exec`, e.g. "-p fast" for a Codex profile
     effort: str = "low"  # Claude only: low | medium | high. Low keeps spoken replies quick.
     # Her voice: system | openai[:voice] | elevenlabs:<voice id> | off
-    tts: str = "system"
+    tts: str = "screen"  # her replies as text on screen; system / openai / elevenlabs to hear them
     voice: str = ""  # system voice name (macOS: Moira is Irish), or the OpenAI voice
     rate: int = 0  # words per minute for the system voice, 0 = its default
     # Your voice: openai:<model> | groq:<model> | local:<whisper size>

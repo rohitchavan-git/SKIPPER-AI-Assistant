@@ -9,7 +9,7 @@ OpenAI's Skydive (in the ChatGPT desktop app since 14 Dec 2026) lets you talk to
 FRIDAY gets the same abilities, built by us for personal use:
 
 - **Brain:** ChatGPT. By default FRIDAY uses your ChatGPT plan through OpenAI's official Codex CLI (`codex login` once, no API key). An OpenAI API key works too, billed per token, and is faster.
-- **Spoken:** she says what she is doing as she does it, in her own voice.
+- **Shown, like Skydive:** her replies and what she is doing appear as text in a caption on screen, with no audio. A voice is optional.
 - **Safe by default:** safety rules are enforced in FRIDAY's own code, not left to the model.
 - **Ours:** designed and written here, from OpenAI's public description of Skydive. Nothing from other projects.
 
@@ -60,7 +60,9 @@ From OpenAI's [Skydive page](https://learn.chatgpt.com/docs/features/skydive) an
 
 | Feature | Before | After phase 1 | Phase |
 |---|---|---|---|
-| Voice in, spoken replies, typing | ✓ | ✓ | |
+| Voice in, typing | ✓ | ✓ | |
+| Replies as text on screen, no audio (the default) | ✗ | ✓ caption bubble, macOS | P1, Windows and Linux in P4 |
+| Spoken replies (optional) | ✓ | ✓ `--tts system` | |
 | ChatGPT plan as the brain (Codex CLI sign-in) | ✗ | ✓ default | P1 |
 | OpenAI API key, other OpenAI-compatible and local models | ✓ | ✓ | |
 | Sees the screen | ✗ | ✓ screenshot each step | P1, live video in P3 |
@@ -71,7 +73,7 @@ From OpenAI's [Skydive page](https://learn.chatgpt.com/docs/features/skydive) an
 | Arrows, numbered steps, drawing | ✗ | ✗ | P2 |
 | Voice hands tasks to the screen agent ("Friday, rename this file") | ✗ | ✓ | P1 |
 | Emergency stop: Esc twice | ✗ | ✓ needs Input Monitoring | P1 |
-| Take over by moving the mouse | ✗ | ✓ stops the task | P1, resume on pause in P2 |
+| Take over by moving the mouse | ✗ | ✓ stops the task while she acts; while she thinks, she looks again instead | P1, resume on pause in P2 |
 | Confirmation before risky actions | ✗ | ✓ keys and secrets in code, model asks for the rest | P1, button labels in P2 |
 | Control levels | ✗ | ✓ off, guide, dry run, live | P1 |
 | Mouse speed | ✗ | ✓ `--mouse-speed slow` | P1 |
@@ -92,7 +94,7 @@ From OpenAI's [Skydive page](https://learn.chatgpt.com/docs/features/skydive) an
 - `friday do "open Notes and write a shopping list"` works on macOS in live mode.
 - The same request in dry-run mode only prints the first step.
 - Guide mode only points.
-- `friday look "what's on my screen?"` answers out loud.
+- `friday look "what's on my screen?"` answers in a caption on screen.
 - Esc twice or a mouse move stops a task.
 - Every new module has tests that run without a screen.
 
@@ -104,6 +106,7 @@ From OpenAI's [Skydive page](https://learn.chatgpt.com/docs/features/skydive) an
 | Mouse and keyboard through CoreGraphics (`ctypes`, no new dependency), smooth glide, a recorder for dry runs and tests | `screen/hands.py` |
 | Esc-twice and mouse-move watchdog | `screen/watch.py` |
 | Pointer ring and label in a transparent always-on-top window | `screen/overlay.py` |
+| Her replies as a caption bubble, same kind of window, one helper process | `screen/caption.py`, `screen/appkit.py` |
 | Risky keys and secret text | `screen/safety.py` |
 | The look, decide, check, act loop and the JSON step schema | `screen/agent.py` |
 | `>> screen <task>` and `>> look <question>` so voice and chat hand tasks to the agent | `assistant.py`, `persona.py` |

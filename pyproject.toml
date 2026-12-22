@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "friday-assistant"
-version = "0.2.0"
-description = "FRIDAY: a voice assistant on ChatGPT that answers out loud, sees your screen and uses your apps"
+version = "0.3.0"
+description = "FRIDAY: a personal assistant on ChatGPT that sees your screen, uses your apps and replies on screen"
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
