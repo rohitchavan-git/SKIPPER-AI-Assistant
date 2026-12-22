@@ -5,6 +5,8 @@ Engines (`--tts`):
                       (macOS `say`, Linux espeak-ng/espeak, Windows SAPI)
   openai[:<voice>]    OpenAI gpt-4o-mini-tts, told to sound like a calm Irish AI
   elevenlabs[:<id>]   ElevenLabs, any voice id (eleven_flash_v2_5, low latency)
+  screen              no audio: her replies appear as text in a caption on
+                      screen (macOS; elsewhere text in the terminal only)
   off                 print only
 
 `Speaker` speaks sentences in order while the model is still writing the
@@ -21,6 +23,7 @@ import queue
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -254,6 +257,50 @@ class NoVoice:
         return SilentClip()
 
 
+class CaptionClip:
+    """Puts one sentence in the caption bubble. Returns at once: the bubble keeps
+    it up long enough to read, so nothing waits on it (the microphone included)."""
+
+    def __init__(self, captions, text: str) -> None:
+        self.captions = captions
+        self.text = text
+
+    def play(self) -> None:
+        self.captions.show(self.text)
+
+    def stop(self) -> None:
+        pass
+
+    def discard(self) -> None:
+        pass
+
+
+class ScreenText:
+    """No audio: her replies appear as text on screen (see screen/caption.py)."""
+
+    name = "screen"
+
+    def __init__(self, captions=None, name: str = "FRIDAY") -> None:
+        if captions is None:
+            from ..screen.caption import Captions
+
+            captions = Captions(name)
+        self.captions = captions
+
+    def describe(self) -> str:
+        return "no audio, her replies appear as text on screen"
+
+    def prepare(self, text: str) -> Clip:
+        return CaptionClip(self.captions, text)
+
+
+class TerminalText(NoVoice):
+    name = "screen"
+
+    def describe(self) -> str:
+        return "no audio, text in the terminal (on-screen text is macOS only for now)"
+
+
 class FallbackVoice:
     """A cloud voice that falls back to the system voice when a request fails."""
 
@@ -285,6 +332,8 @@ def create_engine(cfg: Config, on_error: Callable[[str], None] = print) -> Engin
     voice = arg or cfg.voice
     if vendor in {"off", "none", "text", "print"}:
         return NoVoice()
+    if vendor in {"screen", "caption", "captions", "subtitles"}:
+        return ScreenText(name=cfg.name) if sys.platform == "darwin" else TerminalText()
     if vendor == "system":
         return SystemVoice(voice, cfg.rate)
     if vendor in {"openai", "elevenlabs"}:
@@ -295,7 +344,7 @@ def create_engine(cfg: Config, on_error: Callable[[str], None] = print) -> Engin
         except TTSUnavailable:
             fallback = None
         return FallbackVoice(primary, fallback, on_error)  # type: ignore[return-value]
-    raise TTSUnavailable(f"unknown voice engine {vendor!r} (system, openai, elevenlabs or off)")
+    raise TTSUnavailable(f"unknown voice engine {vendor!r} (screen, system, openai, elevenlabs or off)")
 
 
 # ---- the speaker ---------------------------------------------------------

@@ -110,7 +110,7 @@ class Assistant:
     # ---- one request -----------------------------------------------------
 
     def handle(self, text: str) -> bool:
-        """Answer one request out loud. Returns False when the session should end."""
+        """Answer one request (on screen or aloud). Returns False when the session should end."""
         text = text.strip()
         if not text:
             return True

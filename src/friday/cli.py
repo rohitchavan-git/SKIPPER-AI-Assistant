@@ -2,7 +2,7 @@
 
   friday                       hands-free: say "Friday, ..." (falls back to chat without a microphone)
   friday listen [--ptt] [--no-wake] [--barge-in]
-  friday chat ["one question"] type to her, she answers out loud
+  friday chat ["one question"] type to her, she replies on screen
   friday do "task"             she does it on screen (with --control live; guide mode points)
   friday look ["question"]     she looks at the screen and answers
   friday instructions ["..."]  show or set your standing instructions (--clear to remove)
@@ -31,7 +31,8 @@ def _options() -> argparse.ArgumentParser:
     g.add_argument("--model", help="chatgpt (your ChatGPT plan, default), openai[:model] (API key), ollama:llama3.2 ...")
     g.add_argument("--demo", action="store_true", help="scripted replies: no key, no network")
     g.add_argument("--effort", choices=["low", "medium", "high"], help="Claude thinking effort (default low)")
-    g.add_argument("--tts", help="her voice: system | openai[:voice] | elevenlabs[:voice id] | off")
+    g.add_argument("--tts", help="how she replies: screen (text on screen, the default) | system | "
+                   "openai[:voice] | elevenlabs[:voice id] (spoken) | off (terminal only)")
     g.add_argument("--voice", help="voice name (macOS: Moira, Samantha, Daniel, Rishi...; OpenAI: coral, nova...)")
     g.add_argument("--rate", type=int, help="speaking rate in words per minute (system voice)")
     g.add_argument("--stt", help="speech to text: openai[:model] | groq[:model] | local[:size]")
@@ -52,7 +53,7 @@ def _options() -> argparse.ArgumentParser:
 def build_parser() -> argparse.ArgumentParser:
     opts = _options()
     parser = argparse.ArgumentParser(
-        prog="friday", parents=[opts], description="A voice assistant that answers out loud.",
+        prog="friday", parents=[opts], description="A personal assistant on ChatGPT that sees your screen and replies on screen.",
         formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__.split("\n", 2)[2],
     )
     parser.add_argument("--version", action="version", version=f"friday {__version__}")
@@ -61,7 +62,7 @@ def build_parser() -> argparse.ArgumentParser:
     listen.add_argument("--ptt", action="store_true", help="push to talk: press Enter, then speak")
     listen.add_argument("--no-wake", dest="wake", action="store_false", help="no wake word: every sentence is for her")
     listen.add_argument("--barge-in", action="store_true", help="talk over her to interrupt (use headphones)")
-    chat = sub.add_parser("chat", parents=[opts], help="type to her; she answers out loud")
+    chat = sub.add_parser("chat", parents=[opts], help="type to her; she replies on screen")
     chat.add_argument("text", nargs="*", help="ask one thing and exit")
     say = sub.add_parser("say", parents=[opts], help="speak some text")
     say.add_argument("text", nargs="+")
@@ -118,11 +119,12 @@ def _make_assistant(cfg: Config, out: Console):
 
 
 def ask_in_terminal(question: str) -> bool:
-    """Yes or no, typed. Anything but yes is no; no terminal means no."""
+    """Yes or no, typed. Anything but yes is no; no terminal means no.
+    She has just asked the question (printed, and spoken or captioned), so only the prompt is printed."""
     if not sys.stdin.isatty():
         return False
     try:
-        answer = input(f"  {question} {dim('[y/N]')} ").strip().lower()
+        answer = input(f"  {dim('yes or no')} [y/N] ").strip().lower()
     except (EOFError, KeyboardInterrupt):
         print()
         return False

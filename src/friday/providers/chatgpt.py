@@ -34,7 +34,7 @@ NOT_INSTALLED = (
 )
 NOT_SIGNED_IN = "ChatGPT isn't signed in for the Codex CLI. Run: codex login"
 _REPLY_RULES = (
-    "Reply now with only what you would say out loud to the user, following the instructions above. "
+    "Reply now with only what you would say to the user, following the instructions above. "
     "Do not run commands, read files or use tools: just answer."
 )
 
