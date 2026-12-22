@@ -5,12 +5,14 @@
                ▼
              model stream ──► ReplyParser ──► "say" sentences ──► Speaker (voice starts after sentence one)
                                          └──► "act" lines ──► gate ──► run ──► (result is spoken)
+                                                   └── look / screen ──► screen agent (see screen/agent.py)
 """
 
 from __future__ import annotations
 
 import random
 import time
+from typing import Callable
 
 from . import instant
 from .actions import Actions
@@ -39,6 +41,50 @@ class Assistant:
             dry_run=cfg.dry_run,
         )
         self.history: list[dict] = []
+        # Asked before risky screen actions; the command line replaces it. Default: no.
+        self.confirm: Callable[[str], bool] = lambda question: False
+        self._agent = None
+
+    # ---- the screen -------------------------------------------------------
+
+    def screen_agent(self):
+        if self._agent is None:
+            from .screen.agent import build_agent
+
+            self._agent = build_agent(self.cfg, self.provider, say=self.say, log=self.out.act,
+                                      confirm=self._confirm, run_command=self.actions.run,
+                                      instructions=self.memory.instructions())
+        return self._agent
+
+    def screen_agent_mode(self, look: bool = False) -> str:
+        from .screen.agent import control_mode
+
+        return control_mode(self.cfg, look)
+
+    def _confirm(self, question: str) -> bool:
+        self.out.end()
+        self.say(question)
+        self.out.end()
+        self.speaker.wait()
+        return bool(self.confirm(question))
+
+    def on_screen(self, task: str, look: bool = False) -> str:
+        """Hand a task (or a question about the screen) to the screen agent."""
+        from .screen.capture import ScreenUnavailable
+
+        task = task.strip() or ("What's on my screen?" if look else "")
+        if not task:
+            return "empty"
+        self.out.end()
+        try:
+            agent = self.screen_agent()
+        except (ScreenUnavailable, RuntimeError, OSError) as e:
+            self.say(str(e))
+            self.out.end()
+            return "unavailable"
+        result = agent.run(task, look=look)
+        self.out.end()
+        return result
 
     # ---- speaking ---------------------------------------------------------
 
@@ -80,7 +126,7 @@ class Assistant:
         if quick.reply:
             self.say(quick.reply)
         for line in quick.actions:
-            result = self.actions.run(line)
+            result = self._run_line(line)
             if result:
                 self.say(result)
                 quick.reply = f"{quick.reply} {result}".strip()
@@ -90,7 +136,7 @@ class Assistant:
         return not quick.exit
 
     def _handle_model(self, text: str) -> bool:
-        system = build_system_prompt(self.cfg, self.memory.facts())
+        system = build_system_prompt(self.cfg, self.memory.facts(), instructions=self.memory.instructions())
         messages = self.history + [{"role": "user", "content": text}]
         parser = ReplyParser()
         raw: list[str] = []
@@ -121,9 +167,18 @@ class Assistant:
             if kind == "say":
                 self.say(value)
             else:
-                result = self.actions.run(value)
+                result = self._run_line(value)
                 if result:
                     self.say(result)
+
+    def _run_line(self, line: str) -> str | None:
+        verb, _, arg = " ".join(line.strip().removeprefix(">>").split()).partition(" ")
+        if verb.lower() in {"look", "screen"}:
+            if not self.cfg.actions:
+                return None
+            self.on_screen(arg, look=verb.lower() == "look")
+            return None
+        return self.actions.run(line)
 
     def _remember_turn(self, user: str, assistant: str) -> None:
         self.history += [{"role": "user", "content": user}, {"role": "assistant", "content": assistant}]

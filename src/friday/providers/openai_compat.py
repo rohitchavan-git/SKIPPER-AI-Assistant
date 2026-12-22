@@ -3,19 +3,26 @@
 Covers OpenAI, Groq, OpenRouter, Gemini (its OpenAI-compatible endpoint),
 Ollama and LM Studio. FRIDAY_BASE_URL points `openai:` at any other
 compatible server (vLLM, a proxy...).
+
+`openai` with no model uses DEFAULT_OPENAI_MODEL. Screen steps send the
+screenshot as an image and ask for JSON matching the step schema
+(structured output), so the model needs image input.
 """
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 from typing import Iterator
 
-from .base import ProviderError
+from .base import ProviderError, parse_json_object
+
+DEFAULT_OPENAI_MODEL = "gpt-6.3-astra"
 
 VENDORS = {
     # vendor: (base URL, needs a key, default model)
-    "openai": ("https://api.openai.com/v1", True, ""),
+    "openai": ("https://api.openai.com/v1", True, DEFAULT_OPENAI_MODEL),
     "groq": ("https://api.groq.com/openai/v1", True, ""),
     "openrouter": ("https://openrouter.ai/api/v1", True, ""),
     "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", True, ""),
@@ -48,25 +55,63 @@ class OpenAICompatProvider:
         self.http = httpx.Client(timeout=httpx.Timeout(60.0, connect=5.0))
         self.httpx = httpx
 
+    def _headers(self) -> dict:
+        headers = {"Authorization": f"Bearer {self.key}"} if self.key else {}
+        if self.vendor == "openrouter":
+            headers["X-Title"] = "friday-assistant"
+        return headers
+
+    def _http_error(self, status: int, raw: bytes) -> ProviderError:
+        detail = raw.decode("utf-8", "replace")
+        try:
+            detail = json.loads(detail).get("error", {}).get("message", detail)
+        except (ValueError, AttributeError):
+            pass
+        hint = " Check the key." if status in (401, 403) else ""
+        if status == 404 and "model" in str(detail).lower():
+            hint = f" Pick another with --model {self.vendor}:<model name>."
+        return ProviderError(f"{self.vendor} returned HTTP {status}: {str(detail)[:160]}.{hint}")
+
+    def step(self, system: str, prompt: str, image: bytes, mime: str, schema: dict) -> dict:
+        url = f"data:{mime};base64," + base64.b64encode(image).decode("ascii")
+        body = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": [
+                    {"type": "text", "text": prompt},
+                    {"type": "image_url", "image_url": {"url": url, "detail": "high"}},
+                ]},
+            ],
+            "response_format": {"type": "json_schema", "json_schema": {"name": "screen_step", "strict": True, "schema": schema}},
+        }
+        try:
+            r = self.http.post(f"{self.base}/chat/completions", json=body, headers=self._headers(),
+                               timeout=self.httpx.Timeout(120.0, connect=5.0))
+        except self.httpx.ConnectError as e:
+            raise ProviderError(f"Can't reach {self.vendor}.") from e
+        except self.httpx.TimeoutException as e:
+            raise ProviderError(f"{self.vendor} took too long to answer.") from e
+        if r.status_code != 200:
+            raise self._http_error(r.status_code, r.content)
+        try:
+            message = r.json()["choices"][0]["message"]
+        except (ValueError, KeyError, IndexError, TypeError) as e:
+            raise ProviderError(f"{self.vendor} sent an answer I can't read.") from e
+        if message.get("refusal"):
+            raise ProviderError(f"{self.vendor} declined: {str(message['refusal'])[:160]}")
+        return parse_json_object(message.get("content") or "", self.vendor)
+
     def stream(self, system: str, messages: list[dict]) -> Iterator[str]:
         body = {
             "model": self.model,
             "messages": [{"role": "system", "content": system}] + messages,
             "stream": True,
         }
-        headers = {"Authorization": f"Bearer {self.key}"} if self.key else {}
-        if self.vendor == "openrouter":
-            headers["X-Title"] = "friday-assistant"
         try:
-            with self.http.stream("POST", f"{self.base}/chat/completions", json=body, headers=headers) as r:
+            with self.http.stream("POST", f"{self.base}/chat/completions", json=body, headers=self._headers()) as r:
                 if r.status_code != 200:
-                    detail = r.read().decode("utf-8", "replace")
-                    try:
-                        detail = json.loads(detail).get("error", {}).get("message", detail)
-                    except (ValueError, AttributeError):
-                        pass
-                    hint = " Check the key." if r.status_code in (401, 403) else ""
-                    raise ProviderError(f"{self.vendor} returned HTTP {r.status_code}: {str(detail)[:160]}.{hint}")
+                    raise self._http_error(r.status_code, r.read())
                 for line in r.iter_lines():
                     if not line.startswith("data:"):
                         continue

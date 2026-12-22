@@ -5,8 +5,7 @@ Speech is any stretch louder than the room's noise floor by `margin_db`
 quickly down, slowly up, so a fan or hum is learned and ignored. An
 utterance opens after `start_ms` of speech, keeps `preroll_ms` of audio from
 before it opened (so the first syllable is not clipped) and closes after
-`hangover_ms` of quiet. Same approach as freefall's EnergyVAD, written for
-16-bit mono PCM.
+`hangover_ms` of quiet. Works on 16-bit mono PCM.
 """
 
 from __future__ import annotations
