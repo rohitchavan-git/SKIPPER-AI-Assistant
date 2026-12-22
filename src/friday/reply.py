@@ -8,8 +8,7 @@ The model writes plain sentences, plus commands on their own lines:
 `ReplyParser.feed(delta)` returns ("say", sentence) items the moment a
 sentence is complete, so the voice starts after the first sentence instead
 of after the whole reply, and ("act", "open_app Safari") items the moment a
-command line is complete (the same idea as freefall's one-command-per-line
-planner). A command written mid-line ("Opening it now. >> open_app Safari")
+command line is complete. A command written mid-line ("Opening it now. >> open_app Safari")
 is accepted too. Command lines are never spoken.
 """
 

@@ -42,3 +42,17 @@ class DemoProvider:
             if self.delay:
                 time.sleep(self.delay)
             yield reply[i : i + 6]
+
+    def step(self, system: str, prompt: str, image: bytes, mime: str, schema: dict) -> dict:
+        """A harmless scripted screen step: point at the middle of the screen and finish.
+        Never clicks or types, whatever the control level."""
+        m = re.search(r"(\d+)x(\d+) pixels", prompt)
+        w, h = (int(m.group(1)), int(m.group(2))) if m else (1000, 600)
+        return {
+            "say": f"Demo mode, {self.title}: I can see your screen, and this is where I'd start. "
+                   "Plug in ChatGPT and I'll do it for real.",
+            "actions": [{"do": "point", "x": w // 2, "y": h // 2, "to_x": None, "to_y": None,
+                         "text": "I'd start here", "amount": None}],
+            "status": "done",
+            "question": None,
+        }

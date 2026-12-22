@@ -1,6 +1,6 @@
 """Instant answers: a small grammar matched before any model call.
 
-Borrowed from freefall's "instant commands": common requests are answered in
+Common requests are answered in
 about a millisecond, with no model, no network and no key, and their commands
 go through the same gate as the model's. Anything longer or more complex
 ("open Safari and search for flights", "what time is it in Tokyo") returns

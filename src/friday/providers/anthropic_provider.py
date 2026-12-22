@@ -28,7 +28,7 @@ class AnthropicProvider:
         try:
             import anthropic
         except ImportError as e:  # pragma: no cover
-            raise ProviderError("the anthropic package is missing: pip install anthropic") from e
+            raise ProviderError("Claude needs its SDK: pip install 'friday-assistant[claude]'") from e
         self.anthropic = anthropic
         self.model = model
         self.effort = effort
@@ -81,3 +81,6 @@ class AnthropicProvider:
             if "authentication" in str(e).lower():
                 raise ProviderError(NO_CREDENTIALS) from e
             raise
+
+    def step(self, system: str, prompt: str, image: bytes, mime: str, schema: dict) -> dict:
+        raise ProviderError("Screen control runs on ChatGPT here: use --model chatgpt or --model openai.")
