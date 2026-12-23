@@ -157,7 +157,8 @@ def build(out_root: Path, pictures: bool = True, evals: Path = EVALS, today: str
     answers = ([f"## Answers to the last review ({triage[0]})", "",
                 "What happened to each finding: fixed (with the test), planned (with its wave), not "
                 "reproduced (with what was tried) or declined. Check these first.", "",
-                *[ln for ln in triage[1].splitlines() if not ln.startswith("# ")], ""] if triage else [])
+                *[("#" + ln if ln.startswith("## ") else ln)  # nested under this section
+                  for ln in triage[1].splitlines() if not ln.startswith("# ")], ""] if triage else [])
     parts = [
         f"# FRIDAY review packet, {today}",
         "",
