@@ -13,6 +13,7 @@ A personal assistant on ChatGPT that sees your screen and uses your apps. Talk o
 - **Type to her while she works:** add to the task, answer her, or stop her, while she types in another app. Your keys go to her, hers go to that app.
 - **Starts while you talk:** your words appear as you speak, and "open Notes and ..." opens Notes before you finish, then goes straight to the screen work.
 - **Leaves your pointer alone:** she presses buttons, links and menus through Accessibility, and reads each one's real label first, so a "Pay" or a "Recharge" always gets a question that names it, a "Submit" is left for you to press, and "Send", "Delete" and the like get a question when she asks first (with Full access: paying, what can't be undone, such as Empty Trash, and sending once she has read something you didn't write).
+- **Claude Code can ask her:** turn on "Claude Code can ask her" in her settings and add `friday mcp` to Claude Code, and Claude Code can hand her tasks on your Mac. Each one shows in her panel, and only you answer her questions.
 - **Stays safe in code:** she asks before risky actions (with Full access, before spending money, what can't be undone, and sending after she has read a page or a mail), never presses Submit or Apply on a form, never types card, PAN or Aadhaar numbers or into password, OTP and PIN fields, and lets go the moment you move the mouse or type in another app, then carries on once you're done, as Skydive does. Esc twice stops her.
 
 The plan for what comes next is in [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
@@ -201,6 +202,49 @@ takes, so the model sees your screen as it is: never her own caption, or a ring 
 button, and never a caption covering what she has to read. Whether screen recordings and screen sharing
 show them hasn't been tested.
 
+## Claude Code can ask her
+
+Claude Code can hand FRIDAY a task ("open Notes and start a note called Groceries") or ask her about the
+screen. She does it in her panel, with her own eyes, hands and rules, and tells Claude Code what she said
+and did as she goes.
+
+Set it up once:
+
+1. In her settings (✨ > Settings…), turn on **Claude Code can ask her**.
+2. Add her to Claude Code, in Terminal. `friday mcp` typed in a terminal prints this line with the full path
+   to use; add `--scope user` to have her in every project:
+
+   ```bash
+   claude mcp add friday -- friday mcp
+   ```
+
+Then ask Claude Code, for example: "ask FRIDAY to open Notes and start a note called Groceries". It gets
+four tools: `friday_do`, `friday_look`, `friday_stop` and `friday_status`.
+
+A task from Claude Code runs like one you typed, with these differences:
+
+- **You see it.** The panel comes up with "Claude Code: …" before she starts, and you can stop or
+  redirect her as usual.
+- **Only you answer her questions,** with the panel's Yes and No, or by voice. Claude Code has no way to
+  say yes, and a question nobody answers in 2 minutes counts as no.
+- **She treats it like something she read.** Claude Code may pass on words from a page or a file that you
+  never wrote, so even with Full access she asks before sending, posting or sharing, and her brain is told
+  who sent the task.
+- **It needs Live or Full access.** With "Points only" she would point for nobody, so Claude Code is told
+  to ask you. Questions about the screen work at any level but off.
+- **One task at a time.** While she's busy with yours, Claude Code is told she's busy. `friday_stop` stops
+  only a task Claude Code sent, never one of yours.
+- **Her other rules stay:** no passwords, codes, PINs, card or ID numbers, and no Submit.
+
+Her tool descriptions tell Claude that limits its own setup puts on it still apply. In the Claude desktop
+app, for example, Claude can look at browsers but not click in them, and uses its own browser pane or
+Claude in Chrome for websites instead; it shouldn't hand FRIDAY what it may not do itself.
+
+While the setting is on, any program you run on this Mac can hand her a task the same way, and so use her
+Screen Recording and Accessibility permissions. Each task shows in the panel with the name the program
+gives, and the connection is a socket only your user can open (`~/.friday/bridge.sock`). Turn it off when
+you don't use it.
+
 ## Hindi, Marathi, Hinglish and other languages
 
 Speak to her in Hindi, Marathi, English, a mix of Hindi and English, or any language Whisper knows, and she answers in the language you used. Her captions show every script properly (Devanagari, Tamil, Arabic ...), because macOS draws the text.
@@ -270,6 +314,7 @@ She knows you followed a step when you click within about 48 points of its centr
 | Her memory | `friday memory`, `friday memory reset` |
 | Try a reply | `friday say "All systems ready, Boss."` |
 | Check setup | `friday doctor` |
+| Claude Code can ask her | `friday mcp` (Claude Code starts it; typed in a terminal, it shows how to set it up) |
 
 Ctrl+C stops her mid-sentence; press it again to quit. Saying "stop" or "never mind" also works, and "goodbye" ends the session.
 
@@ -350,6 +395,8 @@ src/friday/
   memory.py       remembered facts, notes, your instructions
   listen.py       hands-free loop: wake word, follow-ups, push to talk, barge-in
   doctor.py       setup check
+  mcp.py          `friday mcp`: FRIDAY as an MCP tool for Claude Code
+  bridge.py       the socket between `friday mcp` and the panel
   providers/      chatgpt (Codex CLI, default), openai_compat (API key and local models), anthropic, demo
   app/            the panel: ui.py (PyObjC windows), controller.py (its logic), hotkey.py (⌃Space), settings.py,
                   bundle.py (FRIDAY.app and Start at Login), permissions.py, run.py
@@ -378,6 +425,7 @@ Flags win over `FRIDAY_*` environment variables, which win over a `.env` file (i
 | | `FRIDAY_SPEED` | `default` (or `fastest`: the brain thinks less before answering) |
 | | `FRIDAY_SHORTCUT` | `ctrl+space` (opens the panel) |
 | | `FRIDAY_LISTEN_WHILE_WORKING` | `on` ("stop", "Friday, ...", and spoken answers while she works) |
+| | `FRIDAY_BRIDGE` | `off` (on: Claude Code can hand her tasks through `friday mcp`) |
 | `--tts` / `--voice` / `--rate` | `FRIDAY_TTS` / `FRIDAY_VOICE` / `FRIDAY_RATE` | `screen` / Moira / default |
 | `--stt` | `FRIDAY_STT` | `auto` (Whisper on the Mac) |
 | `--language` | `FRIDAY_LANGUAGE` | auto |
@@ -393,6 +441,8 @@ Other brains still work for chat: `ollama:<model>` and `lmstudio:<model>` (local
 - **Screenshots:** only during `friday do` and `friday look` (or when you ask her to do something on screen), only after you allowed it once, and only to the brain you chose.
 - **To speech-to-text:** nothing with the default on an Apple silicon Mac, or with `--stt local`: your voice is understood on the Mac. With `--stt openai` or `groq`, your recorded utterances. The microphone is muted while she thinks (and while she talks, with a voice), unless you use `--barge-in`.
 - **To a cloud voice:** the sentences she speaks, only with `--tts openai` or `elevenlabs`.
+- **To Claude Code, with the bridge on:** what she says and does during the tasks it sends, and her
+  answers about your screen. Claude Code sends those to Anthropic as part of its own conversation.
 
 ## Tests
 
@@ -422,6 +472,9 @@ It uses your real apps and your brain's plan, and takes over the mouse and keybo
 - **Spending money needs a click or a typed y**, never a spoken yes alone.
 - **Full access still sends without asking before she has read anything** someone else wrote (in Notes or TextEdit, say), and deletes to the Trash and changes settings without asking. Return in a web form or a web chat (WhatsApp Web, say) isn't treated as Send or Submit yet, and a screenshot that shows a browser window beside the app in front doesn't count as reading it.
 - **The field check is new and untried on the real screen.** She reads which field the keys go to through Accessibility; fields that don't describe themselves get only the text checks.
+- **The bridge to Claude Code is new.** It's tested with stand-in tasks over the real socket and a real
+  `friday mcp` process, not yet with the real panel on screen. It only keeps programs from answering
+  through it: a program with Accessibility permission could still click Yes in her panel.
 - **The ChatGPT brain can read files on your Mac.** It runs through Codex in its read-only sandbox, which OpenAI documents as able to read files; the Claude brain runs with every tool removed. Removing that is next in the plan.
 - **Only some clicks leave your pointer alone:** buttons, links, menus, checkboxes and one-line fields, in apps that support Accessibility. Moving the mouse while she works still makes her let go.
 - **Short Hindi and Marathi words are sometimes missed** while she works (about 1 in 8 in our tests); she ignores what she isn't sure of rather than guessing.

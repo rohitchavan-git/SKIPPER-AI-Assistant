@@ -148,6 +148,15 @@ def run_doctor(cfg: Config) -> int:
     _line(True, "actions", "off" if not cfg.actions else ("dry run" if cfg.dry_run else "on"))
     _line(True, "custom instructions", "set" if (cfg.home / "instructions.md").exists() else "none (friday instructions)")
 
+    print("\nClaude Code (the bridge)")
+    on = (cfg.bridge or "off").lower() == "on"
+    _line(True if on else None, f"bridge {cfg.bridge}",
+          "Claude Code can hand her tasks; only you answer her questions" if on
+          else "off: turn on \"Claude Code can ask her\" in her settings to use it")
+    from .mcp import add_command
+
+    _line(None, "add her to Claude Code", add_command())
+
     print()
     if problems:
         print(red("Fix the ✗ items above to talk to her.") + dim("  `friday --demo chat` works with nothing set up."))

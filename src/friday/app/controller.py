@@ -7,6 +7,10 @@ settings. It runs each request in a worker thread and tells the view what to sho
 
 States: idle, listening, thinking, acting (she is using your apps), asking (Yes/No shown).
 
+A task can also come from Claude Code, over the bridge (bridge.py, Controller.bridge): it runs like
+one you typed, but only you answer her questions, she treats it as something she read, and it is off
+until you turn on "Claude Code can ask her".
+
 While you talk, what you have said so far is read at your pauses (speech/live.py): your words appear as
 you speak, and when you start with "open Notes ..." (in any of her languages) Notes opens before you
 finish. Only opening an app is done early; the rest waits for your whole sentence.
@@ -50,10 +54,13 @@ class PanelConsole(Console):
     def __init__(self, view: View, live: Callable[[], bool], log: Callable[[str], None] | None = None) -> None:
         super().__init__()
         self.view, self.live, self.log = view, live, log
+        self.tap: Callable[[str, str], None] | None = None  # a bridge task: what she says and does, for the program
 
     def _to(self, show: Callable[[str], None], text: str, tag: str) -> None:
         if self.log:
             self.log(f"{tag} {text}")
+        if self.tap is not None:
+            self.tap(tag, text)
         if self.live():
             show(text)
 
@@ -100,6 +107,9 @@ class Controller:
         self._ears_mic = None
         self._pending: tuple[str, str] | None = None  # a new task said while she worked: (words, language)
         self._question = ""  # what she is asking now
+        self._console: PanelConsole | None = None
+        self._bridge_task = ""  # the task running now, when a program sent it over the bridge
+        self._bridge_lock = threading.Lock()
 
     # ---- state ------------------------------------------------------------------
 
@@ -145,7 +155,7 @@ class Controller:
 
     def assistant(self):
         if self._assistant is None:
-            console = PanelConsole(self.view, lambda: not self._quiet.is_set(), self.log)
+            console = self._console = PanelConsole(self.view, lambda: not self._quiet.is_set(), self.log)
             self._assistant = self._make_assistant(self.cfg, console)
             self._assistant.confirm = self._ask
             if hasattr(self.view, "in_bar"):
@@ -445,6 +455,79 @@ class Controller:
         if self.busy:
             self.view.note("Stopped.")
 
+    # ---- the bridge: a task from Claude Code or another program (bridge.py) ---------------
+
+    def bridge(self, request: dict, progress: Callable[[str], bool] | None = None) -> dict:
+        """One request from a program, over the bridge; returns the last line for it. A task runs like one
+        you typed (you see it in the panel, and can stop or redirect her), with three differences: only you
+        can answer her questions, she treats the task as something she read but you didn't write, and it
+        needs Live or Full access. `progress` gets what she says and does as it happens."""
+        op, task, who = request.get("op"), request.get("task", ""), request.get("from") or "Another program"
+        if (self.cfg.bridge or "off").lower() != "on":
+            return {"result": "bridge off"}
+        if op == "status":
+            return {"result": "ok", "state": self.state, "busy": self.busy, "control": self.cfg.control,
+                    "task": self._bridge_task}
+        if op == "stop":
+            return self._stop_bridge(f"{who} stopped her.")
+        if op not in {"do", "look"}:
+            return {"error": f"unknown op {op!r}"}
+        if not task:
+            return {"error": "no task"}
+        from ..screen.agent import ACTING, control_mode
+
+        look = op == "look"
+        mode = control_mode(self.cfg, look)
+        if mode == "off":
+            return {"result": "screen off"}
+        if not look and mode not in ACTING | {"dry-run"}:
+            return {"result": "points only", "control": mode}
+        finished = threading.Event()
+        last: dict = {"result": "error"}
+        tap = BridgeTap(progress, on_gone=lambda: self._stop_bridge("The program that asked has gone, so I stopped."))
+
+        def work() -> None:
+            try:
+                self._set("thinking")
+                shown = getattr(self.view, "from_program", None)
+                if shown is not None:
+                    shown(who, task)
+                else:
+                    self.view.you(f"{who}: {task}")
+                if self.log:
+                    self.log(f"{who} (over the bridge, {op}): {task}")
+                assistant = self.assistant()
+                if self._console is not None:
+                    self._console.tap = tap
+                last["result"] = assistant.on_screen(task, look=look, outside=who)
+            except Exception as e:
+                last["problem"] = f"{type(e).__name__}: {e}"
+                raise  # _start shows it in the panel
+            finally:
+                if self._console is not None:
+                    self._console.tap = None
+                last.update(said=tap.said, did=tap.did)
+                self._bridge_task = ""
+                finished.set()
+
+        with self._bridge_lock:
+            if self.busy:
+                return {"result": "busy"}
+            self._bridge_task = task
+            if not self._start(work):
+                self._bridge_task = ""
+                return {"result": "busy"}
+        finished.wait()
+        return last
+
+    def _stop_bridge(self, note: str) -> dict:
+        """Stop the task running now, only if a program sent it: a program never stops one of yours."""
+        if not (self._bridge_task and self.busy):
+            return {"result": "nothing to stop"}
+        self.view.note(note)
+        self.stop()
+        return {"result": "stopped"}
+
     # ---- speech to text --------------------------------------------------------------
 
     def stt(self):
@@ -512,6 +595,33 @@ class Controller:
         from ..memory import Memory
 
         Memory(self.cfg.home).set_instructions(text)
+
+
+class BridgeTap:
+    """What she says and does during a bridge task: kept for the last line, and sent as progress.
+    When the program has gone (progress can't be sent), on_gone stops her."""
+
+    KEEP = 200  # lines of each kind
+
+    def __init__(self, progress: Callable[[str], bool] | None, on_gone: Callable[[], None]) -> None:
+        self.progress, self.on_gone = progress, on_gone
+        self.said: list[str] = []
+        self.did: list[str] = []
+        self.gone = False
+
+    def __call__(self, tag: str, text: str) -> None:
+        kind = tag.strip().rstrip(":")
+        if kind == "her":
+            into, line = self.said, text
+        elif kind in {"⚙", "·"}:
+            into, line = self.did, f"({text})"
+        else:
+            return
+        if len(into) < self.KEEP:
+            into.append(text)
+        if self.progress is not None and not self.gone and not self.progress(line):
+            self.gone = True
+            self.on_gone()
 
 
 # ---- the real pieces (replaced in tests) ------------------------------------------------

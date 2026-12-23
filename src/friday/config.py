@@ -107,6 +107,8 @@ class Config:
     act_while_talking: str = "on"  # on | off: read your words as you speak, and open the app you name before you finish
     keep_focus: str = "off"  # on | off: while she works, the keyboard stays in her bar so you can type to her;
     #                          her own keys go straight to the app she is using (⌃Space moves it either way)
+    bridge: str = "off"  # on | off: Claude Code (or another program on this Mac) can hand her tasks through
+    #                      `friday mcp`; only you answer her questions (bridge.py)
     # Conversation
     history_turns: int = 12
     follow_up_s: float = 8.0  # after she answers, talk again within this many seconds without the wake word

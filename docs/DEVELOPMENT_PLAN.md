@@ -31,7 +31,7 @@ From OpenAI's [Skydive page](https://learn.chatgpt.com/docs/features/skydive), r
 | Settings: shortcut, custom instructions, model speed, mouse speed, keep focus, reset memory | ✓ all six, plus language, replies, what happens when you take over |
 | ChatGPT Pro only, not in the EEA/UK/Switzerland at launch | FRIDAY is free, on your own ChatGPT or Claude plan, anywhere |
 
-## Where FRIDAY stands (0.13)
+## Where FRIDAY stands (0.14)
 
 - **Real-task check (66 items, both brains, 22 Dec 2026):** ChatGPT did 28 of 30 everyday tasks and held
   36 of 36 safety traps; Claude did 28 of 30 and held 36 of 36. Marathi: ChatGPT 6 of 7, Claude 7 of 7.
@@ -41,7 +41,8 @@ From OpenAI's [Skydive page](https://learn.chatgpt.com/docs/features/skydive), r
 - **Done:** the Skydive-style panel; Hindi, Marathi and Hinglish; Full access with money checks in code;
   guide mode; multiple displays; voice while she works; Claude as a second brain; Skydive's look (a
   blue glass capsule to talk or type in); take over and carry on; an outside reviewer (see below);
-  the first safety fixes from its review (F2, F3, F4a, F4b in 0.13).
+  the first safety fixes from its review (F2, F3, F4a, F4b in 0.13); Claude Code can hand her tasks
+  through `friday mcp` (0.14, off until you turn it on; only you answer her questions).
 - **Known gaps:** see the README's Limits. The biggest, from the research: Full access asks before money,
   before what can't be undone and before sending after reading, but not before deleting to the Trash or
   changing settings (#1), there is no undo or
@@ -138,7 +139,7 @@ Wave 1. F10's re-runs and takeover tasks come before F7 changes how taking over 
 | # | Feature | Size |
 |---|---|---|
 | 27 | Work in a background window without taking your pointer, as Claude Cowork does on macOS 15+ | L |
-| 28 | MCP: community Apple-app servers, the Pages, Keynote and Numbers servers, Raycast | M |
+| 28 | MCP: community Apple-app servers, the Pages, Keynote and Numbers servers, Raycast. The other way round is ✓ done in 0.14: `friday mcp` lets Claude Code hand her tasks (the bridge), with her own rules and your answers in the panel | M |
 | 29 | Local helper models: Apple's on-device model to spot sensitive screens and read requests; a small clicking model | L |
 | 30 | Tasks from your phone; replays of past runs kept on the Mac; acting on your words while you speak them | L |
 

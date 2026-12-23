@@ -451,6 +451,19 @@ class PanelUI(NSObject):
         on_main(run)
 
     @objc.python_method
+    def from_program(self, who: str, text: str) -> None:
+        """A task a program sent over the bridge: shown with its name, and the panel comes up."""
+        def run() -> None:
+            self.reply = []
+            self.notes.clear()
+            self.you_label.setStringValue_(f"{who}: {text}")
+            self.reply_label.setStringValue_("")
+            self.notes_label.setStringValue_("")
+            self.show()
+
+        on_main(run)
+
+    @objc.python_method
     def hearing(self, text: str) -> None:
         """Your words so far, while you are still talking."""
 

@@ -93,8 +93,9 @@ class Assistant:
         self.speaker.wait()
         return bool(self.confirm(question))
 
-    def on_screen(self, task: str, look: bool = False) -> str:
-        """Hand a task (or a question about the screen) to the screen agent."""
+    def on_screen(self, task: str, look: bool = False, outside: str = "") -> str:
+        """Hand a task (or a question about the screen) to the screen agent. `outside`: the program that
+        sent it over the bridge (Claude Code): she treats the task as something she read, not your words."""
         from .screen.capture import ScreenUnavailable
 
         task = task.strip() or ("What's on my screen?" if look else "")
@@ -110,6 +111,7 @@ class Assistant:
         self.screen_mode = self.screen_agent_mode(look)
         if self.on_screen_change:
             self.on_screen_change(True)
+        agent.outside = outside
         try:
             result = agent.run(task, look=look)
             if look and result == "needs hands" and self.screen_agent_mode(False) not in {"look", "off"}:
@@ -117,9 +119,12 @@ class Assistant:
                 self.screen_mode = self.screen_agent_mode(False)
                 result = agent.run(task, look=False)
         finally:
+            agent.outside = ""
             if self.on_screen_change:
                 self.on_screen_change(False)
         self.out.end()
+        if outside:  # so "Friday, undo that" knows what "that" was
+            self._remember_turn(f"({outside} asked you) {task}", f">> {'look' if look else 'screen'} {task}\n({result})")
         return result
 
     # ---- speaking ---------------------------------------------------------

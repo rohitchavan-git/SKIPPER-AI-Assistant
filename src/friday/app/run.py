@@ -37,6 +37,7 @@ def run_app(cfg: Config, out: Console) -> int:  # pragma: no cover - needs a Mac
     except ImportError:
         out.error("The panel needs PyObjC: pip install pyobjc-framework-Cocoa")
         return 2
+    from ..bridge import BridgeServer, socket_path
     from . import bundle, permissions
     from .controller import Controller
     from .hotkey import HotKey, HotKeyError
@@ -80,6 +81,12 @@ def run_app(cfg: Config, out: Console) -> int:  # pragma: no cover - needs a Mac
         problem = set_shortcut(shortcut)
     ui.shortcut = shortcut
 
+    # Claude Code (through `friday mcp`) hands her tasks here; refused unless the bridge is on in settings
+    bridge = BridgeServer(socket_path(cfg.home), controller.bridge, log=log)
+    bridge_problem = bridge.start()
+    if bridge_problem:
+        log(f"bridge: {bridge_problem}")
+
     ui.on_permissions = lambda: permissions.request(permissions.missing(cfg.control) or ["Accessibility"])
     if bundle.in_app():
         ui.enable_login_item(bundle.login_enabled, bundle.set_login)
@@ -96,19 +103,20 @@ def run_app(cfg: Config, out: Console) -> int:  # pragma: no cover - needs a Mac
     # Ctrl+C in the terminal, or macOS asking us to quit: stop her, then quit.
     def quit_now(*_):
         controller.stop()
+        bridge.close()
         app.terminate_(None)
 
     MachSignals.signal(signal.SIGINT, quit_now)
     MachSignals.signal(signal.SIGTERM, quit_now)
 
-    _KEEP.extend([app, ui, controller, hotkey, log_file, lock, observer])
+    _KEEP.extend([app, ui, controller, hotkey, log_file, lock, observer, bridge])
     controller.warm_up()
 
     key = shortcut_label(shortcut) if not problem else "the menu bar icon"
     where = "" if bundle.in_app() else " Ctrl+C here quits."
     out.info(f"{cfg.name} is running, control: {cfg.control}. Open her with {key} or the ✨ icon in the menu "
              f"bar.{where}")
-    log(f"started: control {cfg.control}, shortcut {shortcut}, model {cfg.model}, "
+    log(f"started: control {cfg.control}, shortcut {shortcut}, model {cfg.model}, bridge {cfg.bridge}, "
         f"{'FRIDAY.app' if bundle.in_app() else 'from a terminal'}")
     ui.her(f"Hi {cfg.title}. Type or press the microphone. {key} opens me from any app.")
     missing_note = permissions.note(cfg.control)

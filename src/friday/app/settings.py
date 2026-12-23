@@ -73,7 +73,9 @@ LISTEN = Setting("listen_while_working", "Voice while she works", (("On", "on"),
                  "Say \u201cstop\u201d or \u201cFriday, \u2026\u201d to stop or redirect her, and answer her "
                  "questions by voice.")
 
-
+BRIDGE = Setting("bridge", "Claude Code can ask her", (("Off", "off"), ("On", "on")),
+                 "Claude Code hands her tasks through friday mcp (see the README). Each one shows here, and only "
+                 "you can answer her questions. While on, any program you run could do the same.")
 
 
 def save(path: Path, updates: dict[str, str]) -> None:
@@ -134,4 +136,5 @@ SHORTCUTS = ("ctrl+space", "alt+space", "ctrl+alt+space", "cmd+shift+space", "ct
 SHORTCUT = Setting("shortcut", "Open FRIDAY", tuple((shortcut_label(c), c) for c in SHORTCUTS),
                    "If ⌃Space switches your keyboard language, pick another shortcut.")
 
-SETTINGS = (SHORTCUT, BRAIN, CONTROL, LANGUAGE, REPLIES, SPEED, MOUSE, TAKEOVER, POINTER, EARLY, KEEP, LISTEN)
+SETTINGS = (SHORTCUT, BRAIN, CONTROL, LANGUAGE, REPLIES, SPEED, MOUSE, TAKEOVER, POINTER, EARLY, KEEP, LISTEN,
+            BRIDGE)

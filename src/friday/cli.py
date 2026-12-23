@@ -86,6 +86,8 @@ def build_parser() -> argparse.ArgumentParser:
     ins.add_argument("--clear", action="store_true", help="remove them")
     mem = sub.add_parser("memory", parents=[opts], help="show what she remembers, or reset it")
     mem.add_argument("action", nargs="?", choices=["show", "reset"], default="show")
+    sub.add_parser("mcp", parents=[opts], help="let Claude Code hand her tasks (an MCP server; run it in a "
+                   "terminal to see how to set it up)")
     sub.add_parser("voices", parents=[opts], help="list the system voices")
     sub.add_parser("doctor", parents=[opts], help="check what is set up and what is missing")
     return parser
@@ -332,6 +334,10 @@ def main(argv: list[str] | None = None) -> int:
             from .doctor import run_doctor
 
             return run_doctor(cfg)
+        if command == "mcp":
+            from .mcp import run
+
+            return run(cfg)
         if command == "voices":
             return cmd_voices()
         if command == "say":
