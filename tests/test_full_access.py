@@ -95,7 +95,7 @@ def test_card_numbers_are_still_never_typed(tmp_path):
     assert agent.hands.calls == [] and any("card number" in s for s in said)
 
 
-def test_moving_the_mouse_still_stops_her(tmp_path):
+def test_moving_the_mouse_still_stops_her_when_set_to_stop(tmp_path):
     from friday.screen.hands import RecordingHands
 
     class GrabbedHands(RecordingHands):
@@ -107,6 +107,7 @@ def test_moving_the_mouse_still_stops_her(tmp_path):
                                                                act("click", 2, 2)])],
                                           hands=GrabbedHands((10, 10)),
                                           watchdog_factory=lambda stop, h: Watchdog(stop, h, interval=0.005))
+    agent.cfg.takeover = "stop"
     assert agent.run("click twice") == "stopped"
     assert [c[0] for c in agent.hands.calls] == ["click"]
     assert "Esc twice or a mouse move stops me." in logged

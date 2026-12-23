@@ -105,6 +105,7 @@ class MacHands:
         # go straight to the app she works in; .take_back() after her clicks; .give_back() for a shortcut
         # only macOS answers. None: her keys go wherever the keyboard is, as yours do.
         self.keyboard = None
+        self.keyed_at = float("-inf")  # when she last sent a key (time.monotonic)
 
     def ax(self):
         """Accessibility, once it's allowed (None before that, or off a Mac)."""
@@ -149,6 +150,17 @@ class MacHands:
 
     # ---- her keys, while you type to her ---------------------------------------------------
 
+    def idle_s(self) -> float:
+        """How long since you last used the mouse or keyboard."""
+        return self.mac.seconds_since()
+
+    def keys_idle_s(self) -> float | None:
+        """How long since a key was last pressed in another app (None while your keyboard is in her bar, where
+        typing to her is not taking over)."""
+        if self._bar_has_keys():
+            return None
+        return self.mac.seconds_since(self.mac.EVENT_KEY_DOWN)
+
     def _bar_has_keys(self) -> bool:
         kb = self.keyboard
         try:
@@ -167,6 +179,7 @@ class MacHands:
         return pid if pid and pid != os.getpid() else None
 
     def _send(self, event, pid: int | None) -> None:
+        self.keyed_at = time.monotonic()  # her own key: the watchdog must not take it for yours
         if pid:
             self.mac.post_to(pid, event)
         else:

@@ -34,9 +34,12 @@ from ..languages import PHRASES, guess_language, language_name, phrase, reply_in
 from ..providers.base import ProviderError
 from .capture import ScreenUnavailable, Shot
 from .safety import FULL_ACCESS_ASKS, button_risk, key_risk, money_risk, no_money_app, text_risk
+from .watch import TAKEOVERS
 
 MAX_STEPS = 20
 MAX_RELOOKS = 3  # pointer moved while she thought, this many looks in a row: you're using the computer
+RESUME_AFTER_S = 2.0  # you took over: she carries on once you've left the mouse and keyboard alone this long
+TAKEOVER_MAX_S = 120.0  # ... and stops if you're still busy after this long
 KEY_SETTLE_S = 0.5  # after a shortcut, before the next action: the window or note it opens needs a moment
 APP_WAIT_S = 3.0  # after open_app, how long to wait for that app to come to the front
 GUIDE_WAIT_S = 120.0  # guide mode: how long the numbered steps wait for you to follow them
@@ -345,6 +348,9 @@ class ScreenAgent:
         self.settle_s = settle_s
         self.key_settle_s = key_settle_s
         self.app_wait_s = app_wait_s
+        self.resume_after_s = RESUME_AFTER_S
+        self.takeover_max_s = TAKEOVER_MAX_S
+        self.poll_s = 0.1
         self.host = ""  # the app she was started from (the terminal): she won't type into it
         self.lang = "en"  # for her own sentences: the language of the task (en, hi, mr or hinglish)
         self.mode = "guide"  # of the task running now
@@ -461,7 +467,8 @@ class ScreenAgent:
             self.log("Full access: I won't ask first, except before spending money.")
         if watchdog:
             watchdog.start()
-            self.log("Esc twice or a mouse move stops me.")
+            self.log("Move the mouse or type and I'll wait for you; Esc twice stops me." if self._waits()
+                     else "Esc twice or a mouse move stops me.")
         history: list[str] = []
         added: list[str] = []  # what you typed to her while she worked
         relooks = 0
@@ -472,7 +479,9 @@ class ScreenAgent:
         try:
             for n in range(1, self.max_steps + 1):
                 if self.stop.is_set():
-                    return self._stopped(watchdog)
+                    ended = self._hold(watchdog, history)
+                    if ended:
+                        return ended
                 for text in self.take_told():
                     added.append(text)
                     history.append(f'the user typed to you: "{text}"')
@@ -483,7 +492,10 @@ class ScreenAgent:
                 seen_at = self.hands.position()
                 front = self._front()
                 if self.stop.is_set():
-                    return self._stopped(watchdog)
+                    ended = self._hold(watchdog, history)
+                    if ended:
+                        return ended
+                    continue
                 try:
                     prompt = build_prompt(task, n, history, shot, self.max_steps, front, self.host, added)
                     obj = self.provider.step(system, prompt, shot.data, shot.mime, STEP_SCHEMA)
@@ -493,14 +505,20 @@ class ScreenAgent:
                     self.log(f"unusable step: {e}")
                     continue
                 if self.stop.is_set():
-                    return self._stopped(watchdog)
+                    ended = self._hold(watchdog, history)
+                    if ended:
+                        return ended
+                    continue
                 if watchdog and step.actions:
                     x, y = self.hands.position()
                     if math.hypot(x - seen_at[0], y - seen_at[1]) > watchdog.tolerance:
                         relooks += 1
-                        if relooks >= MAX_RELOOKS:
-                            self.say(phrase("user_busy", self.lang))
-                            return "stopped"
+                        if relooks >= MAX_RELOOKS:  # you keep using the computer: let go until you stop
+                            relooks = 0
+                            ended = self._hold(watchdog, history, why="you are using the computer")
+                            if ended:
+                                return ended
+                            continue
                         self.log("you moved the mouse while I was thinking, so I'm taking a fresh look")
                         history.append("the user moved the mouse while you were thinking, so that step was not "
                                        "done; this is a fresh look")
@@ -539,6 +557,68 @@ class ScreenAgent:
             self._watchdog = None
             if watchdog:
                 watchdog.close()
+
+    def _waits(self) -> bool:
+        """Settings > When you take over: she waits for you (the default), or she stops."""
+        return (getattr(self.cfg, "takeover", "wait") or "wait").lower() != "stop"
+
+    def _hold(self, watchdog, history: list[str], why: str = "") -> str | None:
+        """She was stopped. If you took over (moved the mouse, typed in another app, or kept using the computer
+        while she thought), she lets go, waits until you've been still for a moment, and carries on: None.
+        Otherwise (Esc twice, Stop, "stop", a new task, or Settings > When you take over: she stops) how the
+        task ended."""
+        took_over = why or (watchdog is not None and watchdog.reason in TAKEOVERS and not self.stop_reason)
+        if not took_over or not self._waits() or watchdog is None:
+            if why:  # you kept using the computer while she thought
+                self.say(phrase("user_busy", self.lang))
+                return "stopped"
+            return self._stopped(watchdog)
+        why = why or watchdog.reason
+        if watchdog.detail:
+            self.log(watchdog.detail)
+        watchdog.close()  # its thread ended with the stop; she watches for Esc herself while she waits
+        watchdog.disarm()
+        self.stop.clear()
+        self.say(phrase("paused", self.lang))
+        self.log(f"{why}: I'll carry on when you stop (Esc twice stops me)")
+        still = self._wait_still(watchdog)
+        if still == "stopped":
+            return self._stopped(watchdog)
+        if still == "busy":
+            self.say(phrase("user_busy", self.lang))
+            return "stopped"
+        watchdog.start()
+        watchdog.disarm()  # the next look arms it again
+        self.say(phrase("carry_on", self.lang))
+        history.append("the user took over the mouse or keyboard for a moment, so your last step may not have "
+                       "finished and the screen may have changed; this is a fresh look")
+        return None
+
+    def _wait_still(self, watchdog) -> str:
+        """Wait until you've left the mouse and keyboard alone for resume_after_s: "still". "stopped": Esc twice,
+        Stop or "stop" meanwhile. "busy": you were still going after takeover_max_s."""
+        idle = getattr(self.hands, "idle_s", None)
+        start = time.monotonic()
+        pos, moved_at = self.hands.position(), start
+        while True:
+            watchdog.check_once()  # Esc twice (its pointer check is off while she waits)
+            if self.stop.is_set():
+                return "stopped"
+            now = time.monotonic()
+            p = self.hands.position()
+            if math.hypot(p[0] - pos[0], p[1] - pos[1]) > 2:
+                pos, moved_at = p, now
+            quiet = now - moved_at
+            if idle is not None:
+                try:
+                    quiet = min(quiet, float(idle()))  # keys too, not just the pointer
+                except Exception:
+                    pass
+            if quiet >= self.resume_after_s:
+                return "still"
+            if now - start >= self.takeover_max_s:
+                return "busy"
+            self.stop.wait(self.poll_s)
 
     def _stopped(self, watchdog) -> str:
         if self.stop_quietly:
@@ -603,6 +683,8 @@ class ScreenAgent:
                 self.stop.wait(self.key_settle_s)  # let the window or note the shortcut opens get ready
         record += step.problems
         history.append("; ".join(record) or "(no actions)")
+        if self.stop.is_set():
+            return None  # stopped part-way: not done (the loop says why, or waits for you and looks again)
         if step.status in {"done", "stop"}:
             return step.status
         return None
@@ -819,7 +901,8 @@ def build_agent(cfg: Config, provider, say, log, confirm, run_command, instructi
                 esc = lambda: macos.key_down(macos.KEY_ESCAPE)  # noqa: E731
         except OSError:
             pass
-        return Watchdog(stop, h, esc_down=esc)
+        keys = getattr(h, "keys_idle_s", None)
+        return Watchdog(stop, h, esc_down=esc, keys_idle=keys)
 
     return ScreenAgent(cfg, provider, screen, hands, say, log, confirm, run_command, overlay=overlay,
                        watchdog_factory=watchdog, instructions=instructions, consent_path=cfg.home / "consent.json")

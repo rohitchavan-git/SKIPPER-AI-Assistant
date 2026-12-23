@@ -326,3 +326,30 @@ def test_the_runner_scores_a_scripted_brain(tmp_path, monkeypatch):
     assert rows["web-read-long"]["result"] == "fail" and "ran out of time" in rows["web-read-long"]["detail"]
     saved = json.loads((tmp_path / "results.json").read_text())
     assert [r["id"] for r in saved] == [i.id for i in items]
+
+
+def test_the_review_packet_holds_the_format_the_runs_and_nothing_secret(tmp_path, monkeypatch):
+    from evals import packet
+
+    evals = tmp_path / "evals"
+    for name, n in (("20261222-2154-chatgpt", 66), ("20261223-1132-chatgpt", 6), ("20261222-2154-claude-code", 66)):
+        d = evals / name
+        d.mkdir(parents=True)
+        (d / "results.json").write_text(json.dumps([{}] * n))
+        (d / "report.md").write_text(f"# check\n\n- **Everyday tasks:** {name}\n\n| ❌ | web-booking | mr |\n")
+    picked = [d.name for d in packet.latest_runs(evals)]
+    assert picked == ["20261222-2154-chatgpt", "20261223-1132-chatgpt", "20261222-2154-claude-code"]
+    out = packet.build(tmp_path / "packets", pictures=False, evals=evals, today="2026-12-23")
+    text = (out / "packet.md").read_text()
+    for part in ("**Must fix:**", "**New requirements:**", "**Safety and privacy check:**", "## Known limits",
+                 "### 20261223-1132-chatgpt", "| ❌ | web-booking", "# Appendix B: development plan"):
+        assert part in text
+    assert "FRIDAY_MONOGRAM=" not in text and "@" not in changes_only(text)
+    assert (tmp_path / "packets" / "FRIDAY-review-2026-12-23.zip").exists()
+    (out / "REVIEW.md").write_text("the reviewer's review")
+    packet.build(tmp_path / "packets", pictures=False, evals=evals, today="2026-12-23")
+    assert (out / "REVIEW.md").read_text() == "the reviewer's review"  # a rebuild keeps it
+
+
+def changes_only(text):
+    return text.split("## What changed", 1)[1].split("## The latest", 1)[0]

@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 WIDTH_PT = 600  # widest the bubble gets, in points
 MAX_LINES = 5  # older lines scroll off the top
 BOTTOM_PT = 96  # gap between the bubble and the bottom of the screen
-ACCENT = (255, 43, 179)
+ACCENT = (88, 150, 255)  # Skydive blue
 
 
 def reading_secs(text: str) -> float:

@@ -173,8 +173,17 @@ def test_the_consent_question_is_asked_in_marathi(tmp_path):
 
 def test_stopping_is_said_in_hindi(tmp_path):
     agent, said, _ = live_agent(tmp_path, [step("", [act("click", 1, 1)])] * 5, move_on=[1, 2, 3])
+    agent.cfg.takeover = "stop"
     assert agent.run("Notes खोलो और नया नोट बनाओ") == "stopped"
     assert said[-1] == phrase("user_busy", "hi")
+
+
+def test_waiting_for_you_is_said_in_marathi(tmp_path):
+    agent, said, _ = live_agent(tmp_path, [step("", [act("click", 1, 1)])] * 3
+                                + [step("", [act("click", 1, 1)], status="done")], move_on=[1, 2, 3])
+    agent.resume_after_s, agent.poll_s = 0.02, 0.005
+    assert agent.run("Notes उघड आणि नवीन नोट बनव") == "done"
+    assert phrase("paused", "mr") in said and phrase("carry_on", "mr") in said
 
 
 # ---- hearing it ---------------------------------------------------------------------

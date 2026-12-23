@@ -50,12 +50,15 @@ CONTROL = Setting("control", "Using your Mac", (
     ("Asks before sending or deleting", "live"),
     ("Points only, never clicks", "guide"),
     ("Never looks at the screen", "off"),
-), "With Full access she still asks before spending money. Esc twice or moving the mouse stops her.")
+), "With Full access she still asks before spending money. Esc twice stops her.")
 LANGUAGE = Setting("language", "Language", _languages())
 REPLIES = Setting("tts", "Replies", (("On screen", "screen"), ("Spoken aloud", "system")))
 SPEED = Setting("speed", "Model speed", (("Default", "default"), ("Fastest", "fastest")),
                 "Fastest thinks less before it answers.")
 MOUSE = Setting("mouse_speed", "Mouse speed", (("Fast", "fast"), ("Slower, so you can follow", "slow")))
+TAKEOVER = Setting("takeover", "When you take over", (("She waits, then carries on", "wait"), ("She stops", "stop")),
+                   "Move the mouse or type in another app and she lets go at once. Waiting: she picks up again "
+                   "once you've been still for 2 seconds. Esc twice or Stop always stops her.")
 POINTER = Setting("pointer", "Your pointer", (("Stays where you left it, when she can", "keep"),
                                               ("Moves to every click", "move")),
                   "She presses buttons and fills in fields through Accessibility; other clicks still move it.")
@@ -126,13 +129,8 @@ def carbon_hotkey(combo: str) -> tuple[int, int]:
     return KEYCODES[key], sum(CARBON_MODS[m] for m in mods)
 
 
-LOOK = Setting("theme", "Look", (("Parchment: vintage, on cream paper", "parchment"),
-                                  ("Walnut: vintage, on dark wood", "walnut"),
-                                  ("Modern: dark glass", "modern")),
-               "Your monogram and motto: FRIDAY_MONOGRAM and FRIDAY_MOTTO in ~/.friday/.env.")
-
 SHORTCUTS = ("ctrl+space", "alt+space", "ctrl+alt+space", "cmd+shift+space", "ctrl+alt+f")
 SHORTCUT = Setting("shortcut", "Open FRIDAY", tuple((shortcut_label(c), c) for c in SHORTCUTS),
                    "If ⌃Space switches your keyboard language, pick another shortcut.")
 
-SETTINGS = (SHORTCUT, LOOK, BRAIN, CONTROL, LANGUAGE, REPLIES, SPEED, MOUSE, POINTER, EARLY, KEEP, LISTEN)
+SETTINGS = (SHORTCUT, BRAIN, CONTROL, LANGUAGE, REPLIES, SPEED, MOUSE, TAKEOVER, POINTER, EARLY, KEEP, LISTEN)

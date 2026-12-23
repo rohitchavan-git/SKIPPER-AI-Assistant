@@ -156,17 +156,17 @@ def install_app(home: Path, app: Path = APP_PATH, python: str | None = None, pat
 
 
 def make_icon(target: Path) -> None:
-    """A dark rounded square with FRIDAY's pink dot, as an .icns."""
+    """A deep blue glass rounded square with a glowing Skydive-blue dot, as an .icns."""
     from PIL import Image, ImageDraw, ImageFilter
 
     size = 1024
     im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.rounded_rectangle([100, 100, 924, 924], 190, fill=(28, 27, 32, 255))
+    d.rounded_rectangle([100, 100, 924, 924], 190, fill=(38, 47, 84, 255))
     glow = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    ImageDraw.Draw(glow).ellipse([352, 352, 672, 672], fill=(236, 72, 153, 200))
+    ImageDraw.Draw(glow).ellipse([352, 352, 672, 672], fill=(88, 150, 255, 200))
     im = Image.alpha_composite(im, glow.filter(ImageFilter.GaussianBlur(60)))
-    ImageDraw.Draw(im).ellipse([402, 402, 622, 622], fill=(244, 114, 182, 255))
+    ImageDraw.Draw(im).ellipse([402, 402, 622, 622], fill=(170, 205, 255, 255))
     with tempfile.TemporaryDirectory() as tmp:
         iconset = Path(tmp) / "FRIDAY.iconset"
         iconset.mkdir()

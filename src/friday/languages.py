@@ -198,6 +198,24 @@ PHRASES: dict[str, dict[str, str]] = {
         "mr": "तुम्ही माउस हलवला",
         "hinglish": "aapne mouse hilaya",
     },
+    "you typed": {
+        "en": "you typed",
+        "hi": "आपने टाइप किया",
+        "mr": "तुम्ही टाइप केलं",
+        "hinglish": "aapne type kiya",
+    },
+    "paused": {
+        "en": "Go ahead. I'll carry on when you stop.",
+        "hi": "ठीक है, आप कर लीजिए। आप रुकेंगे तो मैं आगे करूँगी।",
+        "mr": "ठीक आहे, तुम्ही करा. तुम्ही थांबलात की मी पुढे करते.",
+        "hinglish": "Theek hai, aap kar lo. Aap rukoge toh main aage karungi.",
+    },
+    "carry_on": {
+        "en": "Carrying on.",
+        "hi": "आगे कर रही हूँ।",
+        "mr": "पुढे करते.",
+        "hinglish": "Aage kar rahi hoon.",
+    },
     "you pressed Esc twice": {
         "en": "you pressed Esc twice",
         "hi": "आपने दो बार Esc दबाया",

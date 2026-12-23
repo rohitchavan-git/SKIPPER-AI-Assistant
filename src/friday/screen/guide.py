@@ -23,7 +23,7 @@ from dataclasses import dataclass
 
 RING = 30  # as the pointer's ring (overlay.py)
 HIT = 48  # a click this close to a step's centre follows it (most buttons are smaller than 96 points)
-ACCENT = (255, 43, 179)
+ACCENT = (88, 150, 255)  # Skydive blue
 DONE = (52, 199, 89)  # macOS green
 TIMEOUT_S = 120.0
 
@@ -122,11 +122,7 @@ def render_png(steps: list[GuideStep], followed: int, screen_w: float, screen_h:
     from AppKit import NSBezierPath
     from Foundation import NSMakePoint, NSMakeRect
 
-    from .. import theme as looks
-    from .drawing import _Canvas, _draw, _measure, _rgba, _text
-
-    t = looks.current()
-    ACCENT, DONE = t.accent, t.done  # noqa: N806 - the theme's, for this picture
+    from .drawing import _Canvas, _draw, _glass, _measure, _rgba, _text
 
     H = screen_h
 
@@ -194,32 +190,23 @@ def render_png(steps: list[GuideStep], followed: int, screen_w: float, screen_h:
             bx, by, br = cx + RING * fx, cy - RING * fy, 12
             _rgba(ACCENT + (255 if now else 200,)).setFill()
             NSBezierPath.bezierPathWithOvalInRect_(NSMakeRect(bx - br, by - br, 2 * br, 2 * br)).fill()
-            if t.classic:  # a seal with the number in Didot
-                _rgba(t.seal + (255 if now else 200,)).setFill()
-                NSBezierPath.bezierPathWithOvalInRect_(NSMakeRect(bx - br, by - br, 2 * br, 2 * br)).fill()
-                num = _text(str(s.n), 13.0, t.seal_ink, spacing=0, font=looks.nsfont(t, "title", 13.0))
-            else:
-                num = _text(str(s.n), 13.0, (255, 255, 255), weight=0.4, spacing=0)
+            num = _text(str(s.n), 13.0, (255, 255, 255), weight=0.4, spacing=0)
             nw, nh = _measure(num, 100)
             _draw(num, bx - nw / 2, H - by - nh / 2, nw + 2, nh, H)
             if s.label:
-                ink = (t.ink if t.classic else (255, 255, 255)) + (255 if now else 190,)
-                size = (16.0 if now else 15.0) if t.classic else (15.0 if now else 14.0)
-                attr = _text(s.label, size, ink, spacing=0,
-                             font=looks.nsfont(t, "body", size) if t.classic else None)
+                attr = _text(s.label, 15.0 if now else 14.0, (255, 255, 255, 255 if now else 190), spacing=0)
                 tw, th = _measure(attr, 420)
                 box_w, box_h = tw + 22, max(30, th + 10)
                 lx = cx - RING - 10 - box_w if label_left(cx, box_w, screen_w) else cx + RING + 10
                 lx = max(8.0, min(lx, screen_w - 8 - box_w))
                 ly = max(8.0, min(cy - box_h / 2, H - 8 - box_h))
-                radius = 3 if t.classic else 8
-                box = NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(NSMakeRect(lx, ly, box_w, box_h),
-                                                                              radius, radius)
-                _rgba((t.paper if t.classic else (29, 29, 31)) + (245 if now else 205,)).setFill()
-                box.fill()
-                _rgba((t.frame if t.classic else ACCENT) + (alpha,)).setStroke()
-                box.setLineWidth_((1.5 if now else 1) if t.classic else (2 if now else 1))
-                box.stroke()
+                box = NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(  # a glass capsule, as in Skydive
+                    NSMakeRect(lx, ly, box_w, box_h), box_h / 2, box_h / 2)
+                if now:
+                    _glass(box)
+                else:  # steps still to come: fainter
+                    _rgba((33, 41, 74, 200)).setFill()
+                    box.fill()
                 _draw(attr, lx + 11, H - (ly + box_h / 2) - th / 2, tw + 2, th, H)
     return canvas.png()
 

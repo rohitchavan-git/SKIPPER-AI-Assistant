@@ -19,7 +19,7 @@ import time
 from typing import Callable
 
 RING = 30  # radius in points
-ACCENT = (255, 43, 179, 255)
+ACCENT = (88, 150, 255, 255)  # Skydive blue
 
 
 class Overlay:

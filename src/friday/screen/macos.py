@@ -77,6 +77,7 @@ def _libs():
     sig(cg, "CGEventPost", None, u32, vp)
     sig(cg, "CGEventPostToPid", None, i32, vp)
     sig(cg, "CGEventSourceKeyState", b, u32, ctypes.c_uint16)
+    sig(cg, "CGEventSourceSecondsSinceLastEventType", ctypes.c_double, u32, u32)
     sig(cg, "CGPreflightScreenCaptureAccess", b)
     sig(cg, "CGRequestScreenCaptureAccess", b)
     sig(cg, "CGPreflightListenEventAccess", b)
@@ -219,6 +220,15 @@ def can_record_screen() -> bool:
 
 def can_control() -> bool:
     return IS_MAC and bool(_libs()[1].AXIsProcessTrusted())
+
+
+EVENT_KEY_DOWN = 10
+ANY_INPUT = 0xFFFFFFFF  # kCGAnyInputEventType
+
+
+def seconds_since(kind: int = ANY_INPUT) -> float:
+    """How long since the keyboard or mouse (kind: EVENT_KEY_DOWN for keys only) was last used, in seconds."""
+    return float(_libs()[0].CGEventSourceSecondsSinceLastEventType(STATE_HID_SYSTEM, kind))
 
 
 def can_listen_keys() -> bool:

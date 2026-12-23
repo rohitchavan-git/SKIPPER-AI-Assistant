@@ -96,6 +96,8 @@ class Config:
     # full (Full access: click and type without asking, except before spending money)
     control: str = "guide"
     mouse_speed: str = "fast"  # fast | slow (a visible glide you can follow)
+    takeover: str = "wait"  # wait: when you move the mouse or type in another app she waits, and carries on once
+    #                        you've been still for a moment (as Skydive does) | stop: she stops. Esc twice always stops.
     pointer: str = "keep"  # keep: press buttons and fill fields without moving your pointer, when she can | move
     # The panel (`friday app`)
     shortcut: str = "ctrl+space"  # opens the panel from any app
@@ -104,9 +106,6 @@ class Config:
     act_while_talking: str = "on"  # on | off: read your words as you speak, and open the app you name before you finish
     keep_focus: str = "off"  # on | off: while she works, the keyboard stays in her bar so you can type to her;
     #                          her own keys go straight to the app she is using (⌃Space moves it either way)
-    theme: str = "parchment"  # parchment | walnut | modern: how the panel, captions and pointer look (theme.py)
-    monogram: str = ""  # up to three letters on the panel's seal; empty: your Mac account's initials
-    motto: str = ""  # a short line in the panel while she's idle; empty: "At your service.", "none" for none
     # Conversation
     history_turns: int = 12
     follow_up_s: float = 8.0  # after she answers, talk again within this many seconds without the wake word

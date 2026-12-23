@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "friday-assistant"
-version = "0.11.0"
+version = "0.12.0"
 description = "FRIDAY: a personal assistant on ChatGPT that sees your screen, uses your apps and replies on screen"
 readme = "README.md"
 license = { text = "MIT" }

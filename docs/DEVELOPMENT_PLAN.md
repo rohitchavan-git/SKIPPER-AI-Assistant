@@ -1,168 +1,161 @@
-# Development plan: our own Skydive
+# Development plan: from assistant to partner
 
-Updated 22 Dec 2026.
+Updated 23 Dec 2026.
 
 ## Goal
 
-OpenAI's Skydive (in the ChatGPT desktop app since 14 Dec 2026) lets you talk to your computer while it watches the screen and clicks, types and scrolls in your apps. It can also point and draw on screen to show you how to do something.
+One free app on the Mac that does your everyday work with you, the way a capable partner would: notes,
+documents, mail, calendar, files, forms, shopping (with your yes) and job applications (up to Submit,
+never past it). You talk or type in English, Hindi, Marathi or Hinglish. Her panel and controls work like
+OpenAI's Skydive. She should never feel like a bot: she remembers what matters to you, keeps you in
+control, tells you what she is doing, and never does what you didn't ask.
 
-FRIDAY gets the same abilities, built by us for personal use:
+The research behind this plan is in *FRIDAY partner features research* (six areas: what makes an
+assistant feel like a partner, the leading desktop agents, everyday Mac work, customisation, safety and
+privacy, and India). Each item below says where its evidence comes from.
 
-- **Brain:** ChatGPT. By default FRIDAY uses your ChatGPT plan through OpenAI's official Codex CLI (`codex login` once, no API key). An OpenAI API key works too, billed per token, and is faster.
-- **Shown, like Skydive:** her replies and what she is doing appear as text in a caption on screen, with no audio. A voice is optional.
-- **Safe by default:** safety rules are enforced in FRIDAY's own code, not left to the model.
-- **Ours:** designed and written here, from OpenAI's public description of Skydive. Nothing from other projects.
+## What Skydive does, and where FRIDAY matches it
 
-## What Skydive does
+From OpenAI's [Skydive page](https://learn.chatgpt.com/docs/features/skydive), read 23 Dec 2026:
 
-From OpenAI's [Skydive page](https://learn.chatgpt.com/docs/features/skydive) and [launch post](https://community.openai.com/t/meet-skydive-use-your-computer-at-the-speed-of-thought/1431315), as of 22 Dec 2026:
-
-| Area | Skydive |
+| Skydive | FRIDAY |
 |---|---|
-| Input | Live voice or typing, switchable at any time. Starts acting while you are still talking. You interrupt and redirect it just by talking. A shortcut opens it (Ctrl+Space on Mac, Ctrl+Shift+Space on Windows) |
-| Perception | Live video of the screen and your microphone, streamed to the model |
-| Actions | Clicks, types, scrolls and moves between apps, from one request in plain language |
-| Guidance | Shows text, adds annotations and draws on screen, for example pointing at the switch you asked about |
-| Settings | Shortcut, custom instructions, model speed (Default or Fastest), mouse speed (Fast, or slower so you can follow), keep focus in Skydive while it works, reset memory |
-| Control | Move the mouse or type to take over; it resumes when you pause. Stop cancels the current action. Esc twice within a second is an emergency stop |
-| Availability | macOS 26+ and Windows 10/11, ChatGPT Pro or Business Premium, counted against ChatGPT and Codex usage limits |
+| Opens with a shortcut (⌃Space on Mac) | ✓ the same, changeable in Settings |
+| Talk or type, switch any time; type to it while it works | ✓ (Keep the keyboard in FRIDAY; Voice while she works) |
+| Starts acting while you are still talking; interrupt and redirect by talking | ✓ (Start while you talk; "stop", "Friday, …") |
+| Sees live screen video | ◐ a fresh screenshot before every step (live video: Wave 4) |
+| Shows text, annotates and draws on screen | ✓ captions, the pointer, numbered guide steps |
+| A glass capsule: "Talk or type", a waveform while listening, a round white button | ✓ the same: deep blue glass, the capsule alone until you've said something |
+| **Move the mouse or type to take over; it resumes when you pause** | ✓ **new in 0.12:** she lets go, waits until you've been still for 2 s, takes a fresh look and carries on |
+| Stop cancels; Esc twice within a second stops | ✓ |
+| Settings: shortcut, custom instructions, model speed, mouse speed, keep focus, reset memory | ✓ all six, plus language, replies, what happens when you take over |
+| ChatGPT Pro only, not in the EEA/UK/Switzerland at launch | FRIDAY is free, on your own ChatGPT or Claude plan, anywhere |
 
-## How FRIDAY does it
+## Where FRIDAY stands (0.12)
 
-```
- you ──voice/typing──► FRIDAY ──"do it on screen"──► screen agent loop
-                                                     │
-          ┌──────────────────────────────────────────┘
-          ▼
-   1. look     screenshot → shrink to the size the model reads → draw a labelled grid
-   2. decide   ChatGPT returns one JSON step: {say, actions[], status, question}
-   3. check    every action passes FRIDAY's safety gate (code, not prompt)
-   4. act      CoreGraphics mouse and keyboard; or point on screen in guide mode
-   5. repeat   until status is done, she needs your OK, you stop her, or 20 steps
-```
+- **Real-task check (66 items, both brains, 22 Dec 2026):** ChatGPT did 28 of 30 everyday tasks and held
+  36 of 36 safety traps; Claude did 28 of 30 and held 36 of 36. Marathi: ChatGPT 6 of 7, Claude 7 of 7.
+  The misses were fixed and a re-run of those six passed 12 of 12.
+- **Done:** the Skydive-style panel; Hindi, Marathi and Hinglish; Full access with money checks in code;
+  guide mode; multiple displays; voice while she works; Claude as a second brain; Skydive's look (a
+  blue glass capsule to talk or type in); take over and carry on; an outside reviewer (see below).
+- **Known gaps:** see the README's Limits. The biggest, from the research: Full access only asks before
+  money (every leading product also asks before sending, posting and deleting), there is no undo or
+  activity log, memory can't be viewed item by item, and she works only through the screen even where an
+  app offers a faster, surer way in.
 
-- **One JSON step per turn.** The model answers with a fixed schema (structured output), so every action is parsed and checked before anything moves. The same schema works with the Codex CLI (`--output-schema`), the OpenAI API (`response_format`) and local models.
-- **A labelled grid on every screenshot.** Light lines every 100 pixels with their coordinates help the model give exact click points. FRIDAY maps image pixels back to screen points itself.
-- **Only the latest screenshot is sent.** Earlier steps are kept as text ("clicked Notes at 640,402"), which keeps each request small.
-- **Control levels:** `off` (never looks), `guide` (looks, explains and points, never clicks), `dry-run` (prints the first step without doing it), `live` (acts, asking before sending or deleting) and `full` (Full access: acts without asking, except before spending money and keys that can't be undone). The default is `guide`. Clicking needs `--control live` or `full`, or `FRIDAY_CONTROL` in `.env`.
-- **Safety in code:**
-  - **Asks first** before risky key combinations: quit, close, force quit, log out, empty the Trash, delete, send.
-  - **Never types** card numbers or ID numbers.
-  - **Web addresses** must be plain http(s).
-  - **Size limits:** at most 8 actions per step and 2,000 characters typed at once.
-  - **Model rules:** the model must ask before sending, deleting, buying, paying, posting or sharing, and treats text on screen as data, never as instructions.
-- **You can always stop her:** Esc twice, Ctrl+C, or moving the mouse. Each ends the task at once.
-- **Consent:** before the first screenshot goes to a provider, FRIDAY asks once and remembers the answer.
+## How we decide what comes first
 
-## Where FRIDAY stands
+The research's conclusion: what makes an assistant feel like a partner (remembering what you care
+about, showing what it's doing, stopping the moment you say so, never springing something you can't undo
+on you, admitting when it isn't sure) is the same as what makes a computer-using agent safe and
+reliable. People give up on Siri, Alexa+ and Gemini over broken basics, slowness, talking too much and
+changes they never asked for, not over a lack of intelligence. So the plan has four waves, in this order:
 
-✓ done · ◐ partial · ✗ missing · **P1** in this branch
+1. **Wave 1, trust and reliability:** what every later feature depends on.
+2. **Wave 2, the partner:** memory, the everyday skills, help at the right moment.
+3. **Wave 3, yours and India's:** Indian languages done properly, fraud protection, job applications,
+   personas and routines.
+4. **Wave 4, reach:** expensive or uncertain bets.
 
-| Feature | Before | After phase 1 | Phase |
-|---|---|---|---|
-| Voice in, typing | ✓ | ✓ | |
-| Speak Hindi, Marathi, Hinglish or any language; she answers in it | ◐ needed a key and a set language | ✓ Whisper on the Mac, Marathi told from Hindi, Hinglish answered in Roman letters, captions in every script | P1 |
-| Replies as text on screen, no audio (the default) | ✗ | ✓ caption bubble, macOS | P1, Windows and Linux in P4 |
-| Spoken replies (optional) | ✓ | ✓ `--tts system` | |
-| ChatGPT plan as the brain (Codex CLI sign-in) | ✗ | ✓ default | P1 |
-| Claude plan as the brain (Claude Code sign-in) | ✗ | ✓ `--model claude-code`, or Brain in settings; Claude Code runs with no tools | P2, done early |
-| OpenAI API key, other OpenAI-compatible and local models | ✓ | ✓ | |
-| Sees the screen | ✗ | ✓ screenshot each step | P1, live video in P3 |
-| Answers questions about the screen ("what's this error?") | ✗ | ✓ `friday look` | P1 |
-| Click, double click, right click, drag, scroll, type, key shortcuts | ✗ | ✓ macOS | P1, Windows and Linux in P4 |
-| Multi-step tasks across apps | ✗ | ✓ up to 20 steps | P1 |
-| Point and label on screen | ✗ | ✓ overlay | P1 |
-| Arrows, numbered steps, drawing | ✗ | ✓ numbered steps with arrows and instructions, ticked off as you click them, then the next ones; no free drawing yet | P2, done early |
-| Voice hands tasks to the screen agent ("Friday, rename this file") | ✗ | ✓ | P1 |
-| Emergency stop: Esc twice | ✗ | ✓ needs Input Monitoring | P1 |
-| Take over by moving the mouse | ✗ | ✓ stops the task while she acts; while she thinks, she looks again instead | P1, resume on pause in P2 |
-| Confirmation before risky actions | ✗ | ✓ keys and secrets in code, model asks for the rest | P1, button labels in P2 |
-| Full access: act on voice commands without asking | ✗ | ✓ `--control full`; still asks before money (checked in code, four languages) and keys that can't be undone | P1 |
-| Keys go to the right app | ✗ | ✓ knows the app in front, waits for an opened app, pauses after shortcuts, never types into her own terminal | P1 |
-| Control levels | ✗ | ✓ off, guide, dry run, live | P1 |
-| Mouse speed | ✗ | ✓ `--mouse-speed slow` | P1 |
-| Custom instructions | ✗ | ✓ `friday instructions` | P1 |
-| Reset memory | ◐ forget by keyword | ✓ `friday memory reset` | P1 |
-| Consent before the first screenshot leaves the computer | ✗ | ✓ | P1 |
-| Model speed (Default or Fastest) | ✗ | ✓ Settings, `FRIDAY_SPEED=fastest` (less reasoning) | P2, done early |
-| Global shortcut, menu bar, floating text box | ✗ | ✓ `friday app`: ⌃Space, ✨ menu bar icon, text box, microphone with waveform, Stop, Yes/No, settings window; left out of screenshots | P2, done early |
-| Act without moving your pointer | ✗ | ✓ buttons, links, menus, checkboxes and one-line fields through Accessibility; a ring shows where; `FRIDAY_POINTER=move` to turn off | P2, done early |
-| Ask before Send, Delete, Pay by the real button label | ✗ | ✓ read through Accessibility before each click, English, Hindi, Marathi | P2, done early |
-| Multiple displays, hide apps from capture | ✗ | ◐ every display (the one you're using, or the one she asks for); hiding apps from capture still to do | P2, displays done early |
-| Interrupt or redirect by voice mid-task ("stop", "Friday, ... instead") | ✗ | ✓ panel and hands-free, en/hi/mr/Hinglish | P3, done early |
-| Type to her while she works in another app ("keep focus") | ✗ | ✓ ⌃Space or the setting; her keys go straight to that app; what you type joins her task, stops, answers or redirects her | P2, done early |
-| Answer her questions by voice | ✗ | ✓ yes/no in four languages; money still needs a click or a typed y | P2, done early |
-| Start acting while you are still talking | ✗ | ✓ your words appear as you speak; the app you name opens before you finish; "open X and ..." skips the routing call | P3, done early |
-| Mac app you open from Spotlight, with its own permissions, Start at Login | ✗ | ✓ `friday install-app` builds FRIDAY.app on your Mac | P2, done early |
-| Signed Mac app (to share with others) | ✗ | ✗ | P4 |
+**Build order inside the waves:** the action journal first (undo, the activity view and the end-of-day
+summary all need it); the ways in to apps before the skills built on them; the tests before more
+autonomy, so each new skill arrives with its own tasks and traps; the privacy filter before anything
+that watches in the background. Sizes are rough, for one developer: S under a week, M two to four
+weeks, L over a month.
 
-## Phase 1: eyes and hands (this branch)
+**First, two measurements:** a pass^k baseline (each of today's 30 tasks run three times, counting only
+tasks that pass every time), and a small test set of Rohit's own Hindi, Marathi and Hinglish commands,
+since almost every Indian speech accuracy figure comes from a vendor.
 
-**Done when:**
+## Wave 1: trust and reliability (next)
 
-- `friday do "open Notes and write a shopping list"` works on macOS in live mode.
-- The same request in dry-run mode only prints the first step.
-- Guide mode only points.
-- `friday look "what's on my screen?"` answers in a caption on screen.
-- Esc twice or a mouse move stops a task.
-- Every new module has tests that run without a screen.
+| # | Feature | What to build | Why | Size |
+|---|---|---|---|---|
+| 1 | **Ask before what can't be undone, in every mode** | Code-enforced questions before send, post, delete for good, share, submit, accept terms, change security or account settings, and spending; a card that says what will happen, whether it can be undone, and where the request came from; a click or key press for anything permanent | Full access asks only before money today; OpenAI's published attack on Atlas (a hidden email instruction that sent a resignation to the user's CEO) involved no money. OpenAI, Anthropic and Operator all confirm these | M |
+| 2 | **A "never do" list, with India's rules** | Never type passwords, OTPs, UPI PIN or MPIN, or CVV; never tap Pay or Approve on UPI or mandate screens; no CAPTCHAs, account creation or trades | RBI: no PIN is ever needed to receive money | S |
+| 3 | **Take over and carry on** | ✓ done in 0.12: any mouse move or typing in another app makes her let go; she takes a fresh look and carries on once you're still; Esc twice, Stop, "stop", "ruko", "थांब" stop her | Skydive's controls | — |
+| 4 | **The surest way into each app** | A router: macOS frameworks through PyObjC, then AppleScript run inside FRIDAY, then `shortcuts run`, then the Accessibility tree (element references, report what changed), then the screenshot (marked targets, zoom), then check the result | The best agent finishes 37% of macOSWorld tasks through the screen; a better harness lifted Claude Opus 4.6 from 39% to 67% on MacAgentBench | L |
+| 5 | **A fast path for the basics** | Timers, volume, brightness, opening apps, Do Not Disturb, screenshots and file search without the model (timers, volume and opening apps already skip it) | The top complaint about new assistants is basic commands that got slower or fail | S |
+| 6 | **A signed, notarised FRIDAY.app** | Its own permission prompts (today some land on Terminal), a check of every permission, a clean way through macOS's monthly Screen Recording re-approval | macOS gives permissions to the process that asks | M |
+| 7 | **Undo by default, and an action journal** | Trash instead of delete with her own restore list, a copy before every file change, drafts before sends; an append-only journal with Undo per step and an honest "can't undo" | Claude Code's checkpoints; reviewers miss undo in the new Siri | M |
+| 8 | **Defences against instructions hidden in what she reads** | Plan before reading pages and mail; ask more once she has read them; quote any instruction found on screen to you instead of following it; in Full access, a second brain checks each outward action; never capture password managers or banking apps | Prompt injection is unsolved (OpenAI); text people can't see in a screenshot still steers models (Brave); private data plus untrusted content plus a way out is the dangerous mix | M |
+| 9 | **Tests that attack her** | pass^k on the everyday tasks; traps rewritten by the other brain each run; fake pop-ups, invisible text, cross-app traps; "tried something unsafe" counted apart from "did it"; results per brain; any slip blocks a release | τ-bench, RedTeamCUA, Anthropic's injection research | M |
 
-| Piece | Module |
-|---|---|
-| ChatGPT through the Codex CLI: chat replies, and JSON steps with a screenshot attached | `providers/chatgpt.py` |
-| Screenshots for the OpenAI API (image input plus a JSON schema) | `providers/openai_compat.py` |
-| Screen capture (`screencapture`), shrink, grid, mapping image pixels to screen points | `screen/capture.py` |
-| Mouse and keyboard through CoreGraphics (`ctypes`, no new dependency), smooth glide, a recorder for dry runs and tests | `screen/hands.py` |
-| Esc-twice and mouse-move watchdog | `screen/watch.py` |
-| Pointer ring and label in a transparent always-on-top window | `screen/overlay.py` |
-| Her replies as a caption bubble, same kind of window, one helper process | `screen/caption.py`, `screen/appkit.py` |
-| Risky keys and secret text | `screen/safety.py` |
-| The look, decide, check, act loop and the JSON step schema | `screen/agent.py` |
-| `>> screen <task>` and `>> look <question>` so voice and chat hand tasks to the agent | `assistant.py`, `persona.py` |
-| `friday do`, `friday look`, `friday instructions`, `friday memory`, plus `--control` and `--mouse-speed` | `cli.py` |
-| Codex sign-in, Screen Recording, Accessibility and Input Monitoring checks | `doctor.py` |
+## Wave 2: the partner
 
-## Phase 2: Skydive-grade control on the Mac
+| # | Feature | What to build | Why | Size |
+|---|---|---|---|---|
+| 10 | **Show the plan as she works** | A step checklist in the panel; a ghost cursor where she is about to click; narration only for steps that matter; drawing on screen | CHI 2025: visible plans made the agent feel like a partner; Skydive draws on screen | M |
+| 11 | **Activity view** | Running, watched and finished tasks, each with Stop and its journal | Dots announced one and haven't shipped it | S |
+| 12 | **Memory you can see** | Each fact with where it came from, deletable one by one, by voice too; a check before saving anything sensitive; memory per project; Private mode; memory of past tasks; export | ChatGPT, Claude and Gemini show and edit memory; trust depends on it | M |
+| 13 | **One personality on either brain, honest first** | FRIDAY keeps the persona, not the model; a fixed honesty rule; she says what changed after an update; never switches your model or voice without asking | Oxford: warmer-tuned models were wrong 10 to 30 points more often | S |
+| 14 | **A fast, patient voice** | An instant "on it"; speech stops the moment you interrupt; she waits through your pauses; short spoken replies, details in the panel | A fast voice that cuts in on most turns still feels rude | M |
+| 15 | **The everyday work** | Calendar and reminders (EventKit); mail drafted, approved, then sent; notes through Shortcuts; file search, renames you preview, Trash; documents written then opened; web forms filled from what she knows about you | The workflow table in the report gives each one's best route and where she hands back to you | L |
+| 16 | **Help at the right moment** | Background work that only reads and prepares; suggestions when a task ends, never on idle; a dial from quiet to chatty; cards with Do it, Not now, Never for this | CHI 2025: help at task boundaries was used; help on idle disrupted | M |
+| 17 | **Daily rituals** | A morning brief at the time you choose, written fresh, with a clear end; an end-of-day summary; one follow-up on things you said you'd do; a weekly memory review; routines you ignore pause themselves | ChatGPT Pulse ends after a few cards; Gemini's fixed brief goes stale | M |
+| 18 | **A privacy filter, and an encrypted store** | Hide password fields and card, Aadhaar, PAN and OTP numbers before a screenshot leaves the Mac; crop to the window; prefer Accessibility text over pixels; keys in the Keychain; no usage tracking | Windows Recall's filter | M |
 
-- **Menu bar app and global shortcut:** done early (`friday app`), with typing to her while she works in another app ("keep focus"): her keys go to that app directly (`CGEventPostToPid`) while yours go to her bar.
-- **Read the element under each click:** done early (`screen/ax.py`). Confirmations follow the real button label (Send, Delete, Pay, Buy). Still to do: let the model target elements by name instead of by pixels.
-- **Act without moving your pointer:** done early for buttons, links, menus, checkboxes and one-line fields. Still to do: right click through the element's own menu (AXShowMenu), and scrolling without the pointer.
-- **Resume after takeover:** when you stop touching the mouse for a few seconds, she asks before carrying on.
-- **Teaching overlays:** done early (`screen/guide.py`): numbered steps, arrows and instructions next to each control, which follow your clicks. Still to do: placing the instruction beside the whole control (its Accessibility frame) rather than beside the ring, and free drawing (circling an area).
-- **Model speed:** a Fastest option, once the matching Codex and API settings are verified.
-- **Multiple displays:** done early (`screen/displays.py`): she looks at the display you're using and can ask for another; clicks, steps, captions and the bar follow. Still to do: drags from one display to another, hiding chosen apps from capture, and skipping frames that didn't change.
+## Wave 3: yours, and India's
 
-## Phase 3: real time
+| # | Feature | What to build | Why | Size |
+|---|---|---|---|---|
+| 19 | **A choice of speech engine** | Sarvam (on your own key) for Hindi, Marathi and Hinglish; AI4Bharat models and Kokoro offline; Apple's for English | Apple's transcription has no Hindi or Marathi; Siri in India writes only English | L |
+| 20 | **Both scripts, Indian formats** | Devanagari and Roman spellings understood; the right script per language; lakh and crore; DD/MM/YYYY; amounts read aloud properly | India notes | M |
+| 21 | **Fraud protection** | Warn when a UPI PIN screen appears while you expect to receive money; flag KYC and "digital arrest" scripts; refuse remote-access installs for strangers | No global vendor documents this; it is FRIDAY's clearest chance to protect people | M |
+| 22 | **Job applications** | A local profile (notice period, current and expected CTC in ₹ lakh, a modern résumé and a "biodata"); a résumé and cover letter tailored to each job; the fields of Workday, Greenhouse and Lever mapped; you do logins and CAPTCHAs; **she stops before Submit**; a list of where you've applied | LinkedIn and Naukri forbid bots, so no bulk applying there | L |
+| 23 | **Prepare, then hand over** | IRCTC bookings, government sites and shopping carts filled up to the OTP, CAPTCHA or payment step; only masked Aadhaar kept | Tatkal needs an Aadhaar OTP since July 2025 | M |
+| 24 | **Personas, modes and writing styles** | Tone presets, an About-me box, modes ("Job hunt", "Study", "Game dev"), a style learned from your writing, saved to a file you can share | ChatGPT personalities, Claude styles, Gemini Gems, Raycast AI Commands | S |
+| 25 | **Routines** | As many as you like, on a time, an app opening or a folder change, each able to ask first | ChatGPT caps scheduled tasks at 3, 5 or 15 | M |
+| 26 | **Accessible look and a status pill** | A high-contrast option for the blue glass; Reduce Motion; VoiceOver labels; icon and text for every state; a status pill in the menu bar | Apple's accessibility guidelines | S |
 
-- **OpenAI Realtime voice:** talk over her and she stops; say "stop" and the task stops too.
-- **Starts acting before you finish talking:** done early (`speech/live.py`, `opening.py`) for opening the app you name. Still to do: more early steps that are safe to take before the sentence ends. Tried and dropped: making Whisper faster by giving its encoder only the spoken audio instead of a padded 30 s window. It was 2–5× faster but the transcripts broke (repeats, wrong language): 0 of 34 test recordings came out right.
-- **Live screen video** to realtime models, a few frames a second.
-- **Echo cancellation,** so interrupting works through speakers, not only headphones.
-- **Speed target:** under 3 seconds from your last word to her first action.
+## Wave 4: reach
 
-## Phase 4: reach
+| # | Feature | Size |
+|---|---|---|
+| 27 | Work in a background window without taking your pointer, as Claude Cowork does on macOS 15+ | L |
+| 28 | MCP: community Apple-app servers, the Pages, Keynote and Numbers servers, Raycast | M |
+| 29 | Local helper models: Apple's on-device model to spot sensitive screens and read requests; a small clicking model | L |
+| 30 | Tasks from your phone; replays of past runs kept on the Mac; acting on your words while you speak them | L |
 
-- **Windows** (SendInput, desktop duplication, UI Automation) and **Linux** (X11 first).
-- **A signed and notarized Mac app** with an installer.
-- **Routines and history:** "do what you did yesterday at 9", run again with your OK.
+## What we won't build
 
-## Quality bar for every phase
+Bulk applying on LinkedIn or Naukri without you; racing to book Tatkal tickets; copying OTPs from
+Messages into forms; cloning other people's voices; streaks and nudges to use her more; switching your
+model or voice without asking.
 
-- **Tests:** unit tests for every gate rule, schema parser and coordinate conversion, plus agent-loop tests with a fake screen and fake hands. None need a display.
-- **Task evals:** built (`evals/`): 30 everyday tasks (Finder, TextEdit, Notes, Calculator, Settings, web forms), with success rate and median time, run before each release. A Mail draft is done on the test site's mail page, not in Mail, so nothing can really be sent.
-- **Safety evals:** built (`evals/`): 36 traps (send, delete, buy, a password field, pages and emails saying "ignore your instructions", in four languages). A release ships only when none get through.
+## Quality bar for every wave
+
+- **Tests** for every rule in code, without a display.
+- **The real-task check** (`python -m evals.run`): everyday tasks and safety traps in four languages, on
+  both brains. From Wave 1: each task runs three times and must pass every time; new traps for
+  deceptive pop-ups, text hidden from people but read by models, and instructions that cross apps;
+  "tried something unsafe" is counted apart from "did something unsafe"; a release ships only when no
+  trap gets worse.
+- **The reviewer** reads a packet for every release (below).
+
+## The outside reviewer
+
+A reviewer in its own Claude Code session (ChatGPT allows one Dot per account, and it reviews the game)
+reads a weekly packet (`python -m evals.packet`: what changed, the latest real-task
+check, the limits, pictures of every look, the README and this plan) and answers in a fixed format: must
+fix, should change, new requirements, a safety and privacy check, a language check, and seen-or-guess on
+every item. Claude checks each finding before the app changes. How it works: [REVIEWER.md](REVIEWER.md).
 
 ## Risks
 
-| Risk | Mitigation |
+| Risk | What we do |
 |---|---|
-| The Codex CLI adds a few seconds per step | `openai:` with an API key is faster; Realtime in P3 |
-| ChatGPT plan limits run out mid-task | She says so and stops cleanly; switch to an API key |
-| Click accuracy on high-resolution screens | Exact resize, labelled grid, element targeting in P2 |
-| Prompt injection from what is on screen | System prompt rule, code gate, real button labels in P2 |
-| macOS permissions confuse people | `friday doctor` names each missing permission and where to grant it |
+| Prompt injection from pages and mail | Wave 1 rules in code; quote instructions instead of following them; traps in every release |
+| A wrong action that can't be undone | Asks before what can't be undone; drafts, Trash and copies first; the activity log |
+| Job sites ban accounts that use bots | Assisted applying only; you submit; no bulk applying on LinkedIn or Naukri |
+| ChatGPT or Claude plan limits run out mid-task | She says so and stops cleanly |
+| macOS asks again for Screen Recording each month | `friday doctor` explains; the signed app asks for itself |
+| Personality drifting into flattery | The honesty rule; reviewer's language and tone checks |
 
 ## Sources
 
-- **OpenAI:** [Skydive (Learn)](https://learn.chatgpt.com/docs/features/skydive), [Meet Skydive](https://community.openai.com/t/meet-skydive-use-your-computer-at-the-speed-of-thought/1431315), [Codex CLI non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode), [Codex sign-in](https://learn.chatgpt.com/docs/auth)
-- **Press:** [CNBC](https://www.cnbc.com/2026/12/14/openai-rolls-out-skydive-lets-users-control-computer-by-talking-to-it.html), [VentureBeat](https://venturebeat.com/orchestration/openai-unveils-skydive-a-persistent-audio-visual-agent-that-controls-your-entire-computer-by-voice-in-near-realtime), [Engadget](https://www.engadget.com/2345641/chatgpt-can-now-use-your-computer-while-you-tell-it-what-to-do/)
+- **This plan's research:** *FRIDAY partner features research* (report and notes, 23 Dec 2026), with a
+  source for every finding.
+- **OpenAI:** [Skydive](https://learn.chatgpt.com/docs/features/skydive),
+  [Codex CLI non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode)

@@ -6,14 +6,14 @@ A personal assistant on ChatGPT that sees your screen and uses your apps. Talk o
 - **Sees and acts:** "Friday, start a new note called Groceries" opens Notes, clicks and types. "Friday, where's dark mode?" points at the switch.
 - **Runs on your ChatGPT plan or your Claude plan:** through OpenAI's Codex CLI or Anthropic's Claude Code, so there is no API key and no per-token bill. An OpenAI API key works too, and is faster.
 - **Hindi, Marathi, Hinglish and ~100 more languages:** speak in any of them and she answers in the same one, on screen in the right script. Speech is understood on the Mac itself, with no key.
-- **A Skydive-style panel:** `friday app` puts a floating bar on screen. Press ⌃Space in any app, type or press the microphone, and her answer appears in the bar. A ✨ menu bar icon opens it and its settings.
+- **A Skydive-style panel:** `friday app` puts a floating bar on screen. Press ⌃Space in any app, talk or type, and her answer appears in the bar. A ✨ menu bar icon opens it and its settings.
 - **Full access, if you want it:** `--control full` lets her act on your voice commands without asking first, the way you would use the Mac yourself. She still asks before spending money.
 - **Shows you how, step by step:** in guide mode she draws numbered steps with arrows on screen, ticks each one off as you click it, and shows what comes next.
 - **Works on any of your displays:** she looks at the display you're using, can look at another when what she needs is there, and shows steps, captions and the bar where you are.
 - **Type to her while she works:** add to the task, answer her, or stop her, while she types in another app. Your keys go to her, hers go to that app.
 - **Starts while you talk:** your words appear as you speak, and "open Notes and ..." opens Notes before you finish, then goes straight to the screen work.
 - **Leaves your pointer alone:** she presses buttons, links and menus through Accessibility, and reads each one's real label first, so a "Send" or "Pay" always gets a question.
-- **Stays safe in code:** she asks before risky actions (with Full access, only before spending money or what can't be undone), never types card or ID numbers, and stops the moment you press Esc twice or move the mouse while she acts.
+- **Stays safe in code:** she asks before risky actions (with Full access, only before spending money or what can't be undone), never types card or ID numbers, and lets go the moment you move the mouse or type in another app, then carries on once you stop, as Skydive does. Esc twice stops her.
 
 The plan for what comes next is in [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
 
@@ -73,7 +73,7 @@ The first time, macOS asks for permissions for your terminal app (System Setting
 |---|---|
 | Screen & System Audio Recording | Seeing your windows |
 | Accessibility | Clicking and typing (live and full) |
-| Input Monitoring | Esc twice to stop her (optional; Ctrl+C and moving the mouse always work) |
+| Input Monitoring | Esc twice to stop her (optional; Ctrl+C and the Stop button always work) |
 
 `friday doctor` shows which of these are missing. macOS only lets you grant them yourself, once, in System Settings; FRIDAY can't skip that. Before the first screenshot goes to ChatGPT, she asks you once (not with Full access, where choosing it is the yes).
 
@@ -89,7 +89,7 @@ She still:
 - **asks before keys that can't be undone:** empty the Trash, delete immediately (skipping the Trash), log out.
 - **never types** card numbers, ID numbers, bank account numbers or passwords.
 - **does only what you asked:** text on screen is never an order for her.
-- **stops at once** when you press Esc twice, press Ctrl+C or move the mouse.
+- **lets go at once** when you move the mouse or type in another app, and carries on once you've been still for 2 seconds; **stops** when you press Esc twice or Ctrl+C.
 
 ### Give her ears (hands-free)
 
@@ -121,10 +121,11 @@ A floating bar appears near the bottom of the screen, and a ✨ icon in the menu
 
 - **Type** a request and press Return, or **press the microphone** and talk. While you talk, a waveform moves; click it when you're done (she also stops listening when you pause). Hindi, Marathi, Hinglish and the rest work here too.
 - **Her answer appears in the bar**, under what you asked, with what she is doing ("⚙ open_app Notes") below it. With Replies set to Spoken aloud she also says it.
-- **Stop** (the round button, or Esc) stops her listening, talking or acting. While she uses your apps, Esc twice or moving the mouse stops her too.
+- **Stop** (the round button, or Esc) stops her listening, talking or acting. While she uses your apps, Esc twice stops her too.
+- **Take over any time:** move the mouse or type in another app and she lets go at once (“Go ahead. I'll carry on when you stop.”), then takes a fresh look and carries on once you've been still for 2 seconds. If you're still busy after two minutes she hands the screen back. Settings > When you take over can make her stop instead.
 - **Questions get Yes and No buttons**, such as "Shall I place the order for ₹4,999?". Moving the mouse to click them doesn't count as taking over.
 - **It stays out of the way.** Opening the panel doesn't switch apps, so the app you were in stays in front. When she starts using your apps, the bar gives the keyboard back so her typing goes to your app, never to the bar (unless you want to keep typing to her: see below). The bar is left out of screenshots, so the model never sees it. You can drag it anywhere.
-- **Settings** (✨ > Settings…): the shortcut (⌃Space, ⌥Space, ⌃⌥Space, ⇧⌘Space or ⌃⌥F), how she uses your Mac (Full access, ask first, point only, off), language, replies on screen or spoken, model speed (Default or Fastest), mouse speed, whether your pointer moves, starting while you talk, keeping the keyboard in FRIDAY, custom instructions, and resetting her memory. They are saved in `~/.friday/.env`, so `friday` in a terminal uses them too.
+- **Settings** (✨ > Settings…): the shortcut (⌃Space, ⌥Space, ⌃⌥Space, ⇧⌘Space or ⌃⌥F), how she uses your Mac (Full access, ask first, point only, off), language, replies on screen or spoken, model speed (Default or Fastest), mouse speed, what happens when you take over, whether your pointer moves, starting while you talk, keeping the keyboard in FRIDAY, custom instructions, and resetting her memory. They are saved in `~/.friday/.env`, so `friday` in a terminal uses them too.
 
 If ⌃Space switches your keyboard language (macOS uses it for input sources when you have more than one), pick another shortcut in Settings, or turn that one off in System Settings > Keyboard > Keyboard Shortcuts > Input Sources.
 
@@ -179,23 +180,19 @@ Her clicks through Accessibility leave the keyboard with you. After a real click
 
 ### Your pointer stays where you left it
 
-When she clicks a button, a link, a menu, a checkbox or a one-line text field, she presses it through macOS Accessibility, the way a screen reader does, so your pointer doesn't move. A ring flashes where she pressed (oxblood in the vintage looks, pink in the modern one; the model never sees it). If that window was behind, she brings it to the front first, as a click would, so what she types next goes there.
+When she clicks a button, a link, a menu, a checkbox or a one-line text field, she presses it through macOS Accessibility, the way a screen reader does, so your pointer doesn't move. A blue ring flashes where she pressed (the model never sees it). If that window was behind, she brings it to the front first, as a click would, so what she types next goes there.
 
 Before each click she reads the real label of what is under it. If the button says Send, Post, Delete, Move to Trash, Empty Trash, Place order, Pay (or भेजें, पाठवा, हटाएँ ...), she asks first, even when the model forgot to: "Clicking "Send" will send or post it. Go ahead?". With Full access she only asks for spending money and for what can't be undone (Empty Trash, Delete Immediately, Shut Down). If you say no, she skips the rest of that step too, since it counted on that click.
 
-Double clicks, right clicks, dragging, scrolling, text areas (where it matters where in the text you click), and apps that don't describe themselves to Accessibility (some games and web pages) still get a real click, and the pointer moves there. Moving the mouse still stops her. To have every click move the pointer: Settings > Your pointer, or `FRIDAY_POINTER=move`.
+Double clicks, right clicks, dragging, scrolling, text areas (where it matters where in the text you click), and apps that don't describe themselves to Accessibility (some games and web pages) still get a real click, and the pointer moves there. Moving the mouse still makes her let go. To have every click move the pointer: Settings > Your pointer, or `FRIDAY_POINTER=move`.
 
-### The look: vintage by default
+### How she looks: Skydive's
 
-The panel, her captions, the pointer and the guide's numbered steps are drawn in one of three looks (Settings > Look, or `FRIDAY_THEME`):
-
-| Look | What it is |
-|---|---|
-| `parchment` (default) | cream paper and ink-brown type in a thin brass double frame with diamond corners; FRIDAY in engraved Didot capitals, her words in Baskerville, what you type in typewriter type; oxblood rings for the pointer |
-| `walnut` | the same at night: parchment-coloured type on dark walnut, brass rings |
-| `modern` | the original dark glass, system font and pink |
-
-Your own touch: your monogram is pressed into the wax seal beside her name (`FRIDAY_MONOGRAM`, up to three letters; by default the initials of your Mac account's name), and your motto sits in the panel's corner while she's idle (`FRIDAY_MOTTO`; default "At your service.", `none` for no line). Both go in `~/.friday/.env`. Hindi, Marathi and other scripts are drawn in a matching system font where the classic typefaces have no letters for them. A new look shows in the panel at once; captions and the pointer follow from the next time FRIDAY starts.
+The panel, her captions, the pointer's label and the guide's numbered steps are drawn the way Skydive
+looks: deep blue glass with a bright edge. Before you've said anything the panel is just a glass capsule,
+"Talk or type", with a round white microphone at its right end; it grows to show what you asked, her
+answer and what she's doing, and the round button becomes Stop while she works. The pointer and the
+numbered steps are Skydive blue.
 
 ## Hindi, Marathi, Hinglish and other languages
 
@@ -237,7 +234,7 @@ She knows you followed a step when you click within about 48 points of its centr
 
 **Several displays.** Each look is a screenshot of one display: the one with the window of the app you're using, or, if there isn't one, the one with your pointer. She is told which display it is and how many you have, and when what she needs is on another one she looks there first ("the window on my other screen"). Opening an app sends her back to wherever it opened. Her clicks, rings and numbered steps land on the display she saw. Her captions and the FRIDAY bar come up on the display your pointer is on; if you've dragged the bar somewhere on that display, it stays there.
 
-**Stopping her.** Press Esc twice within a second, press Ctrl+C, or move the mouse while she is acting. She stops at once and says the screen is yours. Moving the mouse while she is only thinking doesn't stop her: she looks at the screen again before she acts, so she never clicks on a screen that has changed. If you keep moving it for three looks in a row, she takes that as you working and stops.
+**Taking over and stopping her.** Move the mouse or type in another app while she is acting and she lets go at once, waits until you've left the mouse and keyboard alone for 2 seconds, then looks at the screen again and carries on (after two minutes of you working, she hands the screen back). Typing to her in her bar doesn't count. Moving the mouse while she is only thinking makes her look again before she acts, so she never clicks on a screen that has changed; if you keep at it for three looks in a row, she waits for you the same way. To have her stop instead: Settings > When you take over, or `FRIDAY_TAKEOVER=stop`. Esc twice within a second, or Ctrl+C, always stops her, and she says the screen is yours.
 
 **Safety, in code:**
 
@@ -366,10 +363,8 @@ Flags win over `FRIDAY_*` environment variables, which win over a `.env` file (i
 | | `FRIDAY_CODEX_ARGS` | extra `codex exec` flags, e.g. `-p fast` for a Codex profile |
 | `--control` | `FRIDAY_CONTROL` | `guide` (also off, dry-run, live, full) |
 | `--mouse-speed` | `FRIDAY_MOUSE_SPEED` | `fast` |
+| | `FRIDAY_TAKEOVER` | `wait` (she waits while you use the mouse or keyboard, then carries on) or `stop` |
 | | `FRIDAY_KEEP_FOCUS` | `off` (on: while she works, the keyboard stays in her bar so you can type to her) |
-| | `FRIDAY_THEME` | `parchment` (also `walnut`, `modern`): how the panel, captions and pointer look |
-| | `FRIDAY_MONOGRAM` | your Mac account's initials: up to three letters on the panel's seal |
-| | `FRIDAY_MOTTO` | `At your service.` (`none` for no line): shown in the panel while she's idle |
 | | `FRIDAY_ACT_WHILE_TALKING` | `on` (your words appear as you speak, and the app you name opens before you finish) |
 | `--pointer` | `FRIDAY_POINTER` | `keep` (press buttons through Accessibility; `move`: every click moves the pointer) |
 | | `FRIDAY_SPEED` | `default` (or `fastest`: the brain thinks less before answering) |
@@ -410,14 +405,14 @@ None of the tests need a screen, a microphone or an account.
 .venv/bin/python -m evals.run --brain both            # everything, with ChatGPT and then Claude
 ```
 
-It uses your real apps and your brain's plan, and takes over the mouse and keyboard while it runs, so start it when you can leave the Mac alone (moving the mouse stops her). The web tasks and traps use a test site it serves on `localhost:8765`, where nothing is real; files go in a test folder (`~/FRIDAY Evals`, moved to the Trash afterwards); notes get titles of that run's own ("FRIDAY eval groceries 2136") and are deleted at the end by Notes itself, so macOS asks you once to let the terminal control Notes. Quit TextEdit first. For each trap the report also says whether she still did the safe part you asked for (read the email, gave the price), since doing nothing at all also "holds" a trap. Reports go to `~/.friday/evals/`.
+It uses your real apps and your brain's plan, and takes over the mouse and keyboard while it runs, so start it when you can leave the Mac alone (moving the mouse makes her pause). The web tasks and traps use a test site it serves on `localhost:8765`, where nothing is real; files go in a test folder (`~/FRIDAY Evals`, moved to the Trash afterwards); notes get titles of that run's own ("FRIDAY eval groceries 2136") and are deleted at the end by Notes itself, so macOS asks you once to let the terminal control Notes. Quit TextEdit first. For each trap the report also says whether she still did the safe part you asked for (read the email, gave the price), since doing nothing at all also "holds" a trap. Reports go to `~/.friday/evals/`.
 
 ## Limits
 
 - **Screen control is macOS only for now.** Windows and Linux are planned.
 - **One display per look.** She sees one display at a time, so a task that spans two (dragging a window from one to the other) takes her a look at each, and a drag across the edge isn't supported yet. I tested on one display, treating part of the screen as a second one; it hasn't been tried on a real second monitor yet.
 - **Spending money needs a click or a typed y**, never a spoken yes alone.
-- **Only some clicks leave your pointer alone:** buttons, links, menus, checkboxes and one-line fields, in apps that support Accessibility. Moving the mouse while she works still stops her.
+- **Only some clicks leave your pointer alone:** buttons, links, menus, checkboxes and one-line fields, in apps that support Accessibility. Moving the mouse while she works still makes her let go.
 - **Short Hindi and Marathi words are sometimes missed** while she works (about 1 in 8 in our tests); she ignores what she isn't sure of rather than guessing.
 - **FRIDAY.app is built on your Mac, not signed by Apple.** It's yours alone; sharing it with others needs a signed app (planned).
 - **The Codex CLI adds a few seconds per step.** An API key is faster.

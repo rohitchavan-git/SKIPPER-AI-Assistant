@@ -326,27 +326,99 @@ def test_moving_the_mouse_while_she_thinks_means_a_fresh_look(tmp_path):
     assert "moved the mouse while you were thinking" in agent.provider.calls[1]["prompt"]
 
 
-def test_moving_it_three_looks_in_a_row_hands_the_screen_back(tmp_path):
+def test_moving_it_three_looks_in_a_row_hands_the_screen_back_when_set_to_stop(tmp_path):
     agent, said, _ = live_agent(tmp_path, [step("", [act("click", 1, 1)])] * 5, move_on=[1, 2, 3])
+    agent.cfg.takeover = "stop"
     assert agent.run("click it") == "stopped"
     assert agent.hands.calls == [] and "using the computer" in said[-1]
 
 
-def test_moving_it_while_she_acts_still_stops_her(tmp_path):
+def test_using_the_computer_while_she_thinks_makes_her_wait_then_carry_on(tmp_path):
+    agent, said, logged = live_agent(tmp_path, [step("", [act("click", 1, 1)])] * 3
+                                     + [step("Clicked.", [act("click", 1, 1)], status="done")], move_on=[1, 2, 3])
+    agent.resume_after_s, agent.poll_s = 0.02, 0.005
+    assert agent.run("click it") == "done"
+    assert [c[0] for c in agent.hands.calls] == ["click"]
+    assert "Go ahead. I'll carry on when you stop." in said and "Carrying on." in said
+    assert "took over the mouse or keyboard" in agent.provider.calls[-1]["prompt"]
+
+
+class GrabbedOnce(RecordingHands):
+    def click(self, *a, **k):
+        super().click(*a, **k)
+        if not getattr(self, "grabbed", False):
+            self.grabbed = True
+            self._pos = (900, 900)  # you grab the mouse right after her first click
+
+
+def grabbed_agent(tmp_path, takeover):
     from friday.screen.watch import Watchdog
 
-    class GrabbedHands(RecordingHands):
-        def click(self, *a, **k):
-            super().click(*a, **k)
-            self._pos = (900, 900)  # you grab the mouse right after her click
+    agent, brain, said, logged, *_ = make(
+        tmp_path, [step("", [act("click", 1, 1), act("wait", amount=1), act("click", 2, 2)]),
+                   step("Done.", [act("click", 3, 3)], status="done")],
+        hands=GrabbedOnce((10, 10)), watchdog_factory=lambda stop, h: Watchdog(stop, h, interval=0.005))
+    agent.cfg.takeover = takeover
+    agent.resume_after_s, agent.poll_s = 0.05, 0.005
+    return agent, brain, said, logged
 
-    agent, brain, said, *_ = make(tmp_path, [step("", [act("click", 1, 1), act("wait", amount=1),
-                                                       act("click", 2, 2)])],
-                                  hands=GrabbedHands((10, 10)),
-                                  watchdog_factory=lambda stop, h: Watchdog(stop, h, interval=0.005))
+
+def test_moving_it_while_she_acts_stops_her_when_set_to_stop(tmp_path):
+    agent, _, said, _ = grabbed_agent(tmp_path, "stop")
     assert agent.run("click twice") == "stopped"
     assert [c[0] for c in agent.hands.calls] == ["click"]
     assert "moved the mouse" in said[-1]
+
+
+def test_moving_it_while_she_acts_makes_her_let_go_then_carry_on_with_a_fresh_look(tmp_path):
+    agent, brain, said, logged = grabbed_agent(tmp_path, "wait")
+    assert agent.run("click twice") == "done"
+    clicks = [c for c in agent.hands.calls if c[0] == "click"]
+    assert len(clicks) == 2  # her first click, then (after a fresh look) the next step's: the rest was dropped
+    assert said.count("Go ahead. I'll carry on when you stop.") == 1 and "Carrying on." in said
+    assert len(brain.calls) == 2 and "this is a fresh look" in brain.calls[1]["prompt"]
+
+
+def test_while_she_waits_esc_twice_stops_her_and_a_long_takeover_hands_it_back(tmp_path):
+    from friday.screen.watch import ESC_TWICE, Watchdog
+
+    agent, *_ = make(tmp_path, [])
+    agent.poll_s = 0.001
+    presses = iter([True, False, True])
+    dog = Watchdog(agent.stop, agent.hands, esc_down=lambda: next(presses, True))
+    agent.hands.idle_s = lambda: 0.0  # you keep typing
+    assert agent._wait_still(dog) == "stopped" and dog.reason == ESC_TWICE
+
+    agent.stop.clear()
+    agent.takeover_max_s = 0.02
+    assert agent._wait_still(Watchdog(agent.stop, agent.hands)) == "busy"
+    agent.hands.idle_s = lambda: 5.0  # you've let go
+    agent.resume_after_s, agent.takeover_max_s = 0.01, 5.0
+    assert agent._wait_still(Watchdog(agent.stop, agent.hands)) == "still"
+
+
+def test_typing_in_another_app_is_a_takeover_but_her_own_keys_and_typing_to_her_are_not():
+    import threading
+
+    from friday.screen.watch import TYPED, Watchdog
+
+    hands = RecordingHands((10, 10))
+    idle = {"s": 0.0}
+    dog = Watchdog(threading.Event(), hands, keys_idle=lambda: idle["s"])
+    hands.keyed_at = 99.95  # she pressed a key a moment ago
+    dog.check_once(now=100.0)
+    assert not dog.stop.is_set()
+    idle["s"] = None  # your keyboard is in her bar: you're typing to her
+    hands.keyed_at = float("-inf")
+    dog.check_once(now=200.0)
+    assert not dog.stop.is_set()
+    dog.disarm()  # she's thinking: keys don't count
+    idle["s"] = 0.0
+    dog.check_once(now=300.0)
+    assert not dog.stop.is_set()
+    dog.arm()
+    dog.check_once(now=400.0)
+    assert dog.stop.is_set() and dog.reason == TYPED
 
 
 # ---- which app the keys go to ---------------------------------------------
