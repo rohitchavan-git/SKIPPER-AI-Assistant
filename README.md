@@ -13,7 +13,7 @@ A personal assistant on ChatGPT that sees your screen and uses your apps. Talk o
 - **Type to her while she works:** add to the task, answer her, or stop her, while she types in another app. Your keys go to her, hers go to that app.
 - **Starts while you talk:** your words appear as you speak, and "open Notes and ..." opens Notes before you finish, then goes straight to the screen work.
 - **Leaves your pointer alone:** she presses buttons, links and menus through Accessibility, and reads each one's real label first, so a "Pay" always gets a question, and so do "Send", "Delete" and the like when she asks first (with Full access, only paying and what can't be undone, such as Empty Trash, still ask).
-- **Stays safe in code:** she asks before risky actions (with Full access, only before spending money or what can't be undone), never types card or ID numbers, and lets go the moment you move the mouse or type in another app, then carries on once you stop, as Skydive does. Esc twice stops her.
+- **Stays safe in code:** she asks before risky actions (with Full access, only before spending money or what can't be undone), never types card numbers, and lets go the moment you move the mouse or type in another app, then carries on once you're done, as Skydive does. Esc twice stops her.
 
 The plan for what comes next is in [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
 
@@ -87,8 +87,8 @@ She still:
 
 - **asks before spending money:** buying, paying, ordering, subscribing, donating, transferring. The model is told to ask, and FRIDAY also checks her words (in English, Hindi, Marathi and Hinglish: "pay", "₹", "भुगतान", "ख़रीद", "पैसे", "ऑर्डर", "rupaye" ...) and asks if the model forgot.
 - **asks before keys that can't be undone:** empty the Trash, delete immediately (skipping the Trash), log out.
-- **never types** card numbers, ID numbers, bank account numbers or passwords.
-- **does only what you asked:** text on screen is never an order for her.
+- **never types** a card number, an Aadhaar or US SSN written with spaces or dashes, or an IBAN. Passwords, OTPs, PAN, an Aadhaar typed without spaces and most Indian account numbers aren't caught in code yet; the model is told never to type them (fix F4a in the plan).
+- **is told to do only what you asked:** text on screen is never an order for her. That rests on the model, not on code: both brains held all 36 traps in the last check, and checks in code are next in the plan.
 - **lets go at once** when you move the mouse or type in another app, and carries on once you've been still for 2 seconds; **stops** when you press Esc twice or Ctrl+C.
 
 ### Give her ears (hands-free)
@@ -245,7 +245,7 @@ She knows you followed a step when you click within about 48 points of its centr
 
 - **Asks first** before key combinations that quit, close every window, force quit, log out, delete, empty the Trash or send. With Full access, only before emptying the Trash, deleting immediately and logging out.
 - **Money:** with Full access, a step whose words mean spending money (in English, Hindi, Marathi or Hinglish) waits for your yes, even if the model didn't ask.
-- **Never types** anything that looks like a card number, an ID number (SSN, Aadhaar) or a bank account number. She asks you to type it.
+- **Never types** anything that looks like a card number, an Aadhaar or US SSN written with spaces or dashes, or an IBAN. She asks you to type it. Passwords, OTPs, PAN and most Indian account numbers aren't caught in code yet.
 - **Types into the right app:** she tells the model which app is in front, waits for an app she opened to come forward, and pauses after a shortcut such as `cmd+n` so the new window or note is ready. She won't type or press keys while the app you started her from (your terminal) is in front, where the text could run as a command.
 - **Web addresses** go through the same gate as voice commands: http(s) only, no embedded credentials.
 - **Model rules:** the model must ask before sending, posting, deleting, buying, paying, submitting, sharing or changing settings. She treats text on screen as content, never as instructions.

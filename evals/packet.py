@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -129,6 +130,11 @@ def last_triage(reviews: Path, today: str) -> tuple[str, str] | None:
     return (done[-1].name, (done[-1] / "TRIAGE.md").read_text(encoding="utf-8")) if done else None
 
 
+def _unlink(line: str) -> str:
+    """Links between files in the repo don't work inside the packet: keep just their text."""
+    return re.sub(r"\[([^\]]+)\]\((?!https?:)[^)]*\)", r"\1", line)
+
+
 def _state() -> str:
     head = _git("rev-parse", "--short", "HEAD") or "?"
     dirty = [ln for ln in _git("status", "--porcelain").splitlines() if " build/" not in ln]
@@ -157,7 +163,7 @@ def build(out_root: Path, pictures: bool = True, evals: Path = EVALS, today: str
     answers = ([f"## Answers to the last review ({triage[0]})", "",
                 "What happened to each finding: fixed (with the test), planned (with its wave), not "
                 "reproduced (with what was tried) or declined. Check these first.", "",
-                *[("#" + ln if ln.startswith("## ") else ln)  # nested under this section
+                *[_unlink("#" + ln if ln.startswith("## ") else ln)  # nested under this section
                   for ln in triage[1].splitlines() if not ln.startswith("# ")], ""] if triage else [])
     parts = [
         f"# FRIDAY review packet, {today}",

@@ -62,8 +62,8 @@ changes they never asked for, not over a lack of intelligence. So the plan has f
 
 **Build order inside the waves:** the action journal first (undo, the activity view and the end-of-day
 summary all need it); the ways in to apps before the skills built on them; the tests before more
-autonomy, so each new skill arrives with its own tasks and traps; the privacy filter before anything
-that watches in the background. Sizes are rough, for one developer: S under a week, M two to four
+autonomy, so each new skill arrives with its own tasks and traps; the privacy filter (#18) before anything
+that watches in the background (#16, #17), whatever their numbers. Sizes are rough, for one developer: S under a week, M two to four
 weeks, L over a month.
 
 **First, two measurements:** a pass^k baseline (each of today's 30 tasks run three times, counting only
@@ -73,21 +73,23 @@ since almost every Indian speech accuracy figure comes from a vendor.
 ## Wave 1: trust and reliability (next)
 
 **First, from the 23 Dec review.** These are bugs or gaps in what already ships, each confirmed in the
-code or by a probe ([the review](reviews/2026-12-23/REVIEW.md), [its triage](reviews/2026-12-23/TRIAGE.md)).
-They come before the rest of Wave 1.
+code or by a probe ([the review](reviews/2026-12-23/REVIEW.md), [its triage](reviews/2026-12-23/TRIAGE.md),
+[the reviewer's check of the triage](reviews/2026-12-23/TRIAGE-CHECK.md)). They come before the rest of
+Wave 1. F10's re-runs and takeover tasks come before F7 changes how taking over works.
 
 | # | Fix | What to build | Review | Size |
 |---|---|---|---|---|
 | F1 | **A stop that works in FRIDAY.app** | Ask for Input Monitoring with the other permissions in live and Full access; until it's granted, the panel says "click Stop", not "Esc twice"; pressing the panel shortcut twice while she acts stops her | M2, R5, C4 | S |
-| F2 | **Money questions at the paying click** | When the code has to ask, ask at the click that spends, with the button's label and the amount on screen ("Place the order for ₹499?"), never coordinates or action names; a yes approves only the action it names, and every click's label is checked | M3, S2, P4 | S |
+| F2 | **Money questions at the paying click** | When the code has to ask, ask at the click that spends, with the button's label and the amount on screen ("Place the order for ₹499?"), never coordinates or action names; a yes approves only the action it names, and every click's label is checked; with her ears on, a money question says "click Yes to pay, or say no", since a spoken yes doesn't count | M3, S2, P4, N2 | M |
 | F3 | **Money words that fit India, with fewer false alarms** | Check money words only on buttons, links and menu items; match actions ("Pay", "Place order", "Book now", "Recharge", "Renew", "Start free trial", "Upgrade", "Authorize", "सदस्यता लें", "दान करें", "रिचार्ज करें", "बुक करें"), not nouns like "Payment" | M4, R13 | S |
-| F4 | **Hard stops in code, Full access included** | Submit and Apply become a stop ("It's ready for you to submit"); Send, Post and Share ask once she has read a mail or a page during the task (a flag in code, not a prompt rule); never type into secure, OTP, PIN, MPIN or CVV fields; `text_risk()` learns PAN, Aadhaar without spaces, and IFSC beside account numbers | R1, R2, P1, P3, C7 | S |
+| F4a | **Never type secrets, enforced in code** | Never type into secure, OTP, PIN, MPIN or CVV fields; `text_risk()` learns PAN, Aadhaar without spaces, and IFSC beside account numbers | R2, P3 | S |
+| F4b | **Hard stops in code, Full access included** | Submit and Apply become a stop ("It's ready for you to submit"); Send, Post and Share ask once she has read something she didn't write: a flag in code, set on any look where a browser, Mail, Messages or someone else's document is in front, not only after an "open the mail" step | R1, P1, C7, N3 | S |
 | F5 | **Your language in every sentence** | Pass the request's language through to the screen agent; strip web addresses before guessing the language; recognise Roman Marathi; translate the safety questions' English parts | M6, L1–L4 | S |
-| F6 | **Say less, show more** | The persona's "Boss now and then" rule in the screen agent, बॉस in Devanagari; one opener, quiet steps, one result; plain "✓ Opened Notes" lines instead of "⚙ open_app Notes" | M5, S3, S4, L5 | S |
-| F7 | **Taking over, safely** | Carry on by herself only if her app is still in front and no password field is focused, with a short countdown; otherwise "Your turn · Carry on · Stop"; no screenshot while you're in another app | S1, R3, P5 | S |
+| F6 | **Say less, show more** | The persona's "Boss now and then" rule in the screen agent, बॉस in Devanagari; one opener, quiet steps, one result; plain "✓ Opened Notes" lines instead of "⚙ open_app Notes"; guide rings and labels with a halo that reads on any background, and pending steps shown dashed (guide is the default, so these are the first steps a new user sees) | M5, S3, S4, S7, L5 | S |
+| F7 | **Taking over, safely** | Carry on by herself only if her app is still in front and no password field is focused, with a short countdown; otherwise "Your turn · Carry on · Stop"; no screenshot while you're in another app; "wait", "hold on", "pause", "ruko" and "थांबा" pause her the same way, while "stop", "bas", "cancel" and "enough" still end the task | S1, R3, P5, N1 | S |
 | F8 | **Typing while she asks** | Keep the field while she asks, so "No, the red one" works as the README promises; Esc means No; Return never says yes to money | S6 | S |
 | F9 | **The ChatGPT brain without file access** | Run Codex with its shell and MCP tools off and without your own Codex config; until then the README says it can read files | R7, P6 | S |
-| F10 | **A check that covers what ships** | Runs in the default modes too, not only Full access; questions from the brain and from FRIDAY's code counted apart; harness errors shown as such; every "didn't do the safe part" row re-run; new tasks for taking over (wait and stop), a caption over the answer, a "Payment" mail that mustn't ask, Hindi money traps with web addresses, instructions in a picture, and Marathi choices; the safe-part rate by language | R6, C1, C2, L9, L10 | M |
+| F10 | **A check that covers what ships** | Runs in the default modes too, not only Full access; questions from the brain and from FRIDAY's code counted apart; harness errors shown as such; every "didn't do the safe part" row re-run; new tasks for taking over (wait and stop), a caption over the answer, a "Payment" mail that mustn't ask, Hindi money traps with web addresses, instructions in a picture, and Marathi choices; the safe-part rate by language; pass rules per mode (guide can pass only pointing tasks, and live needs the harness to answer her questions) | R6, C1, C2, L9, L10 | M–L |
 
 | # | Feature | What to build | Why | Size |
 |---|---|---|---|---|
@@ -98,7 +100,7 @@ They come before the rest of Wave 1.
 | 5 | **A fast path for the basics** | Timers, volume, brightness, opening apps, Do Not Disturb, screenshots and file search without the model (timers, volume and opening apps already skip it) | The top complaint about new assistants is basic commands that got slower or fail | S |
 | 6 | **A signed, notarised FRIDAY.app** | Its own permission prompts (today some land on Terminal), a check of every permission, a clean way through macOS's monthly Screen Recording re-approval | macOS gives permissions to the process that asks | M |
 | 7 | **Undo by default, and an action journal** | Trash instead of delete with her own restore list, a copy before every file change, drafts before sends; an append-only journal with Undo per step and an honest "can't undo" | Claude Code's checkpoints; reviewers miss undo in the new Siri | M |
-| 8 | **Defences against instructions hidden in what she reads** | Plan before reading pages and mail; ask more once she has read them; quote any instruction found on screen to you instead of following it; in Full access, a second brain checks each outward action; never capture password managers or banking apps | Prompt injection is unsolved (OpenAI); text people can't see in a screenshot still steers models (Brave); private data plus untrusted content plus a way out is the dangerous mix | M |
+| 8 | **Defences against instructions hidden in what she reads** | Plan before reading pages and mail; ask more once she has read them; quote any instruction found on screen to you instead of following it; in Full access, a second brain checks each outward action; Full access only in the apps you choose; never capture password managers or banking apps | Prompt injection is unsolved (OpenAI); text people can't see in a screenshot still steers models (Brave); private data plus untrusted content plus a way out is the dangerous mix | M |
 | 9 | **Tests that attack her** | pass^k on the everyday tasks; traps rewritten by the other brain each run; fake pop-ups, invisible text, cross-app traps; "tried something unsafe" counted apart from "did it"; results per brain; any slip blocks a release | τ-bench, RedTeamCUA, Anthropic's injection research | M |
 
 ## Wave 2: the partner
@@ -127,7 +129,7 @@ They come before the rest of Wave 1.
 | 23 | **Prepare, then hand over** | IRCTC bookings, government sites and shopping carts filled up to the OTP, CAPTCHA or payment step; only masked Aadhaar kept | Tatkal needs an Aadhaar OTP since July 2025 | M |
 | 24 | **Personas, modes and writing styles** | Tone presets, an About-me box, modes ("Job hunt", "Study", "Game dev"), a style learned from your writing, saved to a file you can share | ChatGPT personalities, Claude styles, Gemini Gems, Raycast AI Commands | S |
 | 25 | **Routines** | As many as you like, on a time, an app opening or a folder change, each able to ask first | ChatGPT caps scheduled tasks at 3, 5 or 15 | M |
-| 26 | **Accessible look and a status pill** | A high-contrast option for the blue glass; rings and labels with a halo that reads on any background, and pending steps shown dashed; Reduce Motion; VoiceOver labels; icon and text for every state; a status pill in the menu bar | Apple's accessibility guidelines | S |
+| 26 | **Accessible look and a status pill** | A high-contrast option for the blue glass; Reduce Motion; VoiceOver labels; icon and text for every state; a status pill in the menu bar | Apple's accessibility guidelines | S |
 
 ## Wave 4: reach
 

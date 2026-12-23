@@ -342,7 +342,8 @@ def test_the_review_packet_holds_the_format_the_runs_and_nothing_secret(tmp_path
     assert picked == ["20261222-2154-chatgpt", "20261223-1132-chatgpt", "20261222-2154-claude-code"]
     reviews = tmp_path / "reviews"
     (reviews / "2026-12-16").mkdir(parents=True)
-    (reviews / "2026-12-16" / "TRIAGE.md").write_text("# Triage\n\n## Must fix\n\n| M1 | confirmed | fixed |\n")
+    (reviews / "2026-12-16" / "TRIAGE.md").write_text("# Triage\n\n## Must fix\n\n| M1 | confirmed | fixed |\n"
+                                                    "See [the plan](../../DEVELOPMENT_PLAN.md) and [Skydive](https://x.test/s).\n")
     (reviews / "2026-12-30").mkdir()
     (reviews / "2026-12-30" / "TRIAGE.md").write_text("# Triage\n\n| from the future |\n")
     out = packet.build(tmp_path / "packets", pictures=False, evals=evals, today="2026-12-23", reviews=reviews)
@@ -350,6 +351,7 @@ def test_the_review_packet_holds_the_format_the_runs_and_nothing_secret(tmp_path
     answers = text.split("## Answers to the last review (2026-12-16)", 1)[1].split("## What changed", 1)[0]
     assert "| M1 | confirmed | fixed |" in answers and "from the future" not in text  # the newest up to today
     assert "\n### Must fix\n" in answers and "\n## Must fix" not in answers  # nested, not a packet section
+    assert "See the plan and [Skydive](https://x.test/s)." in answers  # repo links can't work in the packet
     assert "Misses and stops:\n\n| | Id | Lang |\n|---|---|---|\n| ❌ | web-booking" in text  # reads as a table
     body = text.split("# Appendix A", 1)[0]
     assert "| ✅ | calc" not in body and "## Limits" not in body  # only misses; no heading twice

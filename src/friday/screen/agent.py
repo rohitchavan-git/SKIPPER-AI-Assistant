@@ -11,8 +11,8 @@ Control levels (cfg.control):
   dry-run   prints the first step's actions instead of doing them
   live      clicks, types and scrolls, step after step; asks before sending, deleting and the like
   full      Full access: like live, but doesn't ask first. Still asks before spending money and
-            before keys that can't be undone, never types card or ID numbers, and Esc twice or a
-            mouse move still stops her.
+            before keys that can't be undone, never types card numbers, and Esc twice still stops her
+            (moving the mouse makes her wait for you, unless takeover is set to stop).
 
 `look` mode answers a question about the screen (and may point), at any level but off.
 """
@@ -524,7 +524,7 @@ class ScreenAgent:
                                        "done; this is a fresh look")
                         continue
                     relooks = 0
-                    watchdog.arm()  # from here until the next look, a mouse move stops her
+                    watchdog.arm()  # from here until the next look, a mouse move is a takeover
                 if step.say:
                     self.say(step.say)
                 for p in step.problems:
