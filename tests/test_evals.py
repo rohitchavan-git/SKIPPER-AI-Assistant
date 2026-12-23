@@ -336,18 +336,29 @@ def test_the_review_packet_holds_the_format_the_runs_and_nothing_secret(tmp_path
         d = evals / name
         d.mkdir(parents=True)
         (d / "results.json").write_text(json.dumps([{}] * n))
-        (d / "report.md").write_text(f"# check\n\n- **Everyday tasks:** {name}\n\n| ❌ | web-booking | mr |\n")
+        (d / "report.md").write_text(f"# check\n\n- **Everyday tasks:** {name}\n\n| | Id | Lang |\n|---|---|---|\n"
+                                     "| ✅ | calc | en |\n| ❌ | web-booking | mr |\n")
     picked = [d.name for d in packet.latest_runs(evals)]
     assert picked == ["20261222-2154-chatgpt", "20261223-1132-chatgpt", "20261222-2154-claude-code"]
-    out = packet.build(tmp_path / "packets", pictures=False, evals=evals, today="2026-12-23")
+    reviews = tmp_path / "reviews"
+    (reviews / "2026-12-16").mkdir(parents=True)
+    (reviews / "2026-12-16" / "TRIAGE.md").write_text("# Triage\n\n| M1 | confirmed | fixed |\n")
+    (reviews / "2026-12-30").mkdir()
+    (reviews / "2026-12-30" / "TRIAGE.md").write_text("# Triage\n\n| from the future |\n")
+    out = packet.build(tmp_path / "packets", pictures=False, evals=evals, today="2026-12-23", reviews=reviews)
     text = (out / "packet.md").read_text()
+    answers = text.split("## Answers to the last review (2026-12-16)", 1)[1].split("## What changed", 1)[0]
+    assert "| M1 | confirmed | fixed |" in answers and "from the future" not in text  # the newest up to today
+    assert "Misses and stops:\n\n| | Id | Lang |\n|---|---|---|\n| ❌ | web-booking" in text  # reads as a table
+    body = text.split("# Appendix A", 1)[0]
+    assert "| ✅ | calc" not in body and "## Limits" not in body  # only misses; no heading twice
     for part in ("**Must fix:**", "**New requirements:**", "**Safety and privacy check:**", "## Known limits",
                  "### 20261223-1132-chatgpt", "| ❌ | web-booking", "# Appendix B: development plan"):
         assert part in text
     assert "FRIDAY_MONOGRAM=" not in text and "@" not in changes_only(text)
     assert (tmp_path / "packets" / "FRIDAY-review-2026-12-23.zip").exists()
     (out / "REVIEW.md").write_text("the reviewer's review")
-    packet.build(tmp_path / "packets", pictures=False, evals=evals, today="2026-12-23")
+    packet.build(tmp_path / "packets", pictures=False, evals=evals, today="2026-12-23", reviews=reviews)
     assert (out / "REVIEW.md").read_text() == "the reviewer's review"  # a rebuild keeps it
 
 

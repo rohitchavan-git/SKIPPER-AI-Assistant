@@ -205,10 +205,10 @@ PHRASES: dict[str, dict[str, str]] = {
         "hinglish": "aapne type kiya",
     },
     "paused": {
-        "en": "Go ahead. I'll carry on when you stop.",
-        "hi": "ठीक है, आप कर लीजिए। आप रुकेंगे तो मैं आगे करूँगी।",
-        "mr": "ठीक आहे, तुम्ही करा. तुम्ही थांबलात की मी पुढे करते.",
-        "hinglish": "Theek hai, aap kar lo. Aap rukoge toh main aage karungi.",
+        "en": "Go ahead. I'll carry on when you're done.",  # not "when you stop": that sounds like Stop
+        "hi": "ठीक है, आप कर लीजिए। आपका काम हो जाए तो मैं आगे करूँगी।",  # no रुक or थांब, her stop words
+        "mr": "ठीक आहे, तुम्ही करा. तुमचं झालं की मी पुढे करते.",
+        "hinglish": "Theek hai, aap kar lo. Aapka ho jaaye toh main aage karungi.",
     },
     "carry_on": {
         "en": "Carrying on.",

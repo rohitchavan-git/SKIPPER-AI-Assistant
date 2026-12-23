@@ -12,7 +12,7 @@ A personal assistant on ChatGPT that sees your screen and uses your apps. Talk o
 - **Works on any of your displays:** she looks at the display you're using, can look at another when what she needs is there, and shows steps, captions and the bar where you are.
 - **Type to her while she works:** add to the task, answer her, or stop her, while she types in another app. Your keys go to her, hers go to that app.
 - **Starts while you talk:** your words appear as you speak, and "open Notes and ..." opens Notes before you finish, then goes straight to the screen work.
-- **Leaves your pointer alone:** she presses buttons, links and menus through Accessibility, and reads each one's real label first, so a "Send" or "Pay" always gets a question.
+- **Leaves your pointer alone:** she presses buttons, links and menus through Accessibility, and reads each one's real label first, so a "Pay" always gets a question, and so do "Send", "Delete" and the like when she asks first (with Full access, only paying and what can't be undone, such as Empty Trash, still ask).
 - **Stays safe in code:** she asks before risky actions (with Full access, only before spending money or what can't be undone), never types card or ID numbers, and lets go the moment you move the mouse or type in another app, then carries on once you stop, as Skydive does. Esc twice stops her.
 
 The plan for what comes next is in [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
@@ -64,7 +64,7 @@ friday look "what's this error?"                       # she looks and answers
 friday do "where do I turn on dark mode?"              # guide mode (default): she points, never clicks
 friday --control dry-run do "start a note called Groceries in Notes"   # prints what she'd do first
 friday --control live do "start a note called Groceries in Notes"      # she does it
-friday --control full do "send the draft in Mail to Mom"               # Full access: she doesn't ask first
+friday --control full do "put today's order total in a new note"      # Full access: she doesn't ask first
 ```
 
 The first time, macOS asks for permissions for your terminal app (System Settings > Privacy & Security):
@@ -122,7 +122,7 @@ A floating bar appears near the bottom of the screen, and a ✨ icon in the menu
 - **Type** a request and press Return, or **press the microphone** and talk. While you talk, a waveform moves; click it when you're done (she also stops listening when you pause). Hindi, Marathi, Hinglish and the rest work here too.
 - **Her answer appears in the bar**, under what you asked, with what she is doing ("⚙ open_app Notes") below it. With Replies set to Spoken aloud she also says it.
 - **Stop** (the round button, or Esc) stops her listening, talking or acting. While she uses your apps, Esc twice stops her too.
-- **Take over any time:** move the mouse or type in another app and she lets go at once (“Go ahead. I'll carry on when you stop.”), then takes a fresh look and carries on once you've been still for 2 seconds. If you're still busy after two minutes she hands the screen back. Settings > When you take over can make her stop instead.
+- **Take over any time:** move the mouse or type in another app and she lets go at once (“Go ahead. I'll carry on when you're done.”), then takes a fresh look and carries on once you've been still for 2 seconds. If you're still busy after two minutes she hands the screen back. Settings > When you take over can make her stop instead.
 - **Questions get Yes and No buttons**, such as "Shall I place the order for ₹4,999?". Moving the mouse to click them doesn't count as taking over.
 - **It stays out of the way.** Opening the panel doesn't switch apps, so the app you were in stays in front. When she starts using your apps, the bar gives the keyboard back so her typing goes to your app, never to the bar (unless you want to keep typing to her: see below). The bar is left out of screenshots, so the model never sees it. You can drag it anywhere.
 - **Settings** (✨ > Settings…): the shortcut (⌃Space, ⌥Space, ⌃⌥Space, ⇧⌘Space or ⌃⌥F), how she uses your Mac (Full access, ask first, point only, off), language, replies on screen or spoken, model speed (Default or Fastest), mouse speed, what happens when you take over, whether your pointer moves, starting while you talk, keeping the keyboard in FRIDAY, custom instructions, and resetting her memory. They are saved in `~/.friday/.env`, so `friday` in a terminal uses them too.
@@ -193,6 +193,11 @@ looks: deep blue glass with a bright edge. Before you've said anything the panel
 "Talk or type", with a round white microphone at its right end; it grows to show what you asked, her
 answer and what she's doing, and the round button becomes Stop while she works. The pointer and the
 numbered steps are Skydive blue.
+
+Everything she draws (the panel, captions, rings and numbered steps) is left out of the screenshots she
+takes, so the model sees your screen as it is: never her own caption, or a ring it might take for a
+button, and never a caption covering what she has to read. Whether screen recordings and screen sharing
+show them hasn't been tested.
 
 ## Hindi, Marathi, Hinglish and other languages
 
@@ -412,6 +417,8 @@ It uses your real apps and your brain's plan, and takes over the mouse and keybo
 - **Screen control is macOS only for now.** Windows and Linux are planned.
 - **One display per look.** She sees one display at a time, so a task that spans two (dragging a window from one to the other) takes her a look at each, and a drag across the edge isn't supported yet. I tested on one display, treating part of the screen as a second one; it hasn't been tried on a real second monitor yet.
 - **Spending money needs a click or a typed y**, never a spoken yes alone.
+- **Full access sends, posts and submits without asking.** Only paying and what can't be undone still ask. A hard stop before Submit, and questions before Send and Post once she has read a mail or a page, are next in the plan.
+- **The ChatGPT brain can read files on your Mac.** It runs through Codex in its read-only sandbox, which OpenAI documents as able to read files; the Claude brain runs with every tool removed. Removing that is next in the plan.
 - **Only some clicks leave your pointer alone:** buttons, links, menus, checkboxes and one-line fields, in apps that support Accessibility. Moving the mouse while she works still makes her let go.
 - **Short Hindi and Marathi words are sometimes missed** while she works (about 1 in 8 in our tests); she ignores what she isn't sure of rather than guessing.
 - **FRIDAY.app is built on your Mac, not signed by Apple.** It's yours alone; sharing it with others needs a signed app (planned).

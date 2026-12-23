@@ -1,9 +1,9 @@
 # FRIDAY's outside reviewer
 
-FRIDAY gets a second pair of eyes, the way Rohit's game gets one from the Shikra Review Dot: a reviewer
+FRIDAY gets a second pair of eyes, the way the owner's game gets one from a ChatGPT Dot: a reviewer
 that reads a weekly packet about the app and answers with what must be fixed, what should change, and
-what to build next. It never changes the code or uses the Mac. Claude checks every finding before
-anything in the app changes.
+what to build next. It never changes the app's code. The FRIDAY session writes the reviewer's prompts,
+checks every finding before anything in the app changes, and brings every review into git.
 
 ## Where the reviewer lives
 
@@ -23,16 +23,21 @@ below, and upload the packet's zip.
 1. **Build the packet:** `python -m evals.packet` writes `build/review_packets/<date>/` and
    `build/review_packets/FRIDAY-review-<date>.zip` (`build/` is not in git). Run the real-task check
    first (`python -m evals.run`) when the week changed how she works, so the packet has fresh numbers.
-2. **Start the reviewer** on the new packet: a new "FRIDAY review" session from the FRIDAY session (or,
-   with a Dot, Rohit uploads the zip with the + button; Claude never uploads without his go-ahead).
-3. **The reviewer answers** in the fixed format below, in `REVIEW.md` beside the packet.
+2. **Start the reviewer** on the new packet. The FRIDAY session writes the prompt and sends it to the
+   "FRIDAY review" session, or starts a new one. With a Dot instead, the owner uploads the zip with the
+   + button; Claude never uploads without the owner's go-ahead.
+3. **The reviewer answers** in the fixed format below, in `REVIEW.md` beside the packet. It may run
+   read-only probes and, when asked, a test on the Mac; it never edits the app.
 4. **Claude triages each finding:** *confirmed* (reproduced, in the code, a test or the check),
-   *not reproduced* (with what was tried), or *opinion* (a taste call for Rohit). Findings marked
-   "guess" are never acted on until confirmed.
-5. **Nothing changes in the app unchecked.** A confirmed bug gets a fix and a test; a confirmed
+   *not reproduced* (with what was tried), or *opinion* (a taste call for the owner). Findings marked
+   "guess" are never acted on until confirmed. The triage goes in `TRIAGE.md`.
+5. **Into git:** the FRIDAY session copies the review, without names or local paths, and its triage
+   to `docs/reviews/<date>/` and commits them with the fixes. A fix the reviewer re-checks is noted in
+   both files. Nothing from a review stays only in `build/`.
+6. **Nothing changes in the app unchecked.** A confirmed bug gets a fix and a test; a confirmed
    requirement goes into [the development plan](DEVELOPMENT_PLAN.md) with its wave and size.
-6. **The next packet answers the last review:** its "What changed" section lists what was fixed,
-   planned or declined, so the reviewer can check.
+7. **The next packet answers the last review:** it opens with the newest `TRIAGE.md`, so the reviewer
+   checks each answer before reviewing anything new.
 
 ## What a packet holds, and what it never holds
 
@@ -41,7 +46,7 @@ brain with every miss, the known limits, the README and the development plan), `
 as it opens, after a task, working and asking for a yes; a caption with Marathi and English; the pointer
 and guide steps) and `reports/` (the full real-task reports).
 
-Never: `~/.friday/.env`, keys or tokens, her memory or custom instructions, anything from Rohit's own
+Never: `~/.friday/.env`, keys or tokens, her memory or custom instructions, anything from the owner's own
 notes, mail or files, or git author names and emails. The real-task check runs on test data (a local test
 site, a test folder, fictional names such as Asha Patil), so its reports hold nothing personal.
 

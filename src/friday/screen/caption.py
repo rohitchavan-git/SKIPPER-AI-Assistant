@@ -259,10 +259,16 @@ def serve(panel, fd: int, name: str = "FRIDAY", clock=None, where=None) -> None:
         panel.pump(0.01 if listening else 0.05)
 
 
+def main(argv: list[str], fd: int) -> None:
+    """The helper process: a caption window left out of screenshots, so the model never reads
+    her own caption, or misses what it covers."""
+    from .appkit import FloatingPanel
+    from .displays import pointer_display
+
+    serve(FloatingPanel(hidden_from_screenshots=True), fd, argv[1] if len(argv) > 1 else "FRIDAY",
+          where=pointer_display)
+
+
 if __name__ == "__main__":  # pragma: no cover - needs a display
     if sys.platform == "darwin":
-        from .appkit import FloatingPanel
-        from .displays import pointer_display
-
-        serve(FloatingPanel(), sys.stdin.fileno(), sys.argv[1] if len(sys.argv) > 1 else "FRIDAY",
-              where=pointer_display)
+        main(sys.argv, sys.stdin.fileno())

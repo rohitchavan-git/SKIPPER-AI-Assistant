@@ -580,7 +580,7 @@ class ScreenAgent:
         watchdog.disarm()
         self.stop.clear()
         self.say(phrase("paused", self.lang))
-        self.log(f"{why}: I'll carry on when you stop (Esc twice stops me)")
+        self.log(f"{why}: I'll carry on when you're done (Esc twice stops me)")
         still = self._wait_still(watchdog)
         if still == "stopped":
             return self._stopped(watchdog)

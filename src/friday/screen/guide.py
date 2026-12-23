@@ -211,17 +211,33 @@ def render_png(steps: list[GuideStep], followed: int, screen_w: float, screen_h:
     return canvas.png()
 
 
+def make_panel(where):
+    """The see-through panel the steps are drawn on: on top, click-through, and left out of
+    screenshots, so when she looks again she sees your screen, not her own steps."""
+    from AppKit import NSColor, NSPanel
+
+    from .appkit import SHARING_NONE
+
+    panel = NSPanel.alloc().initWithContentRect_styleMask_backing_defer_(where, 1 << 7, 2, False)
+    panel.setOpaque_(False)
+    panel.setBackgroundColor_(NSColor.clearColor())
+    panel.setHasShadow_(False)
+    panel.setIgnoresMouseEvents_(True)  # your clicks go to your apps
+    panel.setSharingType_(SHARING_NONE)
+    panel.setLevel_(101)
+    panel.setCollectionBehavior_((1 << 0) | (1 << 4) | (1 << 8))
+    return panel
+
+
 def main() -> None:  # pragma: no cover - needs a display
     import threading
 
     from AppKit import (
         NSApplication,
-        NSColor,
         NSData,
         NSEvent,
         NSImage,
         NSImageView,
-        NSPanel,
         NSScreen,
     )
     from Foundation import NSMakeRect, NSMakeSize
@@ -236,13 +252,7 @@ def main() -> None:  # pragma: no cover - needs a display
     main_h = NSScreen.screens()[0].frame().size.height  # Cocoa counts up from the main display's bottom
     X, Y, W, H = area or (0.0, 0.0, NSScreen.screens()[0].frame().size.width, main_h)  # the display she saw
     where = NSMakeRect(X, main_h - Y - H, W, H)
-    panel = NSPanel.alloc().initWithContentRect_styleMask_backing_defer_(where, 1 << 7, 2, False)
-    panel.setOpaque_(False)
-    panel.setBackgroundColor_(NSColor.clearColor())
-    panel.setHasShadow_(False)
-    panel.setIgnoresMouseEvents_(True)  # your clicks go to your apps
-    panel.setLevel_(101)
-    panel.setCollectionBehavior_((1 << 0) | (1 << 4) | (1 << 8))
+    panel = make_panel(where)
     view = NSImageView.alloc().initWithFrame_(NSMakeRect(0, 0, W, H))
     panel.setContentView_(view)
     progress = Progress(steps)

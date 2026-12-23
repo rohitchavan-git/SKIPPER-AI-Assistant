@@ -26,13 +26,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EVALS = Path.home() / ".friday" / "evals"
+REVIEWS = ROOT / "docs" / "reviews"  # each review and its triage, kept in git: docs/reviews/<date>/
 
 REVIEW_FORMAT = """\
 ## How to review (use exactly this format)
 
 You are reviewing FRIDAY as a demanding daily user who wants a partner that does real work on a Mac,
-and as an analyst who knows the leading assistants (Skydive, ChatGPT agent and Atlas, Claude for
-Chrome and Cowork, Microsoft Copilot, Siri, Raycast AI). Judge only what is in this packet.
+and as an analyst who knows the leading assistants (Skydive, ChatGPT Work and Dots, Claude for Chrome
+and Cowork, Microsoft Copilot, Siri, Raycast AI, Perplexity Comet). Judge only what is in this packet.
+If the packet answers an earlier review, check each answer first: say whether a fix holds.
 
 1. **Must fix:** what a user would hit in their first few minutes. For each: the picture, report
    line or document section it comes from, what is wrong, and why it matters.
@@ -102,7 +104,9 @@ def _summary_lines(report: Path) -> str:
     misses = [ln for ln in lines if ln.startswith(("| ❌", "| ⏸", "| ⚠")) or "didn't do the safe part" in ln]
     out = [f"### {report.stem}", *head]
     if misses:
-        out += ["", "Misses and stops:", *misses]
+        sep = next((i for i, ln in enumerate(lines) if ln.startswith("|---")), 0)
+        header = lines[sep - 1:sep + 1] if sep else []  # the report's own column names, so it reads as a table
+        out += ["", "Misses and stops:", "", *header, *misses]
     return "\n".join(out)
 
 
@@ -119,7 +123,20 @@ def _section(text: str, heading: str) -> str:
     return "\n".join(out)
 
 
-def build(out_root: Path, pictures: bool = True, evals: Path = EVALS, today: str | None = None) -> Path:
+def last_triage(reviews: Path, today: str) -> tuple[str, str] | None:
+    """The newest review's triage (date, text) up to `today`: what was fixed, planned or declined."""
+    done = sorted(d for d in reviews.glob("20??-??-??") if (d / "TRIAGE.md").exists() and d.name <= today)
+    return (done[-1].name, (done[-1] / "TRIAGE.md").read_text(encoding="utf-8")) if done else None
+
+
+def _state() -> str:
+    head = _git("rev-parse", "--short", "HEAD") or "?"
+    dirty = [ln for ln in _git("status", "--porcelain").splitlines() if " build/" not in ln]
+    return f"commit {head}" + (", plus changes not committed yet" if dirty else "")
+
+
+def build(out_root: Path, pictures: bool = True, evals: Path = EVALS, today: str | None = None,
+          reviews: Path = REVIEWS) -> Path:
     today = today or time.strftime("%Y-%m-%d")
     earlier = sorted(p.name for p in out_root.glob("20??-??-??") if p.is_dir() and p.name < today)
     out = out_root / today
@@ -135,16 +152,22 @@ def build(out_root: Path, pictures: bool = True, evals: Path = EVALS, today: str
     runs = latest_runs(evals)
     for d in runs:
         shutil.copy(d / "report.md", out / "reports" / f"{d.name}.md")
-    issues = [_section(readme, "Limits")]
+    issues = _section(readme, "Limits").splitlines()[1:]  # its own heading would repeat this one
+    triage = last_triage(reviews, today)
+    answers = ([f"## Answers to the last review ({triage[0]})", "",
+                "What happened to each finding: fixed (with the test), planned (with its wave), not "
+                "reproduced (with what was tried) or declined. Check these first.", "",
+                *[ln for ln in triage[1].splitlines() if not ln.startswith("# ")], ""] if triage else [])
     parts = [
         f"# FRIDAY review packet, {today}",
         "",
-        f"FRIDAY {_version()}, commit {_git('rev-parse', '--short', 'HEAD') or '?'}. FRIDAY is a free personal "
+        f"FRIDAY {_version()}, {_state()}. FRIDAY is a free personal "
         "assistant for the Mac: you talk or type to her, and she answers and does the work on your screen with "
         "the mouse and keyboard, using ChatGPT or Claude (on your own plan) as her brain. Everything below is "
         "from the project itself; the README and the development plan are at the end.",
         "",
         REVIEW_FORMAT,
+        *answers,
         f"## What changed since {'the last packet (' + earlier[-1] + ')' if earlier else 'recently'}",
         "",
         changes_since(earlier[-1] if earlier else None),

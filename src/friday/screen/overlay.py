@@ -31,11 +31,12 @@ class Overlay:
         self._show(x, y, label[:80], self.seconds)
 
     def flash(self, x: float, y: float) -> None:
-        """A quick ring where she pressed something without moving your pointer. Screenshots don't show it."""
-        self._show(x, y, "", 0.8, "hidden")
+        """A quick ring where she pressed something without moving your pointer."""
+        self._show(x, y, "", 0.8)
 
-    def _show(self, x: float, y: float, label: str, seconds: float, *extra: str) -> None:
-        argv = [sys.executable, "-m", "friday.screen.overlay", f"{x:.0f}", f"{y:.0f}", label, str(seconds), *extra]
+    def _show(self, x: float, y: float, label: str, seconds: float) -> None:
+        """Rings are left out of screenshots, so the model never takes her own ring for part of the screen."""
+        argv = [sys.executable, "-m", "friday.screen.overlay", f"{x:.0f}", f"{y:.0f}", label, str(seconds)]
         try:
             self.procs.append(subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
         except OSError:
@@ -185,11 +186,11 @@ def render_png(label: str) -> tuple[bytes, int, int, int, int]:
     return buf.getvalue(), w_pt, h_pt, ox, oy
 
 
-def _show_mac(x: float, y: float, label: str, seconds: float, hidden: bool = False) -> None:  # pragma: no cover
+def _show_mac(x: float, y: float, label: str, seconds: float) -> None:
     from .appkit import FloatingPanel
 
     png, w_pt, h_pt, ox, oy = render_png(label)
-    panel = FloatingPanel(hidden_from_screenshots=hidden)
+    panel = FloatingPanel(hidden_from_screenshots=True)
     panel.show(png, x - ox, y - oy, w_pt, h_pt)
     panel.pump(seconds)
     panel.hide()
@@ -198,4 +199,4 @@ def _show_mac(x: float, y: float, label: str, seconds: float, hidden: bool = Fal
 if __name__ == "__main__":  # pragma: no cover
     _x, _y, _label, _secs = sys.argv[1:5]
     if sys.platform == "darwin":
-        _show_mac(float(_x), float(_y), _label, float(_secs), hidden="hidden" in sys.argv[5:])
+        _show_mac(float(_x), float(_y), _label, float(_secs))

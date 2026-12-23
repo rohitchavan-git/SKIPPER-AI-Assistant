@@ -165,13 +165,15 @@ def _screen_checks(cfg: Config) -> bool:
     from .screen.agent import control_mode
 
     mode = control_mode(cfg)
+    takeover = ("moving the mouse or typing elsewhere makes her wait for you" if cfg.takeover != "stop"
+                else "moving the mouse stops her")
     _line(True, f"control {mode}", {
         "off": "she never looks at the screen",
         "guide": "she looks and points, never clicks (--control live to let her act)",
         "dry-run": "she prints her first step instead of doing it",
-        "live": "she clicks, types and scrolls; Esc twice or moving the mouse stops her",
+        "live": f"she clicks, types and scrolls; Esc twice stops her, {takeover}",
         "full": "Full access: she acts without asking first, except before spending money; "
-                "Esc twice or moving the mouse stops her",
+                f"Esc twice stops her, {takeover}",
     }[mode])
     if mode == "off":
         return True
@@ -192,6 +194,6 @@ def _screen_checks(cfg: Config) -> bool:
         _line(acc, "Accessibility", "she can click and type" if acc else "not allowed", where.format("Accessibility"))
         keys = macos.can_listen_keys()
         _line(keys or None, "Input Monitoring", "Esc twice stops her" if keys else
-              "not allowed: Esc twice won't stop her (Ctrl+C and the mouse still do)", where.format("Input Monitoring"))
+              "not allowed: Esc twice won't stop her (Ctrl+C and Stop still do)", where.format("Input Monitoring"))
         ok = ok and acc
     return ok

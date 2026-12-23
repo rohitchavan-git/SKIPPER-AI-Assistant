@@ -339,7 +339,7 @@ def test_using_the_computer_while_she_thinks_makes_her_wait_then_carry_on(tmp_pa
     agent.resume_after_s, agent.poll_s = 0.02, 0.005
     assert agent.run("click it") == "done"
     assert [c[0] for c in agent.hands.calls] == ["click"]
-    assert "Go ahead. I'll carry on when you stop." in said and "Carrying on." in said
+    assert "Go ahead. I'll carry on when you're done." in said and "Carrying on." in said
     assert "took over the mouse or keyboard" in agent.provider.calls[-1]["prompt"]
 
 
@@ -375,7 +375,7 @@ def test_moving_it_while_she_acts_makes_her_let_go_then_carry_on_with_a_fresh_lo
     assert agent.run("click twice") == "done"
     clicks = [c for c in agent.hands.calls if c[0] == "click"]
     assert len(clicks) == 2  # her first click, then (after a fresh look) the next step's: the rest was dropped
-    assert said.count("Go ahead. I'll carry on when you stop.") == 1 and "Carrying on." in said
+    assert said.count("Go ahead. I'll carry on when you're done.") == 1 and "Carrying on." in said
     assert len(brain.calls) == 2 and "this is a fresh look" in brain.calls[1]["prompt"]
 
 
