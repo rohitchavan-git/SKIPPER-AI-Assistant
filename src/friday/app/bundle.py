@@ -104,6 +104,9 @@ def app_path_env(current: str | None = None) -> str:
     return ":".join(parts)
 
 
+ICON_VERSION = "skydive-blue-1"  # change it when the icon's design changes, so installed apps redraw it
+
+
 def install_app(home: Path, app: Path = APP_PATH, python: str | None = None, path: str | None = None,
                 compiler: str = "cc") -> list[str]:
     """Create or update FRIDAY.app. Returns what was done, one line each."""
@@ -141,9 +144,11 @@ def install_app(home: Path, app: Path = APP_PATH, python: str | None = None, pat
         done.append("built the launcher (macOS will ask for permissions again, for FRIDAY)")
 
     icon = contents / "Resources" / "FRIDAY.icns"
-    if not icon.exists():
-        try:
+    icon_stamp = contents / "Resources" / "icon.version"
+    if not icon.exists() or not icon_stamp.exists() or icon_stamp.read_text().strip() != ICON_VERSION:
+        try:  # only the picture changes, so macOS keeps FRIDAY's permissions
             make_icon(icon)
+            icon_stamp.write_text(ICON_VERSION + "\n")
             done.append("drew the icon")
         except Exception:  # an icon is nice, not needed
             pass

@@ -52,6 +52,23 @@ def test_install_builds_once_and_keeps_the_launcher(tmp_path):
     assert "Mach-O" in subprocess.run(["file", str(exe)], capture_output=True, text=True).stdout
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="builds a Mac app")
+def test_a_new_icon_design_is_redrawn_without_rebuilding_the_launcher(tmp_path, monkeypatch):
+    drawn = []
+    monkeypatch.setattr(bundle, "make_icon", lambda target: (drawn.append(target), target.write_bytes(b"icns")))
+    app = tmp_path / "FRIDAY.app"
+    bundle.install_app(tmp_path / "home", app=app, python=sys.executable, path="/usr/bin:/bin")
+    exe = app / "Contents" / "MacOS" / "FRIDAY"
+    before = exe.stat().st_mtime_ns
+    assert len(drawn) == 1
+    assert bundle.install_app(tmp_path / "home", app=app, python=sys.executable, path="/usr/bin:/bin") == [
+        "already up to date"]
+    monkeypatch.setattr(bundle, "ICON_VERSION", "a-newer-design")
+    assert bundle.install_app(tmp_path / "home", app=app, python=sys.executable, path="/usr/bin:/bin") == [
+        "drew the icon"]
+    assert len(drawn) == 2 and exe.stat().st_mtime_ns == before  # same launcher, so macOS keeps permissions
+
+
 def test_install_needs_a_compiler(tmp_path, monkeypatch):
     monkeypatch.setattr(bundle.sys, "platform", "darwin")
     with pytest.raises(bundle.InstallError, match="xcode-select"):
