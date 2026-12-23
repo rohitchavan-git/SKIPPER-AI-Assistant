@@ -43,6 +43,7 @@ class Element:
     actions: tuple[str, ...] = ()
     ref: object = None  # the AXUIElement
     in_window: bool = True  # False for the menu bar and the Dock
+    editable: bool = True  # its text can be typed in (a file name in Finder's list view is a text field that can't)
 
     @property
     def pressable(self) -> bool:
@@ -50,7 +51,9 @@ class Element:
 
     @property
     def focusable(self) -> bool:
-        return self.role in FOCUS_ROLES
+        """A field to type in: putting the cursor there is all a click does. A text field you can't type in
+        (Finder's file names) gets a real click, which selects the file."""
+        return self.role in FOCUS_ROLES and self.editable
 
     def describe(self) -> str:
         """'the "Send" button', 'a text field', '"Inbox"'."""
@@ -119,9 +122,13 @@ class MacAX:  # pragma: no cover - needs macOS, Accessibility permission and app
             title = clean_label(value) if isinstance(value, str) else ""
         err, pid = self.A.AXUIElementGetPid(ref, None)
         err2, actions = self.A.AXUIElementCopyActionNames(ref, None)
+        editable = True
+        if role in FOCUS_ROLES:
+            err3, settable = self.A.AXUIElementIsAttributeSettable(ref, "AXValue", None)
+            editable = err3 == 0 and bool(settable)
         return Element(role, title, subrole, int(pid) if err == 0 else 0,
                        tuple(str(a) for a in (actions or ())) if err2 == 0 else (), ref,
-                       in_window=self._attr(ref, "AXWindow") is not None)
+                       in_window=self._attr(ref, "AXWindow") is not None, editable=editable)
 
     def element_at(self, x: float, y: float) -> Element | None:
         err, ref = self.A.AXUIElementCopyElementAtPosition(self.system, float(x), float(y), None)

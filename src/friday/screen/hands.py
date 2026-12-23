@@ -18,6 +18,15 @@ import math
 import time
 
 # US layout virtual key codes (HIToolbox Events.h)
+# Typing into web pages: Safari and Chrome handle keys in another process, a little behind. Too fast and
+# letters drop, or the last one lands after her next click has moved to another field ("Asa Pati").
+KEY_HOLD_S = 0.004  # between a letter's key down and key up
+KEY_GAP_S = 0.012  # between letters
+TYPE_SETTLE_S = 0.15  # after the last letter, before her next action
+FOCUS_SETTLE_S = 0.25  # after putting the cursor in a field through Accessibility, before typing
+PRESS_SETTLE_S = 0.15  # after pressing something through Accessibility, before her next action
+MENU_SETTLE_S = 0.4  # after choosing from a menu: a web page applies the choice a moment later ("Pune" → Mumbai sent)
+
 KEYCODES = {
     "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11, "q": 12,
     "w": 13, "e": 14, "r": 15, "y": 16, "t": 17, "1": 18, "2": 19, "3": 20, "4": 21, "6": 22, "5": 23,
@@ -200,8 +209,10 @@ class MacHands:
             ax = self.ax()
             try:
                 if ax is not None and target.pressable and ax.press(target):
+                    time.sleep(MENU_SETTLE_S if target.role == "AXMenuItem" else PRESS_SETTLE_S)
                     return "pressed"
                 if ax is not None and target.focusable and ax.focus(target):
+                    time.sleep(FOCUS_SETTLE_S)  # a web page moves its cursor a moment later than Accessibility says
                     return "focused"
             except Exception:  # fall back to a real click
                 pass
@@ -252,6 +263,8 @@ class MacHands:
             time.sleep(0.015)
 
     def type_text(self, text: str) -> None:
+        """Letter by letter, at a pace web pages keep up with; returns once the last letter has had time to
+        land, so her next click (often into the next field) can't overtake it."""
         m = self.mac
         pid = self._her_app()
         for ch in text:
@@ -261,8 +274,10 @@ class MacHands:
                 self._tap(KEYCODES["tab"], pid=pid)
             else:
                 self._send(m.key_event(0, True, 0, ch), pid)
+                time.sleep(KEY_HOLD_S)
                 self._send(m.key_event(0, False, 0, ch), pid)
-            time.sleep(0.008)
+            time.sleep(KEY_GAP_S)
+        time.sleep(TYPE_SETTLE_S)
 
     def _tap(self, code: int, flags: int = 0, pid: int | None = None) -> None:
         self._send(self.mac.key_event(code, True, flags), pid)

@@ -51,6 +51,8 @@ _TIMER = re.compile(
 )
 _BATTERY = re.compile(r"^(?:(?:what(?:'s| is) (?:my |the )?)?battery(?: level| status| percentage| life)?|how much battery(?: do i have| is left| have i got)?(?: left)?)$")
 _SEARCH = re.compile(r"^(?:search|google|look up)(?: the web)?(?: for)? (.+)$")
+# A web address in it ("look up the total on localhost:8765/orders"): something to read on that page, not a search
+_ADDRESS = re.compile(r"localhost|https?://|\b[\w-]+\.(?:com|in|org|net|io|dev|app|co)\b|:\d{2,5}\b")
 _YOUTUBE = re.compile(r"^(?:play (.+?) on youtube|youtube (.+)|search youtube for (.+))$")
 
 _POLITE = re.compile(r"^(?:please |can you |could you |would you |will you |kindly )+|(?: please| for me| now)+$")
@@ -122,7 +124,8 @@ def match(text: str, title: str = "Boss", wake_word: str = "friday", now: float 
             return Instant(pick(["On it.", "Pulling it up on YouTube."]), [f"youtube {query}"])
     if m := _SEARCH.match(t):
         query = m.group(1)
-        if not re.search(r"\b(and then|then|and tell me|and read)\b", query) and len(query) <= 120:
+        # "look up X and put it in a note" is a task for the screen: anything more than a search goes to the model
+        if not re.search(r"\b(and|then)\b", query) and not _ADDRESS.search(query) and len(query) <= 120:
             return Instant(f"Searching for {query}.", [f"search {query}"])
     if m := _OPEN.match(t):
         target = re.sub(r"^(?:the|my)\s+", "", m.group(1)).strip()

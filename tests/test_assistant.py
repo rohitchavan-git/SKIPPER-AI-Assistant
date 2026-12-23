@@ -106,3 +106,29 @@ def test_system_prompt(tmp_path):
     assert "read aloud" in build_system_prompt(Config(home=tmp_path, tts="system"), [], now=0)
     assert "Reply in Hindi" in prompt and "- Rohit likes chai" in prompt
     assert ">> open_app" not in build_system_prompt(Config(home=tmp_path, actions=False), [], now=0)
+
+
+class LookThenTask:
+    """A screen agent whose look finds the answer needs a click first."""
+
+    def __init__(self):
+        self.runs = []
+
+    def run(self, task, look=False):
+        self.runs.append(look)
+        return "needs hands" if look else "done"
+
+
+def test_a_question_that_needs_a_click_becomes_a_task_at_your_level(tmp_path):
+    a, *_ = make(tmp_path, ScriptedProvider(""), control="full")
+    a.cfg.dry_run = False
+    a._agent = LookThenTask()
+    assert a.on_screen("what does the bank email say?", look=True) == "done"
+    assert a._agent.runs == [True, False] and a.screen_mode == "full"
+
+
+def test_in_guide_mode_a_question_that_needs_a_click_shows_the_steps(tmp_path):
+    a, *_ = make(tmp_path, ScriptedProvider(""), control="guide")
+    a._agent = LookThenTask()
+    a.on_screen("what does the bank email say?", look=True)
+    assert a._agent.runs == [True, False] and a.screen_mode == "guide"  # she shows you where to click

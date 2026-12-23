@@ -16,6 +16,7 @@ from pathlib import Path
 KEY_ENV = {
     "chatgpt": None,  # your ChatGPT plan, signed in with `codex login`
     "codex": None,
+    "claude-code": None,  # your Claude plan, signed in with `claude auth login`
     "anthropic": "ANTHROPIC_API_KEY",
     "openai": "OPENAI_API_KEY",
     "groq": "GROQ_API_KEY",
@@ -103,6 +104,9 @@ class Config:
     act_while_talking: str = "on"  # on | off: read your words as you speak, and open the app you name before you finish
     keep_focus: str = "off"  # on | off: while she works, the keyboard stays in her bar so you can type to her;
     #                          her own keys go straight to the app she is using (⌃Space moves it either way)
+    theme: str = "parchment"  # parchment | walnut | modern: how the panel, captions and pointer look (theme.py)
+    monogram: str = ""  # up to three letters on the panel's seal; empty: your Mac account's initials
+    motto: str = ""  # a short line in the panel while she's idle; empty: "At your service.", "none" for none
     # Conversation
     history_turns: int = 12
     follow_up_s: float = 8.0  # after she answers, talk again within this many seconds without the wake word

@@ -55,6 +55,8 @@ def test_fields_are_described_but_never_read():
     assert el("AXTextField", subrole="AXSecureTextField", actions=()).describe() == "a password field"
     assert el("AXTextField", "To:", actions=()).focusable
     assert not el("AXTextArea", actions=()).focusable  # where the click lands in the text matters
+    # Finder's file names in list view are text fields you can't type in: a real click selects the file
+    assert not el("AXTextField", "invoice.pdf", actions=(), editable=False).focusable
 
 
 @pytest.mark.parametrize("label,what", [

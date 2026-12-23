@@ -30,7 +30,8 @@ def _options() -> argparse.ArgumentParser:
     # reset by the subcommand's own copy of it.
     p = argparse.ArgumentParser(add_help=False, argument_default=argparse.SUPPRESS)
     g = p.add_argument_group("brain and voice")
-    g.add_argument("--model", help="chatgpt (your ChatGPT plan, default), openai[:model] (API key), ollama:llama3.2 ...")
+    g.add_argument("--model", help="chatgpt (your ChatGPT plan, default), claude-code (your Claude plan), openai[:model] (API key), "
+                                    "ollama:llama3.2 ...")
     g.add_argument("--demo", action="store_true", help="scripted replies: no key, no network")
     g.add_argument("--effort", choices=["low", "medium", "high"], help="Claude thinking effort (default low)")
     g.add_argument("--tts", help="how she replies: screen (text on screen, the default) | system | "

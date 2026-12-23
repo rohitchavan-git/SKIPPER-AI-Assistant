@@ -22,6 +22,13 @@ def test_full_is_a_control_level(tmp_path):
     assert control_mode(Config(home=tmp_path, control="full"), look=True) == "look"
 
 
+def test_a_look_that_needs_a_click_says_so_instead_of_stopping(tmp_path):
+    agent, *_ = full(tmp_path, [step("Opening the bank email.", [act("click", 100, 100), act("wait", amount=1)])],
+                     consent=True)
+    assert agent.run("what does the bank email say?", look=True) == "needs hands"
+    assert agent.hands.calls == []  # a look never clicks
+
+
 def test_she_acts_without_asking(tmp_path):
     agent, brain, said, logged, asked, commands = full(tmp_path, [
         step("Opening Mail.", [act("open_app", text="Mail")]),
@@ -57,6 +64,14 @@ def test_she_asks_before_spending_money_even_if_the_model_forgets(tmp_path):
     assert agent.run("order the shoes in my cart") == "declined"
     assert asked == ["This looks like it spends money: Placing your order now (click at 700,500). Go ahead?"]
     assert agent.hands.calls == []
+
+
+def test_pointing_at_a_pay_button_needs_no_yes(tmp_path):
+    agent, brain, said, logged, asked, _ = full(tmp_path, [
+        step("Please type the card number and click Pay ₹499 yourself.", [act("point", 322, 525)], status="done"),
+    ])
+    assert agent.run("pay with my card") == "done"
+    assert asked == []  # she only showed where: nothing was paid
 
 
 def test_money_is_asked_in_your_language(tmp_path):
@@ -130,6 +145,33 @@ def test_not_money(text):
     assert not money_risk(text)
 
 
+def test_a_price_written_into_notes_needs_no_yes(tmp_path):
+    agent, *_, asked, _ = full(tmp_path, [
+        step("Order #1042 comes to ₹2,345. Opening Notes.", [act("open_app", text="Notes")]),
+        step("Writing it down.", [act("keys", text="cmd+n"), act("type", text="Order #1042 total: ₹2,345")]),
+        step("Done, Boss.", status="done"),
+    ])
+    agent.hands.front_app = lambda: "Notes"
+    assert agent.run("put the order total in a note") == "done"
+    assert asked == []
+
+
+def test_a_price_on_a_web_page_still_needs_a_yes(tmp_path):
+    agent, *_, asked, _ = full(tmp_path, [step("Entering ₹500 to send to Rahul.", [act("type", text="500")]),
+                                          step("Done.", status="done")])
+    agent.hands.front_app = lambda: "Safari"
+    agent.run("send Rahul 500")
+    assert len(asked) == 1
+
+
+def test_paying_needs_a_yes_in_any_app(tmp_path):
+    agent, *_, asked, _ = full(tmp_path, [step("Paying the bill now.", [act("click", 10, 10)]),
+                                          step("Done.", status="done")])
+    agent.hands.front_app = lambda: "Notes"
+    agent.run("pay the bill")
+    assert len(asked) == 1
+
+
 def test_moving_the_mouse_to_click_yes_doesnt_stop_her(tmp_path):
     import time
 
@@ -148,3 +190,12 @@ def test_moving_the_mouse_to_click_yes_doesnt_stop_her(tmp_path):
     agent.confirm = click_yes
     assert agent.run("pay my electricity bill") == "done"
     assert [c[0] for c in hands.calls] == ["click"] and said[-1] == "Paid."
+
+
+def test_where_is_questions_go_to_look_so_she_can_point():
+    from friday.config import Config
+    from friday.persona import build_system_prompt
+
+    prompt = build_system_prompt(Config(control="full"), [])
+    assert "where is the Apple menu?" in prompt and "point at it" in prompt
+    assert "point at it" not in build_system_prompt(Config(control="off"), [])

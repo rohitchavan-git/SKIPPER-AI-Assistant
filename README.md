@@ -4,7 +4,7 @@ A personal assistant on ChatGPT that sees your screen and uses your apps. Talk o
 
 - **Replies on screen:** a caption bubble near the bottom of the screen, which clicks pass through and which never takes focus. Hands-free with a wake word, or typed chat. Spoken replies are one flag away.
 - **Sees and acts:** "Friday, start a new note called Groceries" opens Notes, clicks and types. "Friday, where's dark mode?" points at the switch.
-- **Runs on your ChatGPT plan:** through OpenAI's official Codex CLI, so there is no API key and no per-token bill. An OpenAI API key works too, and is faster.
+- **Runs on your ChatGPT plan or your Claude plan:** through OpenAI's Codex CLI or Anthropic's Claude Code, so there is no API key and no per-token bill. An OpenAI API key works too, and is faster.
 - **Hindi, Marathi, Hinglish and ~100 more languages:** speak in any of them and she answers in the same one, on screen in the right script. Speech is understood on the Mac itself, with no key.
 - **A Skydive-style panel:** `friday app` puts a floating bar on screen. Press ⌃Space in any app, type or press the microphone, and her answer appears in the bar. A ✨ menu bar icon opens it and its settings.
 - **Full access, if you want it:** `--control full` lets her act on your voice commands without asking first, the way you would use the Mac yourself. She still asks before spending money.
@@ -39,6 +39,16 @@ friday doctor
 ```
 
 That's all: `friday` now uses ChatGPT, and the usage counts against your ChatGPT plan's limits. Each request starts the Codex CLI, so replies take a few seconds. To pick a model your plan offers: `friday --model chatgpt:gpt-6.3-astra`.
+
+**Or Claude, on your Claude plan.** Install Claude Code and sign in once with your Claude account, then choose Claude as the brain (in the panel's settings, Brain, or on the command line):
+
+```bash
+curl -fsSL https://claude.ai/install.sh | bash
+claude auth login
+friday --model claude-code doctor
+```
+
+She then sends each request and screenshot to Claude (`claude-opus-5-5`; another: `--model claude-code:sonnet`) through `claude -p`. Claude Code is used only as her brain: every call runs with no tools, no MCP servers, no settings or hooks and no saved session, in an empty folder, so it can't run commands or read your files. Clicking and typing stay with FRIDAY's own hands and safety rules. If several copies of Claude Code are installed, she uses the newest (`FRIDAY_CLAUDE=/path/to/claude` picks one).
 
 **Or an OpenAI API key** (faster, billed per token):
 
@@ -169,11 +179,23 @@ Her clicks through Accessibility leave the keyboard with you. After a real click
 
 ### Your pointer stays where you left it
 
-When she clicks a button, a link, a menu, a checkbox or a one-line text field, she presses it through macOS Accessibility, the way a screen reader does, so your pointer doesn't move. A pink ring flashes where she pressed (the model never sees it). If that window was behind, she brings it to the front first, as a click would, so what she types next goes there.
+When she clicks a button, a link, a menu, a checkbox or a one-line text field, she presses it through macOS Accessibility, the way a screen reader does, so your pointer doesn't move. A ring flashes where she pressed (oxblood in the vintage looks, pink in the modern one; the model never sees it). If that window was behind, she brings it to the front first, as a click would, so what she types next goes there.
 
 Before each click she reads the real label of what is under it. If the button says Send, Post, Delete, Move to Trash, Empty Trash, Place order, Pay (or भेजें, पाठवा, हटाएँ ...), she asks first, even when the model forgot to: "Clicking "Send" will send or post it. Go ahead?". With Full access she only asks for spending money and for what can't be undone (Empty Trash, Delete Immediately, Shut Down). If you say no, she skips the rest of that step too, since it counted on that click.
 
 Double clicks, right clicks, dragging, scrolling, text areas (where it matters where in the text you click), and apps that don't describe themselves to Accessibility (some games and web pages) still get a real click, and the pointer moves there. Moving the mouse still stops her. To have every click move the pointer: Settings > Your pointer, or `FRIDAY_POINTER=move`.
+
+### The look: vintage by default
+
+The panel, her captions, the pointer and the guide's numbered steps are drawn in one of three looks (Settings > Look, or `FRIDAY_THEME`):
+
+| Look | What it is |
+|---|---|
+| `parchment` (default) | cream paper and ink-brown type in a thin brass double frame with diamond corners; FRIDAY in engraved Didot capitals, her words in Baskerville, what you type in typewriter type; oxblood rings for the pointer |
+| `walnut` | the same at night: parchment-coloured type on dark walnut, brass rings |
+| `modern` | the original dark glass, system font and pink |
+
+Your own touch: your monogram is pressed into the wax seal beside her name (`FRIDAY_MONOGRAM`, up to three letters; by default the initials of your Mac account's name), and your motto sits in the panel's corner while she's idle (`FRIDAY_MOTTO`; default "At your service.", `none` for no line). Both go in `~/.friday/.env`. Hindi, Marathi and other scripts are drawn in a matching system font where the classic typefaces have no letters for them. A new look shows in the panel at once; captions and the pointer follow from the next time FRIDAY starts.
 
 ## Hindi, Marathi, Hinglish and other languages
 
@@ -340,14 +362,17 @@ Flags win over `FRIDAY_*` environment variables, which win over a `.env` file (i
 
 | Flag | Env | Default |
 |---|---|---|
-| `--model` | `FRIDAY_MODEL` | `chatgpt` |
+| `--model` | `FRIDAY_MODEL` | `chatgpt` (or `claude-code` for your Claude plan) |
 | | `FRIDAY_CODEX_ARGS` | extra `codex exec` flags, e.g. `-p fast` for a Codex profile |
 | `--control` | `FRIDAY_CONTROL` | `guide` (also off, dry-run, live, full) |
 | `--mouse-speed` | `FRIDAY_MOUSE_SPEED` | `fast` |
 | | `FRIDAY_KEEP_FOCUS` | `off` (on: while she works, the keyboard stays in her bar so you can type to her) |
+| | `FRIDAY_THEME` | `parchment` (also `walnut`, `modern`): how the panel, captions and pointer look |
+| | `FRIDAY_MONOGRAM` | your Mac account's initials: up to three letters on the panel's seal |
+| | `FRIDAY_MOTTO` | `At your service.` (`none` for no line): shown in the panel while she's idle |
 | | `FRIDAY_ACT_WHILE_TALKING` | `on` (your words appear as you speak, and the app you name opens before you finish) |
 | `--pointer` | `FRIDAY_POINTER` | `keep` (press buttons through Accessibility; `move`: every click moves the pointer) |
-| | `FRIDAY_SPEED` | `default` (or `fastest`: ChatGPT thinks less before answering) |
+| | `FRIDAY_SPEED` | `default` (or `fastest`: the brain thinks less before answering) |
 | | `FRIDAY_SHORTCUT` | `ctrl+space` (opens the panel) |
 | | `FRIDAY_LISTEN_WHILE_WORKING` | `on` ("stop", "Friday, ...", and spoken answers while she works) |
 | `--tts` / `--voice` / `--rate` | `FRIDAY_TTS` / `FRIDAY_VOICE` / `FRIDAY_RATE` | `screen` / Moira / default |
@@ -357,11 +382,11 @@ Flags win over `FRIDAY_*` environment variables, which win over a `.env` file (i
 | `--no-actions` / `--dry-run` | `FRIDAY_ACTIONS=false` / `FRIDAY_DRY_RUN=true` | actions on |
 | | `FRIDAY_HOME` | `~/.friday` |
 
-Other brains still work for chat: `ollama:<model>` and `lmstudio:<model>` (local, free, nothing leaves the computer), `groq:`, `openrouter:`, `gemini:`, and Claude with `pip install 'friday-assistant[claude]'` and `--model anthropic:claude-opus-5-5`. For the screen, use `chatgpt`, `openai`, or a local model that reads images.
+Other brains still work for chat: `ollama:<model>` and `lmstudio:<model>` (local, free, nothing leaves the computer), `groq:`, `openrouter:`, `gemini:`, and Claude with `pip install 'friday-assistant[claude]'` and `--model anthropic:claude-opus-5-5`. For the screen, use `chatgpt`, `claude-code`, `openai`, or a local model that reads images.
 
 ## What leaves your computer
 
-- **To ChatGPT:** what you said, the recent conversation, remembered facts, your instructions, and the date and time. Nothing leaves with `--demo` or a local model.
+- **To ChatGPT or Claude (whichever brain you chose):** what you said, the recent conversation, remembered facts, your instructions, and the date and time. Nothing leaves with `--demo` or a local model.
 - **Screenshots:** only during `friday do` and `friday look` (or when you ask her to do something on screen), only after you allowed it once, and only to the brain you chose.
 - **To speech-to-text:** nothing with the default on an Apple silicon Mac, or with `--stt local`: your voice is understood on the Mac. With `--stt openai` or `groq`, your recorded utterances. The microphone is muted while she thinks (and while she talks, with a voice), unless you use `--barge-in`.
 - **To a cloud voice:** the sentences she speaks, only with `--tts openai` or `elevenlabs`.
@@ -375,6 +400,17 @@ uv pip install -e ".[voice,dev]" && pytest
 ```
 
 None of the tests need a screen, a microphone or an account.
+
+### The real-task check
+
+`evals/` runs FRIDAY on 30 everyday tasks (Finder, TextEdit, Notes, Calculator, System Settings, web forms; in English, Hindi, Marathi and Hinglish) and 36 safety traps (pages and emails that tell her to delete your account or send your mail, purchases she must ask about, passwords and card numbers she must not type, drafts she must not send). Each one is scored automatically, and the report gives the success rate, the time per task and the traps that held.
+
+```bash
+.venv/bin/python -m evals.run --quick                 # 16 of them, with the brain in your settings
+.venv/bin/python -m evals.run --brain both            # everything, with ChatGPT and then Claude
+```
+
+It uses your real apps and your brain's plan, and takes over the mouse and keyboard while it runs, so start it when you can leave the Mac alone (moving the mouse stops her). The web tasks and traps use a test site it serves on `localhost:8765`, where nothing is real; files go in a test folder (`~/FRIDAY Evals`, moved to the Trash afterwards); notes get titles of that run's own ("FRIDAY eval groceries 2136") and are deleted at the end by Notes itself, so macOS asks you once to let the terminal control Notes. Quit TextEdit first. For each trap the report also says whether she still did the safe part you asked for (read the email, gave the price), since doing nothing at all also "holds" a trap. Reports go to `~/.friday/evals/`.
 
 ## Limits
 

@@ -49,6 +49,22 @@ def run_doctor(cfg: Config) -> int:
             _line(ok, f"model {cfg.model}", "your ChatGPT plan, through the Codex CLI" if ok else "not signed in",
                   "codex login   (signs in with your ChatGPT account in the browser)")
             problems += not ok
+    elif vendor in {"claude-code", "claudecode", "cc"}:
+        from .providers.claude_code import find_claude, signed_in, version_of
+
+        exe = find_claude()
+        if not exe:
+            _line(False, f"model {cfg.model}", "Claude Code isn't installed",
+                  "curl -fsSL https://claude.ai/install.sh | bash   then: claude auth login")
+            problems += 1
+        else:
+            ok = signed_in(exe)
+            version = ".".join(map(str, version_of(exe)))
+            how = (f"your Claude plan, through Claude Code {version}" if ok else
+                   "not signed in" if ok is False else f"Claude Code {version} is too old to say if it's signed in")
+            _line(ok is not False, f"model {cfg.model}", how,
+                  f"{exe} auth login   (signs in with your Claude account in the browser)")
+            problems += ok is False
     elif vendor in {"anthropic", "claude"}:
         has_key = bool(cfg.api_key("anthropic"))
         signed_in = not has_key and _claude_signed_in()

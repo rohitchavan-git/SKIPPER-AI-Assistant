@@ -112,6 +112,10 @@ class Assistant:
             self.on_screen_change(True)
         try:
             result = agent.run(task, look=look)
+            if look and result == "needs hands" and self.screen_agent_mode(False) not in {"look", "off"}:
+                # The answer takes a click or a scroll first: do it as a task, at your control level
+                self.screen_mode = self.screen_agent_mode(False)
+                result = agent.run(task, look=False)
         finally:
             if self.on_screen_change:
                 self.on_screen_change(False)

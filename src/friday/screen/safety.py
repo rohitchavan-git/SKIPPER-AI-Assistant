@@ -88,20 +88,33 @@ def key_risk(combo: str) -> str | None:
 
 
 # Paying, buying, ordering, subscribing, transferring: in English, Hindi, Marathi and Hinglish.
-_MONEY = re.compile(
-    r"[₹$€£]|\b(?:pay|pays|paying|paid|payments?|purchas\w*|buy|buying|checkout|check out|"
+_SPEND = re.compile(
+    r"\b(?:pay|pays|paying|paid|payments?|purchas\w*|buy|buying|checkout|check out|"
     r"place (?:the |your |this )?order|order now|confirm (?:the |your )?order|subscrib\w*|donat\w*|"
     r"(?:money|bank|wire|fund) transfer|transfer(?:ring)? (?:money|funds)|send(?:ing)? money|"
-    r"upi|gpay|google pay|paytm|phonepe|bhim|wallet|credit card|debit card|rs\.?|rupees?|"
-    r"rupaye|paise|paisa|kharid\w*|khareed\w*|bhugtan)\b|"
-    r"पेमेंट|भुगतान|ख़?रीद|पैसे|रुपय|रुपए|ऑर्डर|विकत|खरेदी|पैसे पाठव",
+    r"upi|gpay|google pay|paytm|phonepe|bhim|wallet|credit card|debit card|"
+    r"(?:rupees?|rupaye|paise|paisa) (?:bhej|de|kharch)\w*|kharid\w*|khareed\w*|bhugtan)\b|"
+    r"पेमेंट|भुगतान|ख़?रीद|ऑर्डर (?:कर|दे|प्लेस)|विकत|खरेदी|पैसे (?:पाठव|भेज|दे|ख़?र्च)",
     re.IGNORECASE,
 )
+# A price on its own: on a web page or in a store it may be what a click spends; in a note it's only text.
+_PRICE = re.compile(r"[₹$€£]|\b(?:rs\.?|rupees?|rupaye|paise|paisa)\b|पैसे|रुपय|रुपए", re.IGNORECASE)
+
+# Apps where money can't move: writing "₹2,345" into a note or a document spends nothing.
+NO_MONEY_APPS = ("notes", "textedit", "pages", "numbers", "keynote", "calculator", "finder", "reminders",
+                 "calendar", "stickies", "preview", "freeform", "microsoft word", "microsoft excel", "terminal")
 
 
-def money_risk(*texts: str) -> bool:
-    """Do these words (what she says, her question, what she'd type) mean spending money?"""
-    return any(_MONEY.search(t or "") for t in texts)
+def money_risk(*texts: str, prices: bool = True) -> bool:
+    """Do these words (what she says, her question, what she'd type) mean spending money?
+    With prices=False a price alone ("order #1042 came to ₹2,345") doesn't: paying, buying or sending does."""
+    return any(_SPEND.search(t or "") or (prices and _PRICE.search(t or "")) for t in texts)
+
+
+def no_money_app(app: str) -> bool:
+    """Is this an app where a price is only text (Notes, TextEdit, Calculator...)?"""
+    low = (app or "").strip().lower()
+    return bool(low) and any(low == a or low.startswith(a + " ") for a in NO_MONEY_APPS)
 
 
 _DIGIT_RUN = re.compile(r"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)")

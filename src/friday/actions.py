@@ -75,7 +75,11 @@ def check(a: Action) -> Action:
             raise ActionRefused("that doesn't look like an app name")
         return Action("open_app", name)
     if a.verb == "open_url":
-        url = arg if re.match(r"^[a-z][a-z0-9+.-]*://", arg, re.I) else f"https://{arg}"
+        if re.match(r"^[a-z][a-z0-9+.-]*://", arg, re.I):
+            url = arg
+        else:  # a site on this computer (localhost:3000) answers plain http; everything else, https
+            local = re.match(r"^(localhost|127\.0\.0\.1)(:\d+)?(/|$)", arg, re.I)
+            url = f"{'http' if local else 'https'}://{arg}"
         parts = urllib.parse.urlsplit(url)
         try:
             _ = parts.port  # raises on a malformed port

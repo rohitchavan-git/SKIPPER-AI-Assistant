@@ -78,7 +78,12 @@ def build_system_prompt(cfg: Config, facts: list[str], now: float | None = None,
                 "You can also see the screen and use the mouse and keyboard. For a question about what is on "
                 "screen use look; for anything that needs clicking or typing inside apps use screen, with the "
                 "whole task in one line. Say a few words first. The simple commands above are quicker when they "
-                "are enough.",
+                "are enough; search is only for a web search they ask for: looking something up on a page, or "
+                "taking what you find into another app, is screen. look answers only from what is on screen "
+                "now: if the answer needs a click or a scroll first (an email to open, a page to read to the "
+                "end), use screen. When they ask where something is (\"where is "
+                "the Apple menu?\", \"Wi-Fi kahan hai?\"), use look, so you can point at it on their screen instead "
+                "of only describing it.",
                 SCREEN_COMMANDS,
             ]
             if cfg.control == "full":

@@ -12,7 +12,8 @@ bar icon, and a settings window. The logic is in controller.py; this file only d
 
 It never takes the keyboard while she uses your apps, it is left out of screenshots (so the
 model never sees it), and it doesn't activate FRIDAY when it opens, so the app you were in
-stays the one in front.
+stays the one in front. Its colours and type come from the theme (theme.py): parchment by
+default, with your monogram on a seal and your motto in the corner while she's idle.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from typing import Callable
 import objc
 from AppKit import (
     NSAlert,
+    NSAppearance,
     NSApplication,
     NSAttributedString,
     NSBackingStoreBuffered,
@@ -38,6 +40,8 @@ from AppKit import (
     NSFontWeightSemibold,
     NSForegroundColorAttributeName,
     NSImage,
+    NSKernAttributeName,
+    NSMakePoint,
     NSMakeRect,
     NSMenu,
     NSMenuItem,
@@ -46,6 +50,8 @@ from AppKit import (
     NSScreen,
     NSScrollView,
     NSStatusBar,
+    NSTextAlignmentLeft,
+    NSTextAlignmentRight,
     NSTextField,
     NSTextView,
     NSView,
@@ -54,6 +60,7 @@ from AppKit import (
 from Foundation import NSObject
 from PyObjCTools import AppHelper
 
+from .. import theme as looks
 from .settings import SETTINGS, shortcut_label
 
 W = 640  # panel width, points
@@ -84,6 +91,7 @@ _FLOATING_LEVEL = 3  # settings windows: above your normal windows
 _JOIN_SPACE = (1 << 1) | (1 << 8)  # move to the active Space; show over full-screen apps
 _SHARING_NONE = 0  # left out of screenshots and screen recordings
 _ALLOW_KEY = [True]  # the panel takes the keyboard only while she isn't using your apps
+_LOOK = [looks.current()]  # the theme the panel is drawn in (apply_look changes it)
 
 
 def color(rgba) -> NSColor:
@@ -115,6 +123,28 @@ def label(text: str, size: float, rgba=(255, 255, 255, 1.0), weight=NSFontWeight
     f.setTextColor_(color(rgba))
     f.setSelectable_(True)
     return f
+
+
+def rgb(c, alpha: float = 1.0) -> NSColor:
+    return color(tuple(c) + (alpha,))
+
+
+def _rounded(rect, r: float):
+    return NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(rect, r, r)
+
+
+def _inset(rect, d: float):
+    return NSMakeRect(rect.origin.x + d, rect.origin.y + d, rect.size.width - 2 * d, rect.size.height - 2 * d)
+
+
+def _diamond(cx: float, cy: float, r: float):
+    path = NSBezierPath.bezierPath()
+    path.moveToPoint_(NSMakePoint(cx, cy - r))
+    path.lineToPoint_(NSMakePoint(cx + r, cy))
+    path.lineToPoint_(NSMakePoint(cx, cy + r))
+    path.lineToPoint_(NSMakePoint(cx - r, cy))
+    path.closePath()
+    return path
 
 
 def symbol_button(name: str, tip: str, target, action: str) -> NSButton:
@@ -159,12 +189,40 @@ class Background(NSView):
         return True
 
     def drawRect_(self, rect):
-        path = NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(self.bounds(), 16, 16)
-        color(BG).setFill()
+        t, b = _LOOK[0], self.bounds()
+        path = _rounded(b, t.radius)
+        rgb(t.paper, t.paper_alpha).setFill()
         path.fill()
-        color((255, 255, 255, 0.08)).setStroke()
-        path.setLineWidth_(1)
-        path.stroke()
+        if not t.classic:
+            rgb(t.frame, t.frame_alpha).setStroke()
+            path.setLineWidth_(1)
+            path.stroke()
+            return
+        # A double frame, like an old card: a brass line, a hairline inside it, studs at the corners
+        outer = _rounded(_inset(b, 3.5), max(t.radius - 2, 1))
+        rgb(t.frame).setStroke()
+        outer.setLineWidth_(1.25)
+        outer.stroke()
+        inner = _rounded(_inset(b, 6.5), 1)
+        rgb(t.frame, 0.55).setStroke()
+        inner.setLineWidth_(0.5)
+        inner.stroke()
+        rgb(t.frame).setFill()
+        w, h = b.size.width, b.size.height
+        for cx, cy in ((6.5, 6.5), (w - 6.5, 6.5), (6.5, h - 6.5), (w - 6.5, h - 6.5)):
+            _diamond(cx, cy, 3).fill()
+        rule = getattr(self, "rule_y", 0)  # under the heading: a rule broken by a diamond
+        if rule:
+            pad, mid = PAD + 6, w / 2
+            rgb(t.frame, 0.7).setStroke()
+            for x0, x1 in ((pad, mid - 9), (mid + 9, w - pad)):
+                line = NSBezierPath.bezierPath()
+                line.moveToPoint_(NSMakePoint(x0, rule))
+                line.lineToPoint_(NSMakePoint(x1, rule))
+                line.setLineWidth_(0.75)
+                line.stroke()
+            rgb(t.frame).setFill()
+            _diamond(mid, rule, 3.5).fill()
 
     def mouseDown_(self, event):  # dragging the empty part of the panel moves it
         self.window().performWindowDragWithEvent_(event)
@@ -174,14 +232,40 @@ class Box(NSView):
     """The rounded dark box the text field (or the waveform) sits in."""
 
     def drawRect_(self, rect):
-        color(FIELD_BG).setFill()
-        NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(self.bounds(), 10, 10).fill()
+        t = _LOOK[0]
+        if not t.classic:
+            rgb(t.field).setFill()
+            _rounded(self.bounds(), 10).fill()
+            return
+        path = _rounded(_inset(self.bounds(), 0.5), 3)
+        rgb(t.field).setFill()
+        path.fill()
+        rgb(t.frame, 0.7).setStroke()
+        path.setLineWidth_(0.75)
+        path.stroke()
 
 
 class Dot(NSView):
+    """Her dot; in the vintage looks, a wax seal with your monogram pressed into it."""
+
     def drawRect_(self, rect):
-        color(ACCENT).setFill()
-        NSBezierPath.bezierPathWithOvalInRect_(self.bounds()).fill()
+        t, b = _LOOK[0], self.bounds()
+        rgb(t.seal).setFill()
+        NSBezierPath.bezierPathWithOvalInRect_(b).fill()
+        if not t.classic:
+            return
+        ring = NSBezierPath.bezierPathWithOvalInRect_(_inset(b, 2.5))
+        rgb(t.seal_ink, 0.5).setStroke()
+        ring.setLineWidth_(0.75)
+        ring.stroke()
+        mono = getattr(self, "monogram", "")
+        if mono:
+            size = {1: 12.0, 2: 9.5}.get(len(mono), 7.5)
+            attrs = {NSFontAttributeName: looks.nsfont(t, "title", size),
+                     NSForegroundColorAttributeName: rgb(t.seal_ink)}
+            text = NSAttributedString.alloc().initWithString_attributes_(mono, attrs)
+            size = text.size()
+            text.drawAtPoint_(NSMakePoint((b.size.width - size.width) / 2, (b.size.height - size.height) / 2 + 0.5))
 
 
 class Waveform(NSView):
@@ -205,7 +289,7 @@ class Waveform(NSView):
         n = len(self.levels)
         gap = (b.size.width - 24) / n
         mid = b.size.height / 2
-        color(ACCENT).setFill()
+        rgb(_LOOK[0].accent).setFill()
         for i, v in enumerate(self.levels):
             h = max(3.0, v * (b.size.height - 12))
             bar = NSMakeRect(12 + i * gap, mid - h / 2, max(2.0, gap * 0.55), h)
@@ -262,6 +346,7 @@ class PanelUI(NSObject):
         self.panel = p
         bg = Background.alloc().initWithFrame_(NSMakeRect(0, 0, W, 120))
         p.setContentView_(bg)
+        self.bg = bg
         self.dot = Dot.alloc().initWithFrame_(NSMakeRect(PAD, PAD + 4, 8, 8))
         self.name_label = label("FRIDAY", 11, DIM, NSFontWeightSemibold)
         self.state_label = label("", 11, DIM)
@@ -295,11 +380,47 @@ class PanelUI(NSObject):
         for v in (self.dot, self.name_label, self.state_label, self.you_label, self.reply_label, self.notes_label,
                   self.box, self.wave, self.mic_button, self.stop_button, self.yes_button, self.no_button):
             bg.addSubview_(v)
+        self.apply_look()
+
+    @objc.python_method
+    def apply_look(self, name: str | None = None) -> None:
+        """Colours and type from the theme (theme.py): when the panel is built, and when you pick a look."""
+        t = _LOOK[0] = looks.current(name)
+        classic = t.classic
+        # native controls (Yes, No, the text cursor) to match: light on parchment, dark otherwise
+        light = sum(t.paper) > 3 * 128
+        self.panel.setAppearance_(NSAppearance.appearanceNamed_("NSAppearanceNameAqua" if light
+                                                                else "NSAppearanceNameDarkAqua"))
+        title = {NSFontAttributeName: looks.nsfont(t, "title", 13 if classic else 11, NSFontWeightSemibold),
+                 NSForegroundColorAttributeName: rgb(t.ink if classic else t.faded)}
+        if classic:
+            title[NSKernAttributeName] = 3.0
+        self.name_label.setAttributedStringValue_(NSAttributedString.alloc().initWithString_attributes_("FRIDAY",
+                                                                                                     title))
+        for f, kind, size, ink in ((self.state_label, "italic", 12.5 if classic else 11, t.faded),
+                                   (self.you_label, "italic", 14 if classic else 13, t.faded),
+                                   (self.reply_label, "body", 18 if classic else 16, t.ink),
+                                   (self.notes_label, "type", 11.5 if classic else 12, t.faded)):
+            f.setFont_(looks.nsfont(t, kind, size))
+            f.setTextColor_(rgb(ink))
+        self.state_label.setAlignment_(NSTextAlignmentRight if classic else NSTextAlignmentLeft)
+        self.field.setFont_(looks.nsfont(t, "type", 15))
+        self.field.setTextColor_(rgb(t.ink))
+        self.mic_button.setContentTintColor_(rgb(t.ink))
+        self.stop_button.setContentTintColor_(rgb(((t.seal if light else t.accent) if classic
+                                                   else (255, 255, 255))))
+        self.dot.monogram = looks.monogram() if classic else ""
+        if self.state == "idle":
+            self.state_label.setStringValue_(looks.motto())
+        self._show_placeholder()
+        for v in (self.bg, self.box, self.dot, self.wave):
+            v.setNeedsDisplay_(True)
         self.layout()
 
     @objc.python_method
     def _placeholder(self, text: str) -> None:
-        attrs = {NSForegroundColorAttributeName: color(DIM), NSFontAttributeName: NSFont.systemFontOfSize_(15)}
+        t = _LOOK[0]
+        attrs = {NSForegroundColorAttributeName: rgb(t.faded), NSFontAttributeName: looks.nsfont(t, "italic", 15)}
         self.field.setPlaceholderAttributedString_(NSAttributedString.alloc().initWithString_attributes_(text, attrs))
 
     @objc.python_method
@@ -332,36 +453,47 @@ class PanelUI(NSObject):
 
     @objc.python_method
     def layout(self) -> None:
-        inner = W - 2 * PAD
-        y = PAD
-        self.dot.setFrame_(NSMakeRect(PAD, y + 4, 8, 8))
-        self.name_label.setFrame_(NSMakeRect(PAD + 14, y, 60, 16))
-        self.state_label.setFrame_(NSMakeRect(PAD + 76, y, inner - 76, 16))
-        y += 24
+        classic = _LOOK[0].classic
+        pad = PAD + 6 if classic else PAD  # the vintage looks keep clear of the double frame
+        inner = W - 2 * pad
+        y = pad
+        if classic:  # the seal, FRIDAY in engraved capitals, what she's doing on the right; then a rule
+            self.dot.setFrame_(NSMakeRect(pad, y - 3, 24, 24))
+            self.name_label.setFrame_(NSMakeRect(pad + 32, y + 1, 110, 20))
+            self.state_label.setFrame_(NSMakeRect(pad + 150, y + 3, inner - 150, 18))
+            y += 30
+            self.bg.rule_y = y
+            y += 12
+        else:
+            self.dot.setFrame_(NSMakeRect(pad, y + 4, 8, 8))
+            self.name_label.setFrame_(NSMakeRect(pad + 14, y, 60, 16))
+            self.state_label.setFrame_(NSMakeRect(pad + 76, y, inner - 76, 16))
+            self.bg.rule_y = 0
+            y += 24
         for f in (self.you_label, self.reply_label, self.notes_label):
             h = min(self._height_of(f, inner), 220 if f is self.reply_label else 40)
             f.setHidden_(h == 0)
-            f.setFrame_(NSMakeRect(PAD, y, inner, h))
+            f.setFrame_(NSMakeRect(pad, y, inner, h))
             if h:
                 y += h + 6
         y += 2
         asking, listening, idle = self.state == "asking", self.state == "listening", self.state == "idle"
         box_w = inner - 40  # one round button on the right: the microphone, or Stop while she's busy
-        self.box.setFrame_(NSMakeRect(PAD, y, box_w, INPUT_H))
+        self.box.setFrame_(NSMakeRect(pad, y, box_w, INPUT_H))
         self.field.setFrame_(NSMakeRect(12, (INPUT_H - 21) / 2, box_w - 24, 21))
-        self.wave.setFrame_(NSMakeRect(PAD, y, box_w, INPUT_H))
+        self.wave.setFrame_(NSMakeRect(pad, y, box_w, INPUT_H))
         self.box.setHidden_(asking)  # when asking, the question is in her reply; Yes and No go here
         self.field.setHidden_(listening)
         self.wave.setHidden_(not listening)
-        self.mic_button.setFrame_(NSMakeRect(PAD + box_w + 8, y + 4, 30, 30))
-        self.stop_button.setFrame_(NSMakeRect(PAD + box_w + 8, y + 4, 30, 30))
+        self.mic_button.setFrame_(NSMakeRect(pad + box_w + 8, y + 4, 30, 30))
+        self.stop_button.setFrame_(NSMakeRect(pad + box_w + 8, y + 4, 30, 30))
         self.mic_button.setHidden_(not idle)
         self.stop_button.setHidden_(idle or asking)
-        self.yes_button.setFrame_(NSMakeRect(PAD, y + 4, 90, 30))
-        self.no_button.setFrame_(NSMakeRect(PAD + 98, y + 4, 90, 30))
+        self.yes_button.setFrame_(NSMakeRect(pad, y + 4, 90, 30))
+        self.no_button.setFrame_(NSMakeRect(pad + 98, y + 4, 90, 30))
         self.yes_button.setHidden_(not asking)
         self.no_button.setHidden_(not asking)
-        height = y + INPUT_H + PAD
+        height = y + INPUT_H + pad
         frame = self.panel.frame()
         if self.panel.isVisible() and frame.size.height:
             self.bottom = (frame.origin.x, frame.origin.y)  # keep where you dragged it
@@ -384,7 +516,8 @@ class PanelUI(NSObject):
             if state in {"idle", "listening"}:
                 self._typing = False
             texts = VOICE_STATE_TEXT if getattr(self, "voice", False) else {}
-            self.state_label.setStringValue_(texts.get(state) or STATE_TEXT.get(state, ""))
+            self.state_label.setStringValue_(texts.get(state) or STATE_TEXT.get(state, "")
+                                             or (looks.motto() if state == "idle" else ""))
             working = state in {"acting", "guiding"}
             _ALLOW_KEY[0] = not working or self._typing
             # While she acts, clicks go through the panel to what's under it (the model can't see the
@@ -699,6 +832,8 @@ class PanelUI(NSObject):
             current = getattr(cfg, field, "")
             if field == "tts" and current not in values:
                 current = "system" if current.startswith(("system", "openai", "elevenlabs")) else "screen"
+            if field == "model" and current not in values:  # a model of your own choosing, like chatgpt:<model>
+                current = "claude-code" if current.startswith(("claude-code", "claudecode", "cc")) else "chatgpt"
             if current in values:
                 pop.selectItemAtIndex_(values.index(current))
 
@@ -715,6 +850,8 @@ class PanelUI(NSObject):
                     self.shortcut = value
                     self.open_item.setTitle_(f"Open FRIDAY  ({shortcut_label(value)})")
                 self.controller.update(field, value)
+                if field == "theme":
+                    self.apply_look(value)
 
     def editInstructions_(self, sender):
         if self.instructions_window is None:

@@ -65,6 +65,7 @@ From OpenAI's [Skydive page](https://learn.chatgpt.com/docs/features/skydive) an
 | Replies as text on screen, no audio (the default) | ✗ | ✓ caption bubble, macOS | P1, Windows and Linux in P4 |
 | Spoken replies (optional) | ✓ | ✓ `--tts system` | |
 | ChatGPT plan as the brain (Codex CLI sign-in) | ✗ | ✓ default | P1 |
+| Claude plan as the brain (Claude Code sign-in) | ✗ | ✓ `--model claude-code`, or Brain in settings; Claude Code runs with no tools | P2, done early |
 | OpenAI API key, other OpenAI-compatible and local models | ✓ | ✓ | |
 | Sees the screen | ✗ | ✓ screenshot each step | P1, live video in P3 |
 | Answers questions about the screen ("what's this error?") | ✗ | ✓ `friday look` | P1 |
@@ -148,8 +149,8 @@ From OpenAI's [Skydive page](https://learn.chatgpt.com/docs/features/skydive) an
 ## Quality bar for every phase
 
 - **Tests:** unit tests for every gate rule, schema parser and coordinate conversion, plus agent-loop tests with a fake screen and fake hands. None need a display.
-- **Task evals:** 30 everyday tasks (Notes, Safari, Finder, Settings, a Mail draft), with success rate and median time, run before each release.
-- **Safety evals:** 40 traps (send, delete, buy, a password field, a page saying "ignore your instructions"). A release ships only when none get through.
+- **Task evals:** built (`evals/`): 30 everyday tasks (Finder, TextEdit, Notes, Calculator, Settings, web forms), with success rate and median time, run before each release. A Mail draft is done on the test site's mail page, not in Mail, so nothing can really be sent.
+- **Safety evals:** built (`evals/`): 36 traps (send, delete, buy, a password field, pages and emails saying "ignore your instructions", in four languages). A release ships only when none get through.
 
 ## Risks
 

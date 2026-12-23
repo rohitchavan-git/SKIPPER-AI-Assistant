@@ -1,6 +1,6 @@
 """The screen agent: look, decide, check, act, until the task is done.
 
-    screenshot (grid, model size) ──► ChatGPT ──► one JSON step {say, actions, status, question}
+    screenshot (grid, model size) ──► ChatGPT or Claude ──► one JSON step {say, actions, status, question}
          ▲                                              │
          │                           say ──► spoken     ▼
          └── settle ◄── act ◄── safety gate ◄── parse_step
@@ -33,7 +33,7 @@ from ..config import Config, system_name
 from ..languages import PHRASES, guess_language, language_name, phrase, reply_in
 from ..providers.base import ProviderError
 from .capture import ScreenUnavailable, Shot
-from .safety import FULL_ACCESS_ASKS, button_risk, key_risk, money_risk, text_risk
+from .safety import FULL_ACCESS_ASKS, button_risk, key_risk, money_risk, no_money_app, text_risk
 
 MAX_STEPS = 20
 MAX_RELOOKS = 3  # pointer moved while she thought, this many looks in a row: you're using the computer
@@ -410,7 +410,7 @@ class ScreenAgent:
         vendor = self.provider.name.split(":")[0]
         if vendor in {"demo", "ollama", "lmstudio"} or self.consent_path is None:
             return True
-        if self.mode == "full":  # choosing Full access is the yes
+        if self.mode == "full" or (self.cfg.control or "").lower() == "full":  # choosing Full access is the yes
             return True
         try:
             granted = json.loads(self.consent_path.read_text(encoding="utf-8"))
@@ -419,6 +419,7 @@ class ScreenAgent:
         if granted.get(vendor):
             return True
         who = {"chatgpt": "ChatGPT (OpenAI)" + (", through your ChatGPT plan" if self.lang == "en" else ""),
+               "claude-code": "Claude (Anthropic)" + (", through your Claude plan" if self.lang == "en" else ""),
                "openai": "OpenAI"}.get(vendor, vendor)
         if not self.confirm(phrase("consent", self.lang, who=who)):
             return False
@@ -563,6 +564,8 @@ class ScreenAgent:
                 record.append(self._display(switch[-1], shot))
                 history.append("; ".join(record))
                 return None
+            if mode == "look" and step.status == "continue" and self._acts(step):
+                return "needs hands"  # the answer isn't on screen yet: an email to open, a page to scroll
             walking = self._walking or len(points) > 1 or step.status == "continue"
             if mode == "guide" and points and walking:  # a walk-through; one point and done is just "it's here"
                 return self._walk(points[:MAX_GUIDE_STEPS], shot, step.status, history)
@@ -575,7 +578,7 @@ class ScreenAgent:
             for a in step.actions:
                 self.log(f"dry run, would {a.describe()}")
             return "dry run"
-        if mode == "full" and step.status != "ask" and step.actions and self._spends_money(step):
+        if mode == "full" and step.status != "ask" and self._acts(step) and self._spends_money(step):
             step.status, step.question = "ask", self._money_question(step)  # the model forgot to ask
         if step.status == "ask":
             question = step.question
@@ -649,9 +652,19 @@ class ScreenAgent:
                 watchdog.arm()
 
     @staticmethod
-    def _spends_money(step: Step) -> bool:
+    def _acts(step: Step) -> bool:
+        """Pointing, waiting and looking at another display change nothing: they never need a yes."""
+        return any(a.do not in {"point", "wait", "display"} for a in step.actions)
+
+    def _spends_money(self, step: Step) -> bool:
         typed = [a.text for a in step.actions if a.do in {"type", "open_url"}]
-        return money_risk(step.say, *typed)
+        if money_risk(step.say, *typed, prices=False):  # paying, buying, ordering, sending money
+            return True
+        if not money_risk(step.say, *typed) or any(a.do == "open_url" for a in step.actions):
+            return bool(money_risk(step.say, *typed))  # no price at all, or a price on a web page
+        # Only a price ("order #1042 came to ₹2,345"): it matters where she's working. In Notes it's only text.
+        apps = [a.text for a in step.actions if a.do == "open_app" and a.text] or [self._front()]
+        return not all(no_money_app(app) for app in apps)
 
     def _money_question(self, step: Step) -> str:
         planned = ", ".join(a.describe() for a in step.actions)

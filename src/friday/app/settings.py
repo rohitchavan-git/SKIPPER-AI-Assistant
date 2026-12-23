@@ -41,6 +41,10 @@ def _languages() -> tuple[tuple[str, str], ...]:
     return tuple(first + rest)
 
 
+BRAIN = Setting("model", "Brain", (
+    ("ChatGPT, on your ChatGPT plan", "chatgpt"),
+    ("Claude, on your Claude plan", "claude-code"),
+), "Sign in once in Terminal: codex login for ChatGPT, claude auth login for Claude.")
 CONTROL = Setting("control", "Using your Mac", (
     ("Full access: acts without asking", "full"),
     ("Asks before sending or deleting", "live"),
@@ -122,8 +126,13 @@ def carbon_hotkey(combo: str) -> tuple[int, int]:
     return KEYCODES[key], sum(CARBON_MODS[m] for m in mods)
 
 
+LOOK = Setting("theme", "Look", (("Parchment: vintage, on cream paper", "parchment"),
+                                  ("Walnut: vintage, on dark wood", "walnut"),
+                                  ("Modern: dark glass", "modern")),
+               "Your monogram and motto: FRIDAY_MONOGRAM and FRIDAY_MOTTO in ~/.friday/.env.")
+
 SHORTCUTS = ("ctrl+space", "alt+space", "ctrl+alt+space", "cmd+shift+space", "ctrl+alt+f")
 SHORTCUT = Setting("shortcut", "Open FRIDAY", tuple((shortcut_label(c), c) for c in SHORTCUTS),
                    "If ⌃Space switches your keyboard language, pick another shortcut.")
 
-SETTINGS = (SHORTCUT, CONTROL, LANGUAGE, REPLIES, SPEED, MOUSE, POINTER, EARLY, KEEP, LISTEN)
+SETTINGS = (SHORTCUT, LOOK, BRAIN, CONTROL, LANGUAGE, REPLIES, SPEED, MOUSE, POINTER, EARLY, KEEP, LISTEN)
