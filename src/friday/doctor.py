@@ -172,7 +172,8 @@ def _screen_checks(cfg: Config) -> bool:
         "guide": "she looks and points, never clicks (--control live to let her act)",
         "dry-run": "she prints her first step instead of doing it",
         "live": f"she clicks, types and scrolls; Esc twice stops her, {takeover}",
-        "full": "Full access: she acts without asking first, except before spending money; "
+        "full": "Full access: she acts without asking first, except before paying, what can't be "
+                "undone, and sending once she has read a page or a mail; "
                 f"Esc twice stops her, {takeover}",
     }[mode])
     if mode == "off":

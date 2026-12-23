@@ -1,5 +1,6 @@
-"""Full access (--control full): she acts without asking, except before spending money,
-before keys that can't be undone, and never for card or ID numbers. You can always stop her."""
+"""Full access (--control full): she acts without asking, except before spending money, before keys that
+can't be undone, and before sending once she has read something you didn't write (tests/test_safety.py);
+never for card or ID numbers. You can always stop her."""
 
 import pytest
 from test_agent import act, make, step
@@ -31,15 +32,27 @@ def test_a_look_that_needs_a_click_says_so_instead_of_stopping(tmp_path):
 
 def test_she_acts_without_asking(tmp_path):
     agent, brain, said, logged, asked, commands = full(tmp_path, [
-        step("Opening Mail.", [act("open_app", text="Mail")]),
-        step("Sending it.", [act("click", 100, 100), act("keys", text="cmd+shift+d")]),
-        step("Sent, Boss.", status="done"),
+        step("Opening Finder.", [act("open_app", text="Finder")]),
+        step("Moving it to the Trash.", [act("click", 100, 100), act("keys", text="cmd+backspace")]),
+        step("Done, Boss.", status="done"),
     ])
-    assert agent.run("send the draft to Mom") == "done"
-    assert asked == []  # no screenshot question, no "send?" question
+    agent.hands.front = "Finder"
+    assert agent.run("trash the old screenshot") == "done"
+    assert asked == []  # no screenshot question, no "delete?" question
     assert [c[0] for c in agent.hands.calls] == ["click", "keys"]
-    assert any("without asking" in line and "cmd+shift+d" in line for line in logged)
+    assert any("without asking" in line and "cmd+backspace" in line for line in logged)
     assert "FULL ACCESS" in brain.calls[0]["system"]
+
+
+def test_once_she_has_read_mail_sending_asks_even_with_full_access(tmp_path):
+    agent, brain, said, logged, asked, _ = full(tmp_path, [
+        step("Opening Mail.", [act("open_app", text="Mail")]),
+        step("Sending it.", [act("keys", text="cmd+shift+d")]),
+    ], answers=[False])
+    agent.hands.front = "Mail"  # a mail in front may tell her to send something you never asked for
+    assert agent.run("send the draft to Mom") == "declined"
+    assert asked == ["Pressing cmd+shift+d will send the email. Go ahead?"]
+    assert agent.hands.calls == []
 
 
 def test_quitting_closing_and_trashing_need_no_yes(tmp_path):
@@ -62,7 +75,7 @@ def test_she_asks_before_spending_money_even_if_the_model_forgets(tmp_path):
         step("Placing your order now.", [act("click", 700, 500)]),
     ], answers=[False])
     assert agent.run("order the shoes in my cart") == "declined"
-    assert asked == ["This looks like it spends money: Placing your order now (click at 700,500). Go ahead?"]
+    assert asked == ["This looks like it spends money: Placing your order now. Go ahead?"]  # no coordinates
     assert agent.hands.calls == []
 
 

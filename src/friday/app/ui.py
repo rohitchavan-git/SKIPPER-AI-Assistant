@@ -56,6 +56,7 @@ from AppKit import (
 from Foundation import NSObject
 from PyObjCTools import AppHelper
 
+from ..screen.safety import money_risk
 from .settings import SETTINGS, shortcut_label
 
 W = 640  # panel width, points
@@ -78,11 +79,13 @@ STATE_TEXT = {
     "acting": "Controlling your computer · move the mouse to take over, Esc twice to stop",
     "guiding": "Showing you how · click each numbered step",
     "asking": "Waiting for your answer",
+    "asking money": "Click Yes to pay, or No",  # a spoken or typed yes doesn't spend money
 }
 VOICE_STATE_TEXT = {  # when her ears are on while she works
     "acting": "Controlling your computer · say \u201cstop\u201d, or move the mouse to take over",
     "guiding": "Showing you how · click each step, or say \u201cstop\u201d",
     "asking": "Say yes or no, or click",
+    "asking money": "Click Yes to pay, or say no",
 }
 _STYLE_BORDERLESS = 0
 _STYLE_NONACTIVATING = 1 << 7
@@ -490,7 +493,12 @@ class PanelUI(NSObject):
 
     @objc.python_method
     def ask(self, question: str) -> None:
+        money = money_risk(question)
+
         def run() -> None:
+            if money:  # only the Yes button spends money: don't tell you to say yes
+                texts = VOICE_STATE_TEXT if getattr(self, "voice", False) else STATE_TEXT
+                self.state_label.setStringValue_(texts["asking money"])
             self.show()
             self.layout()
 

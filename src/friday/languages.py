@@ -252,6 +252,30 @@ PHRASES: dict[str, dict[str, str]] = {
         "mr": "यात पैसे खर्च होऊ शकतात: {what}. पुढे जाऊ का?",
         "hinglish": "Isme paise kharch ho sakte hain: {what}. Aage badhun?",
     },
+    "pay_click": {
+        "en": "Click \"{what}\"{amount}? It spends money.",
+        "hi": "\"{what}\" पर क्लिक करूँ{amount}? इसमें पैसे ख़र्च होंगे।",
+        "mr": "\"{what}\" वर क्लिक करू का{amount}? यात पैसे खर्च होतील.",
+        "hinglish": "\"{what}\" pe click karun{amount}? Isme paise kharch honge.",
+    },
+    "clicks": {
+        "en": "(This clicks \"{what}\".)",
+        "hi": "(इससे \"{what}\" पर क्लिक होगा।)",
+        "mr": "(यामुळे \"{what}\" वर क्लिक होईल.)",
+        "hinglish": "(Isse \"{what}\" pe click hoga.)",
+    },
+    "clicks_money": {
+        "en": "(This clicks \"{what}\", which spends money.)",
+        "hi": "(इससे \"{what}\" पर क्लिक होगा, जिसमें पैसे ख़र्च होंगे।)",
+        "mr": "(यामुळे \"{what}\" वर क्लिक होईल, यात पैसे खर्च होतील.)",
+        "hinglish": "(Isse \"{what}\" pe click hoga, isme paise kharch honge.)",
+    },
+    "ready_to_submit": {
+        "en": "It's ready for you to check and submit. I don't press \"{what}\" myself.",
+        "hi": "सब तैयार है, आप देखकर ख़ुद सबमिट कीजिए। \"{what}\" मैं ख़ुद नहीं दबाती।",
+        "mr": "सगळं तयार आहे, तुम्ही तपासून स्वतः सबमिट करा. \"{what}\" मी स्वतः दाबत नाही.",
+        "hinglish": "Sab ready hai, aap check karke khud submit kijiye. \"{what}\" main khud nahi dabati.",
+    },
     "added": {
         "en": "Added to what I'm doing: {text}",
         "hi": "काम में जोड़ लिया: {text}",

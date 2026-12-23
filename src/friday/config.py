@@ -93,7 +93,8 @@ class Config:
     actions: bool = True
     dry_run: bool = False
     # Screen control: off | guide (look and point, never click) | dry-run | live (click and type) |
-    # full (Full access: click and type without asking, except before spending money)
+    # full (Full access: click and type without asking, except before paying, what can't be undone, and
+    # sending once she has read a page or a mail; she never presses Submit, in any mode)
     control: str = "guide"
     mouse_speed: str = "fast"  # fast | slow (a visible glide you can follow)
     takeover: str = "wait"  # wait: when you move the mouse or type in another app she waits, and carries on once

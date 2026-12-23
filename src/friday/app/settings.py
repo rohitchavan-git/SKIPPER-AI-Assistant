@@ -50,7 +50,8 @@ CONTROL = Setting("control", "Using your Mac", (
     ("Asks before sending or deleting", "live"),
     ("Points only, never clicks", "guide"),
     ("Never looks at the screen", "off"),
-), "With Full access she still asks before spending money. Esc twice stops her.")
+), "With Full access she still asks before paying, and before sending once she's read a page or a mail. "
+   "Esc twice stops her.")
 LANGUAGE = Setting("language", "Language", _languages())
 REPLIES = Setting("tts", "Replies", (("On screen", "screen"), ("Spoken aloud", "system")))
 SPEED = Setting("speed", "Model speed", (("Default", "default"), ("Fastest", "fastest")),

@@ -4,6 +4,8 @@
                             with its real label ("Send", "Place order")
     ax.press(el)            press it, the pointer stays where you left it
     ax.focus(el)            put the cursor in a one-line text field, the same way
+    ax.focused()            the field the keys go to now, with its label ("Password", "Enter OTP"),
+                            so she never types into a password, OTP or PIN field
 
 Apps that don't describe themselves to Accessibility (games, some web pages) get an ordinary click.
 Needs the same Accessibility permission as clicking. Text in fields is never read: only labels.
@@ -21,6 +23,9 @@ PRESS_ROLES = {"AXButton", "AXMenuItem", "AXMenuBarItem", "AXCheckBox", "AXRadio
 # One-line fields: a click there only puts the cursor in it. (In a text area, where the click lands
 # in the text matters, so those get a real click.)
 FOCUS_ROLES = {"AXTextField", "AXComboBox"}
+TEXT_ROLES = FOCUS_ROLES | {"AXTextArea"}
+# A click on text inside one of these is on an item of a list (a mail, a file), not on a button.
+LIST_ROLES = {"AXRow", "AXCell", "AXOutlineRow"}
 # Looking further up than these finds the whole window, not what you clicked.
 _TOP_ROLES = {"AXWindow", "AXApplication", "AXWebArea", "AXSheet", "AXScrollArea", "AXTable", "AXOutline",
               "AXList", "AXBrowser"}
@@ -44,6 +49,12 @@ class Element:
     ref: object = None  # the AXUIElement
     in_window: bool = True  # False for the menu bar and the Dock
     editable: bool = True  # its text can be typed in (a file name in Finder's list view is a text field that can't)
+    in_list: bool = False  # inside a row or cell of a list or table: a mail's subject, not a button
+
+    @property
+    def secure(self) -> bool:
+        """A password field: macOS hides what is typed in it."""
+        return self.subrole == "AXSecureTextField"
 
     @property
     def pressable(self) -> bool:
@@ -85,6 +96,8 @@ def find_target(ax, x: float, y: float, own_pid: int) -> Element | None:
             if not el.title and first.title and first is not el:
                 el.title = first.title  # an icon button labelled by the text inside it
             return el
+        if el.role in LIST_ROLES:
+            first.in_list = True
         el = ax.parent(el)
     return first
 
@@ -113,10 +126,16 @@ class MacAX:  # pragma: no cover - needs macOS, Accessibility permission and app
         role = str(self._attr(ref, "AXRole") or "")
         subrole = str(self._attr(ref, "AXSubrole") or "")
         title = ""
-        for name in ("AXTitle", "AXDescription", "AXHelp"):
+        names = ("AXTitle", "AXDescription", "AXHelp") + (("AXPlaceholderValue",) if role in TEXT_ROLES else ())
+        for name in names:
             title = clean_label(self._attr(ref, name))
             if title:
                 break
+        if not title and role in TEXT_ROLES:  # a web form's <label for=...>: the text beside the field
+            beside = self._attr(ref, "AXTitleUIElement")
+            if beside is not None:
+                value = self._attr(beside, "AXValue") or self._attr(beside, "AXTitle")
+                title = clean_label(value) if isinstance(value, str) else ""
         if not title and role in {"AXStaticText", "AXButton", "AXMenuButton", "AXPopUpButton"}:
             value = self._attr(ref, "AXValue")  # a label's own text; never a text field's contents
             title = clean_label(value) if isinstance(value, str) else ""
@@ -137,6 +156,22 @@ class MacAX:  # pragma: no cover - needs macOS, Accessibility permission and app
     def parent(self, el: Element) -> Element | None:
         ref = self._attr(el.ref, "AXParent")
         return self._element(ref) if ref is not None else None
+
+    def focused(self) -> Element | None:
+        """The field (or other element) the keys go to in the app she works in: its role and label, never
+        its text. While you type to her, her bar has the keyboard, so ask that app, not the whole system."""
+        ref = None
+        pid = self.front_pid()
+        if pid:
+            app = self.A.AXUIElementCreateApplication(pid)
+            self.A.AXUIElementSetMessagingTimeout(app, 1.0)
+            ref = self._attr(app, "AXFocusedUIElement")
+        if ref is None:
+            ref = self._attr(self.system, "AXFocusedUIElement")
+        if ref is None:
+            return None
+        el = self._element(ref)
+        return None if el.pid in self.own_pids else el
 
     def front_pid(self) -> int:
         """The app in front, read live (NSWorkspace's answer goes stale without a run loop, and a busy app

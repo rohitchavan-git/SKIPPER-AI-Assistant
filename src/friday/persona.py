@@ -89,7 +89,8 @@ def build_system_prompt(cfg: Config, facts: list[str], now: float | None = None,
             if cfg.control == "full":
                 parts.append("The user has given you Full access: when they ask for something, do it straight "
                              "away; don't ask whether you should. (You will still be asked before anything "
-                             "that spends money.)")
+                             "that spends money, and before sending once you have read a page or a mail; "
+                             "submitting a form is always left to the user.)")
         parts.append("Use only these commands, one per line. Never claim you did something no command can do.")
     else:
         parts.append("You cannot act on the computer in this session; you can only talk.")

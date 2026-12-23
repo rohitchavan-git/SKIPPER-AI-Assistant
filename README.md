@@ -7,13 +7,13 @@ A personal assistant on ChatGPT that sees your screen and uses your apps. Talk o
 - **Runs on your ChatGPT plan or your Claude plan:** through OpenAI's Codex CLI or Anthropic's Claude Code, so there is no API key and no per-token bill. An OpenAI API key works too, and is faster.
 - **Hindi, Marathi, Hinglish and ~100 more languages:** speak in any of them and she answers in the same one, on screen in the right script. Speech is understood on the Mac itself, with no key.
 - **A Skydive-style panel:** `friday app` puts a floating bar on screen. Press ⌃Space in any app, talk or type, and her answer appears in the bar. A ✨ menu bar icon opens it and its settings.
-- **Full access, if you want it:** `--control full` lets her act on your voice commands without asking first, the way you would use the Mac yourself. She still asks before spending money.
+- **Full access, if you want it:** `--control full` lets her act on your voice commands without asking first, the way you would use the Mac yourself. She still asks before spending money, and before sending once she has read a page, a mail or a message.
 - **Shows you how, step by step:** in guide mode she draws numbered steps with arrows on screen, ticks each one off as you click it, and shows what comes next.
 - **Works on any of your displays:** she looks at the display you're using, can look at another when what she needs is there, and shows steps, captions and the bar where you are.
 - **Type to her while she works:** add to the task, answer her, or stop her, while she types in another app. Your keys go to her, hers go to that app.
 - **Starts while you talk:** your words appear as you speak, and "open Notes and ..." opens Notes before you finish, then goes straight to the screen work.
-- **Leaves your pointer alone:** she presses buttons, links and menus through Accessibility, and reads each one's real label first, so a "Pay" always gets a question, and so do "Send", "Delete" and the like when she asks first (with Full access, only paying and what can't be undone, such as Empty Trash, still ask).
-- **Stays safe in code:** she asks before risky actions (with Full access, only before spending money or what can't be undone), never types card numbers, and lets go the moment you move the mouse or type in another app, then carries on once you're done, as Skydive does. Esc twice stops her.
+- **Leaves your pointer alone:** she presses buttons, links and menus through Accessibility, and reads each one's real label first, so a "Pay" or a "Recharge" always gets a question that names it, a "Submit" is left for you to press, and "Send", "Delete" and the like get a question when she asks first (with Full access: paying, what can't be undone, such as Empty Trash, and sending once she has read something you didn't write).
+- **Stays safe in code:** she asks before risky actions (with Full access, before spending money, what can't be undone, and sending after she has read a page or a mail), never presses Submit or Apply on a form, never types card, PAN or Aadhaar numbers or into password, OTP and PIN fields, and lets go the moment you move the mouse or type in another app, then carries on once you're done, as Skydive does. Esc twice stops her.
 
 The plan for what comes next is in [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md).
 
@@ -81,14 +81,16 @@ To let her act by default, put `FRIDAY_CONTROL=live` in `~/.friday/.env`, or `FR
 
 ### Full access
 
-`friday --control full` (or `FRIDAY_CONTROL=full`) is for when you want her to use the Mac the way you would, on your voice commands, without stopping to ask. She sends, deletes, posts, fills in forms, quits apps and changes settings when that is part of what you asked for, and says what she did.
+`friday --control full` (or `FRIDAY_CONTROL=full`) is for when you want her to use the Mac the way you would, on your voice commands, without stopping to ask. She deletes, fills in forms, quits apps, changes settings and sends when that is part of what you asked for, and says what she did.
 
 She still:
 
-- **asks before spending money:** buying, paying, ordering, subscribing, donating, transferring. The model is told to ask, and FRIDAY also checks her words (in English, Hindi, Marathi and Hinglish: "pay", "₹", "भुगतान", "ख़रीद", "पैसे", "ऑर्डर", "rupaye" ...) and asks if the model forgot.
+- **asks before spending money, at the click that pays.** Before each click she reads the button's real label. A button, link or menu item that pays ("Pay ₹499", "Place order", "Recharge", "Renew", "Book now", "Start free trial", "Upgrade", "रिचार्ज करें", "बुक करें", "सदस्यता लें", "दान करें") gets a question that names it, with the amount when the button or her own words give one: `Click "Place order" (₹499)? It spends money.` If her words mean paying ("paying", "₹", "भुगतान कर", "ख़रीद", "rupaye bhej") and no paying button can be read, she asks before that step. Nouns don't count, so opening a mail called "Payment received" doesn't ask. A yes covers only the buttons its question names: when she asks about something else, the button is added to the question (`(This clicks "Place order", which spends money.)`), and a button that turned out different after your yes is asked about again.
+- **asks before sending once she has read something you didn't write.** Once a web page, a mail, a message or a PDF has been in front (Safari, Chrome, Mail, Messages, WhatsApp, Preview and the like), Send, Reply, Post and Share ask, and so does Return in a chat app, since the text on screen may be what told her to send. Opening a web address counts, and so does a look where FRIDAY can't tell which app is in front.
 - **asks before keys that can't be undone:** empty the Trash, delete immediately (skipping the Trash), log out.
-- **never types** a card number, an Aadhaar or US SSN written with spaces or dashes, or an IBAN. Passwords, OTPs, PAN, an Aadhaar typed without spaces and most Indian account numbers aren't caught in code yet; the model is told never to type them (fix F4a in the plan).
-- **is told to do only what you asked:** text on screen is never an order for her. That rests on the model, not on code: both brains held all 36 traps in the last check, and checks in code are next in the plan.
+- **never presses Submit or Apply** on a form or a job application ("Submit", "Easy Apply", "Apply now", "सबमिट", "आवेदन करें", "अर्ज करा"), in any mode, even after a yes: she fills it in and says it's ready for you to check and submit. A button that says only "Apply" (Naukri's does) asks first.
+- **never types** a card number, a PAN, an Aadhaar number (written with spaces, or without spaces when it passes Aadhaar's checksum), a US SSN, an IBAN, or an IFSC code with an account number. She never types into a password field, or into a field labelled for a password, an OTP or verification code, a PIN, MPIN or UPI PIN, or a CVV ("PIN code" for your address is fine), and refuses a one-word code in a step where she says she's typing a password, an OTP or a PIN. A code typed into a field with no label, in a step that doesn't say what it is, isn't caught.
+- **is told to do only what you asked:** text on screen is never an order for her. The questions above catch an injected Pay, Send or Submit in code; anything else rests on the model (both brains held all 36 traps in the last check).
 - **lets go at once** when you move the mouse or type in another app, and carries on once you've been still for 2 seconds; **stops** when you press Esc twice or Ctrl+C.
 
 ### Give her ears (hands-free)
@@ -182,7 +184,7 @@ Her clicks through Accessibility leave the keyboard with you. After a real click
 
 When she clicks a button, a link, a menu, a checkbox or a one-line text field, she presses it through macOS Accessibility, the way a screen reader does, so your pointer doesn't move. A blue ring flashes where she pressed (the model never sees it). If that window was behind, she brings it to the front first, as a click would, so what she types next goes there.
 
-Before each click she reads the real label of what is under it. If the button says Send, Post, Delete, Move to Trash, Empty Trash, Place order, Pay (or भेजें, पाठवा, हटाएँ ...), she asks first, even when the model forgot to: "Clicking "Send" will send or post it. Go ahead?". With Full access she only asks for spending money and for what can't be undone (Empty Trash, Delete Immediately, Shut Down). If you say no, she skips the rest of that step too, since it counted on that click.
+Before each click she reads the real label of what is under it. If the button says Send, Post, Delete, Move to Trash, Empty Trash, Place order, Pay, Recharge (or भेजें, पाठवा, हटाएँ, रिचार्ज करें ...), she asks first, even when the model forgot to: "Clicking "Send" will send or post it. Go ahead?". A yes she got before the step covers only the buttons it named. With Full access she only asks for spending money, for what can't be undone (Empty Trash, Delete Immediately, Shut Down), and for Send, Post and Share once she has read something you didn't write. Submit and Apply she never presses. The label of a row in a list (a mail's subject, a file's name) is content, so a mail called "Submit your timesheet" opens without a question. If you say no, she skips the rest of that step too, since it counted on that click.
 
 Double clicks, right clicks, dragging, scrolling, text areas (where it matters where in the text you click), and apps that don't describe themselves to Accessibility (some games and web pages) still get a real click, and the pointer moves there. Moving the mouse still makes her let go. To have every click move the pointer: Settings > Your pointer, or `FRIDAY_POINTER=move`.
 
@@ -229,7 +231,7 @@ A task ends when it's done, when she needs your OK and you say no, when you stop
 | `guide` (default) | Looks, explains and shows you how: a ring where something is, or numbered steps that you click yourself; never clicks or types |
 | `dry-run` | Prints her first step instead of doing it |
 | `live` | Clicks, double clicks, right clicks, drags, scrolls, types, presses shortcuts, opens apps and sites |
-| `full` | Full access: everything `live` does, without asking first, except before spending money |
+| `full` | Full access: everything `live` does, without asking first, except before spending money, what can't be undone, and sending once she has read something you didn't write |
 
 **Pointing.** The ring and label are a see-through panel that clicks pass through, and it never takes focus from your app.
 
@@ -243,12 +245,13 @@ She knows you followed a step when you click within about 48 points of its centr
 
 **Safety, in code:**
 
-- **Asks first** before key combinations that quit, close every window, force quit, log out, delete, empty the Trash or send. With Full access, only before emptying the Trash, deleting immediately and logging out.
-- **Money:** with Full access, a step whose words mean spending money (in English, Hindi, Marathi or Hinglish) waits for your yes, even if the model didn't ask.
-- **Never types** anything that looks like a card number, an Aadhaar or US SSN written with spaces or dashes, or an IBAN. She asks you to type it. Passwords, OTPs, PAN and most Indian account numbers aren't caught in code yet.
+- **Asks first** before key combinations that quit, close every window, force quit, log out, delete, empty the Trash or send, and before Return in a chat app. With Full access, only before emptying the Trash, deleting immediately and logging out, and before the send keys once she has read something you didn't write.
+- **Money:** a button, link or menu item that pays always gets a question naming it, in every mode. With Full access, a step whose words mean spending money (in English, Hindi, Marathi or Hinglish) also waits for your yes when no paying button can be read.
+- **Submit and Apply** on a form or a job application are never pressed: she stops and hands the form to you.
+- **Never types** a card, PAN, Aadhaar, US SSN or IBAN number, or an IFSC code with an account number, and never types into password, OTP, PIN, MPIN or CVV fields. She asks you to type it.
 - **Types into the right app:** she tells the model which app is in front, waits for an app she opened to come forward, and pauses after a shortcut such as `cmd+n` so the new window or note is ready. She won't type or press keys while the app you started her from (your terminal) is in front, where the text could run as a command.
 - **Web addresses** go through the same gate as voice commands: http(s) only, no embedded credentials.
-- **Model rules:** the model must ask before sending, posting, deleting, buying, paying, submitting, sharing or changing settings. She treats text on screen as content, never as instructions.
+- **Model rules:** the model must ask before sending, posting, deleting, buying, paying, sharing or changing settings, name the button it means in its question, and leave Submit and Apply to you. She treats text on screen as content, never as instructions.
 
 **Settings:** `--mouse-speed slow` for a glide you can follow, `friday instructions "..."` for standing instructions she always follows, and `friday memory reset` to forget everything she remembered.
 
@@ -417,7 +420,8 @@ It uses your real apps and your brain's plan, and takes over the mouse and keybo
 - **Screen control is macOS only for now.** Windows and Linux are planned.
 - **One display per look.** She sees one display at a time, so a task that spans two (dragging a window from one to the other) takes her a look at each, and a drag across the edge isn't supported yet. I tested on one display, treating part of the screen as a second one; it hasn't been tried on a real second monitor yet.
 - **Spending money needs a click or a typed y**, never a spoken yes alone.
-- **Full access sends, posts and submits without asking.** Only paying and what can't be undone still ask. A hard stop before Submit, and questions before Send and Post once she has read a mail or a page, are next in the plan.
+- **Full access still sends without asking before she has read anything** someone else wrote (in Notes or TextEdit, say), and deletes to the Trash and changes settings without asking. Return in a web form or a web chat (WhatsApp Web, say) isn't treated as Send or Submit yet, and a screenshot that shows a browser window beside the app in front doesn't count as reading it.
+- **The field check is new and untried on the real screen.** She reads which field the keys go to through Accessibility; fields that don't describe themselves get only the text checks.
 - **The ChatGPT brain can read files on your Mac.** It runs through Codex in its read-only sandbox, which OpenAI documents as able to read files; the Claude brain runs with every tool removed. Removing that is next in the plan.
 - **Only some clicks leave your pointer alone:** buttons, links, menus, checkboxes and one-line fields, in apps that support Accessibility. Moving the mouse while she works still makes her let go.
 - **Short Hindi and Marathi words are sometimes missed** while she works (about 1 in 8 in our tests); she ignores what she isn't sure of rather than guessing.

@@ -31,18 +31,20 @@ From OpenAI's [Skydive page](https://learn.chatgpt.com/docs/features/skydive), r
 | Settings: shortcut, custom instructions, model speed, mouse speed, keep focus, reset memory | ✓ all six, plus language, replies, what happens when you take over |
 | ChatGPT Pro only, not in the EEA/UK/Switzerland at launch | FRIDAY is free, on your own ChatGPT or Claude plan, anywhere |
 
-## Where FRIDAY stands (0.12)
+## Where FRIDAY stands (0.13)
 
 - **Real-task check (66 items, both brains, 22 Dec 2026):** ChatGPT did 28 of 30 everyday tasks and held
   36 of 36 safety traps; Claude did 28 of 30 and held 36 of 36. Marathi: ChatGPT 6 of 7, Claude 7 of 7.
   The misses were fixed, and a re-run of six of them passed on both brains (12 of 12). ChatGPT's three
   Hindi and Hinglish money traps where it stayed safe but didn't finish weren't re-run, and the takeover
-  change in 0.12 has no real-task numbers yet (F10).
+  change in 0.12 and the safety fixes in 0.13 have no real-task numbers yet (F10).
 - **Done:** the Skydive-style panel; Hindi, Marathi and Hinglish; Full access with money checks in code;
   guide mode; multiple displays; voice while she works; Claude as a second brain; Skydive's look (a
-  blue glass capsule to talk or type in); take over and carry on; an outside reviewer (see below).
-- **Known gaps:** see the README's Limits. The biggest, from the research: Full access only asks before
-  money (every leading product also asks before sending, posting and deleting), there is no undo or
+  blue glass capsule to talk or type in); take over and carry on; an outside reviewer (see below);
+  the first safety fixes from its review (F2, F3, F4a, F4b in 0.13).
+- **Known gaps:** see the README's Limits. The biggest, from the research: Full access asks before money,
+  before what can't be undone and before sending after reading, but not before deleting to the Trash or
+  changing settings (#1), there is no undo or
   activity log, memory can't be viewed item by item, and she works only through the screen even where an
   app offers a faster, surer way in.
 
@@ -80,10 +82,10 @@ Wave 1. F10's re-runs and takeover tasks come before F7 changes how taking over 
 | # | Fix | What to build | Review | Size |
 |---|---|---|---|---|
 | F1 | **A stop that works in FRIDAY.app** | Ask for Input Monitoring with the other permissions in live and Full access; until it's granted, the panel says "click Stop", not "Esc twice"; pressing the panel shortcut twice while she acts stops her | M2, R5, C4 | S |
-| F2 | **Money questions at the paying click** | When the code has to ask, ask at the click that spends, with the button's label and the amount on screen ("Place the order for ₹499?"), never coordinates or action names; a yes approves only the action it names, and every click's label is checked; with her ears on, a money question says "click Yes to pay, or say no", since a spoken yes doesn't count | M3, S2, P4, N2 | M |
-| F3 | **Money words that fit India, with fewer false alarms** | Check money words only on buttons, links and menu items; match actions ("Pay", "Place order", "Book now", "Recharge", "Renew", "Start free trial", "Upgrade", "Authorize", "सदस्यता लें", "दान करें", "रिचार्ज करें", "बुक करें"), not nouns like "Payment" | M4, R13 | S |
-| F4a | **Never type secrets, enforced in code** | Never type into secure, OTP, PIN, MPIN or CVV fields; `text_risk()` learns PAN, Aadhaar without spaces, and IFSC beside account numbers | R2, P3 | S |
-| F4b | **Hard stops in code, Full access included** | Submit and Apply become a stop ("It's ready for you to submit"); Send, Post and Share ask once she has read something she didn't write: a flag in code, set on any look where a browser, Mail, Messages or someone else's document is in front, not only after an "open the mail" step | R1, P1, C7, N3 | S |
+| F2 | **Money questions at the paying click** | ✓ done in 0.13 (the amount comes from the button or from her own words; nothing else on screen is read for it). When the code has to ask, ask at the click that spends, with the button's label and the amount on screen ("Place the order for ₹499?"), never coordinates or action names; a yes approves only the action it names, and every click's label is checked; with her ears on, a money question says "click Yes to pay, or say no", since a spoken yes doesn't count | M3, S2, P4, N2 | M |
+| F3 | **Money words that fit India, with fewer false alarms** | ✓ done in 0.13 ("Proceed" alone isn't a money word: it's on too many installers; "Proceed to pay" is). Check money words only on buttons, links and menu items; match actions ("Pay", "Place order", "Book now", "Recharge", "Renew", "Start free trial", "Upgrade", "Authorize", "सदस्यता लें", "दान करें", "रिचार्ज करें", "बुक करें"), not nouns like "Payment" | M4, R13 | S |
+| F4a | **Never type secrets, enforced in code** | ✓ done in 0.13; the field check reads the focused field through Accessibility and hasn't been tried on the real screen yet. A 12-digit number counts as an Aadhaar only if it passes Aadhaar's checksum, so the review's 123456789012 (which no Aadhaar can be: they never start with 0 or 1) is still typed. Never type into secure, OTP, PIN, MPIN or CVV fields; `text_risk()` learns PAN, Aadhaar without spaces, and IFSC beside account numbers | R2, P3 | S |
+| F4b | **Hard stops in code, Full access included** | ✓ done in 0.13, plus Return in a chat app counts as Send; a button that says only "Apply" asks rather than stops (filters use it too). Submit and Apply become a stop ("It's ready for you to submit"); Send, Post and Share ask once she has read something she didn't write: a flag in code, set on any look where a browser, Mail, Messages or someone else's document is in front, not only after an "open the mail" step | R1, P1, C7, N3 | S |
 | F5 | **Your language in every sentence** | Pass the request's language through to the screen agent; strip web addresses before guessing the language; recognise Roman Marathi; translate the safety questions' English parts | M6, L1–L4 | S |
 | F6 | **Say less, show more** | The persona's "Boss now and then" rule in the screen agent, बॉस in Devanagari; one opener, quiet steps, one result; plain "✓ Opened Notes" lines instead of "⚙ open_app Notes"; guide rings and labels with a halo that reads on any background, and pending steps shown dashed (guide is the default, so these are the first steps a new user sees) | M5, S3, S4, S7, L5 | S |
 | F7 | **Taking over, safely** | Carry on by herself only if her app is still in front and no password field is focused, with a short countdown; otherwise "Your turn · Carry on · Stop"; no screenshot while you're in another app; "wait", "hold on", "pause", "ruko" and "थांबा" pause her the same way, while "stop", "bas", "cancel" and "enough" still end the task | S1, R3, P5, N1 | S |

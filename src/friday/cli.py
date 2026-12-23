@@ -51,7 +51,8 @@ def _options() -> argparse.ArgumentParser:
     g.add_argument("--control", choices=["off", "guide", "dry-run", "live", "full"],
                    help="off | guide: look and point (default) | dry-run: print the first step | live: click and "
                         "type, asking before sending or deleting | full: Full access, acts without asking (still "
-                        "asks before spending money)")
+                        "asks before paying, and before sending once she has read a page or a mail; never "
+                        "presses Submit)")
     g.add_argument("--mouse-speed", dest="mouse_speed", choices=["fast", "slow"], help="slow: a glide you can follow")
     g.add_argument("--pointer", choices=["keep", "move"],
                    help="keep (default): press buttons without moving your pointer, when she can; move: every click moves it")
@@ -153,7 +154,7 @@ def cmd_screen(cfg: Config, text: list[str], out: Console, look: bool) -> int:
     except KeyboardInterrupt:
         speaker.stop()
         result = "stopped"
-    return 0 if result in {"done", "dry run", "declined", "stopped"} else 1
+    return 0 if result in {"done", "dry run", "declined", "stopped", "ready for you"} else 1
 
 
 def cmd_instructions(cfg: Config, args: argparse.Namespace) -> int:

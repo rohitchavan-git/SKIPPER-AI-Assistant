@@ -130,6 +130,17 @@ class MacHands:
         except Exception:  # an app that doesn't answer: click it the ordinary way
             return None
 
+    def focused_field(self):
+        """The field her typing would go into (an ax.Element with its label and whether it's a password
+        field), or None when Accessibility can't tell."""
+        ax = self.ax()
+        if ax is None:
+            return None
+        try:
+            return ax.focused()
+        except Exception:  # an app that doesn't answer: the text checks still apply
+            return None
+
     def ready(self) -> str | None:
         if not self.mac.can_control():
             who = "FRIDAY" if os.environ.get("FRIDAY_APP_BUNDLE") == "1" else "your terminal app"
@@ -323,6 +334,7 @@ class RecordingHands:
         self.targets: dict[tuple[float, float], object] = {}  # what is under a point, for tests
         self.keep_pointer = True
         self.keyboard = None
+        self.focused = None  # the field typing goes into: set by a click on a field, or by a test
 
     def ready(self) -> str | None:
         return None
@@ -343,7 +355,12 @@ class RecordingHands:
     def target_at(self, x, y):
         return self.targets.get((round(x), round(y)))
 
+    def focused_field(self):
+        return self.focused
+
     def click(self, x, y, button="left", count=1, target=None):
+        if target is not None and getattr(target, "role", "") in {"AXTextField", "AXComboBox", "AXTextArea"}:
+            self.focused = target  # clicking a field puts the cursor there
         if self.keep_pointer and target is not None and button == "left" and count == 1:
             if target.pressable:
                 self.calls.append(("press", target.title))

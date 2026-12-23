@@ -128,11 +128,12 @@ def test_an_approved_step_doesnt_ask_twice(tmp_path):
 
 def test_full_access_sends_without_asking_but_asks_to_pay_and_to_delete_for_good(tmp_path):
     agent, brain, said, logged, asked, _ = full(tmp_path, [step("", [act("click", 1, 1)]), step("", status="done")])
+    agent.hands.front = "Notes"  # nothing someone else wrote has been on screen
     board(agent, {(1, 1): el("AXButton", "Send")})
     agent.run("send it")
     assert asked == [] and agent.hands.calls == [("press", "Send")]
     assert any('Full access: clicking the "Send" button without asking' in line for line in logged)
-    for label, question in [("Place order", 'This looks like it spends money: clicking "Place order". Go ahead?'),
+    for label, question in [("Place order", 'Click "Place order"? It spends money.'),
                             ("Empty Trash", 'Clicking "Empty Trash" will delete it for good. Go ahead?')]:
         agent, *_, asked, _ = full(tmp_path, [step("", [act("click", 1, 1)])], answers=[False])
         board(agent, {(1, 1): el("AXButton", label)})

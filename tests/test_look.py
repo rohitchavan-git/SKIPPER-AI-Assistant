@@ -40,6 +40,16 @@ def test_it_grows_once_you_ask_and_shows_stop_while_she_works(panel):
     assert "take over" in panel.state_label.stringValue()
 
 
+def test_a_money_question_says_to_click_yes(panel):
+    """A spoken yes never spends money, so the panel doesn't tell you to say yes (review N2)."""
+    panel.voice = True
+    panel.set_state("asking")
+    panel.ask("Send it to Mom?")
+    assert panel.state_label.stringValue() == "Say yes or no, or click"
+    panel.ask('Click "Pay ₹499"? It spends money.')
+    assert panel.state_label.stringValue() == "Click Yes to pay, or say no"
+
+
 def test_captions_pointer_and_steps_are_drawn_in_glass():
     from friday.screen import caption, drawing, overlay
     from friday.screen.guide import GuideStep, render_png
