@@ -6,7 +6,16 @@ journal.jsonl in his folder (~/.skipper), newest last, only ever added to. One l
      "by": "",          # who asked: "" for you, "Claude Code" for a task over the bridge
      "undo": {...},     # how to take it back, when he can
      "why": "app",      # why he can't, when he can't: app, web, screen, nothing (it changed nothing)
-     "undid": ""}       # on an undo: the id of the step it took back
+     "undid": "",       # on an undo: the id of the step it took back
+     "task": ""}        # the task it was part of
+
+and two per task that did something (plan #11, activity.py), one as it starts and one as it ends:
+
+    {"task": "e5f6a7b8", "t": 1766550000.0, "ask": "open Notes and write a list", "by": ""}
+    {"task": "e5f6a7b8", "end": 1766550042.0, "result": "done"}
+
+A question he only answers isn't a task. What you asked isn't kept in Private mode, nor when it has a card or ID
+number, a password or a code in it.
 
 He can take back what he changed in his own files and settings: a note, something he remembered or forgot,
 the volume, a timer. Steps on your screen (clicks, typing, keys) and opening an app or a page are recorded,
@@ -18,15 +27,18 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import time
 import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Callable
 
 from .checklist import DONE
 
 UNDID = "\u21b6"  # ↶
 MAX_STEPS = 2000
+ASK_CHARS = 200  # of what you asked
 MAX_BYTES = 1_000_000  # past this, keep the newest MAX_STEPS steps
 
 # Screen steps, as checklist.screen_line writes them
@@ -42,11 +54,36 @@ class Step:
     undo: dict | None = None
     why: str = ""
     undid: str = ""
+    task: str = ""
 
     @property
     def what(self) -> str:
         """The line without its mark: "Saved a note: “buy milk”"."""
         return self.line.removeprefix(DONE).removeprefix(UNDID).strip()
+
+
+@dataclass
+class Task:
+    """One request, while he works on it and in the journal afterwards."""
+    text: str
+    by: str = ""  # "" for you, "Claude Code", "a routine"
+    id: str = field(default_factory=lambda: uuid.uuid4().hex[:8])
+    t: float = field(default_factory=time.time)
+    end: float = 0.0
+    result: str = ""  # how it ended: done, stopped, declined, ... "" when it hasn't, or was cut short
+    kept: bool = False  # its first line is in the journal: he has done something
+
+
+def kept_words(text: str, private: bool = False) -> str:
+    """What you asked, as the journal keeps it."""
+    from .screen.safety import text_risk
+
+    if private:
+        return "A request in Private mode"
+    if text_risk(text):
+        return "A request with private details in it"
+    text = " ".join(text.split())
+    return text if len(text) <= ASK_CHARS else text[:ASK_CHARS - 1].rstrip() + "\u2026"
 
 
 def screen_why(line: str) -> str:
@@ -59,23 +96,44 @@ class Journal:
     def __init__(self, home: Path) -> None:
         self.path = Path(home) / "journal.jsonl"
         self.started = time.time()  # "undo that" means a step from this run, never yesterday's
+        self.task: Task | None = None  # the request he's working on: its steps belong to it
+        self.private: Callable[[], bool] = lambda: False  # Settings > Private mode
+        self._lock = threading.Lock()
+        self._read: tuple[tuple[int, int], list[dict]] | None = None  # the file as last read, by size and time
         self.by = ""  # who asked for the steps being taken now (set while a bridge task runs)
 
     # ---- writing ---------------------------------------------------------------
 
     def add(self, line: str, undo: dict | None = None, why: str = "", undid: str = "") -> Step | None:
         """Record one step. Never raises: a journal that can't be written must not stop the work."""
-        step = Step(line=line, by=self.by, undo=undo, why="" if undo else why, undid=undid)
-        record = {k: v for k, v in asdict(step).items() if v not in ("", None)}
+        task = None if undid else self.task  # an Undo, from the window too, isn't a step of the task running now
+        if task is not None:
+            self.keep_task(task)
+        step = Step(line=line, by=self.by, undo=undo, why="" if undo else why, undid=undid, task=task.id if task else "")
+        return step if self._write({k: v for k, v in asdict(step).items() if v not in ("", None)}) else None
+
+    def _write(self, record: dict) -> bool:
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            with self.path.open("a", encoding="utf-8") as f:
-                f.write(json.dumps(record, ensure_ascii=False) + "\n")
-            if self.path.stat().st_size > MAX_BYTES:
-                self._trim()
+            with self._lock:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                with self.path.open("a", encoding="utf-8") as f:
+                    f.write(json.dumps(record, ensure_ascii=False) + "\n")
+                if self.path.stat().st_size > MAX_BYTES:
+                    self._trim()
         except OSError:
-            return None
-        return step
+            return False
+        return True
+
+    def keep_task(self, task: Task) -> None:
+        """This request is a task: he's doing something for it."""
+        if task.kept:
+            return
+        task.kept = True
+        self._write({"task": task.id, "t": task.t, "ask": kept_words(task.text, self.private()), "by": task.by})
+
+    def end_task(self, task: Task) -> None:
+        if task.kept:
+            self._write({"task": task.id, "end": task.end, "result": task.result})
 
     def _trim(self) -> None:
         lines = self.path.read_text(encoding="utf-8").splitlines()[-MAX_STEPS:]
@@ -93,7 +151,28 @@ class Journal:
     # ---- reading ---------------------------------------------------------------
 
     def steps(self, since: float = 0) -> list[Step]:
+        out = []
+        for d in self._records():
+            try:
+                step = Step(line=str(d["line"]), id=str(d["id"]), t=float(d["t"]), by=str(d.get("by", "")),
+                            undo=d.get("undo") if isinstance(d.get("undo"), dict) else None,
+                            why=str(d.get("why", "")), undid=str(d.get("undid", "")),
+                            task=str(d.get("task", "")))
+            except (ValueError, KeyError, TypeError):
+                continue  # a half-written or hand-edited line
+            if step.t >= since:
+                out.append(step)
+        return out
+
+    def _records(self) -> list[dict]:
+        """Every line that can be read. The Activity window looks every second, so it's read again only when it
+        has changed."""
         try:
+            stat = self.path.stat()
+            stamp = (stat.st_mtime_ns, stat.st_size)
+            read = self._read
+            if read is not None and read[0] == stamp:
+                return read[1]
             text = self.path.read_text(encoding="utf-8")
         except OSError:
             return []
@@ -101,19 +180,35 @@ class Journal:
         for raw in text.splitlines():
             try:
                 d = json.loads(raw)
-                step = Step(line=str(d["line"]), id=str(d["id"]), t=float(d["t"]), by=str(d.get("by", "")),
-                            undo=d.get("undo") if isinstance(d.get("undo"), dict) else None,
-                            why=str(d.get("why", "")), undid=str(d.get("undid", "")))
-            except (ValueError, KeyError, TypeError):
-                continue  # a half-written or hand-edited line
-            if step.t >= since:
-                out.append(step)
+            except ValueError:
+                continue
+            if isinstance(d, dict):
+                out.append(d)
+        self._read = (stamp, out)
         return out
 
-    def today(self, now: float | None = None) -> list[Step]:
+    def tasks(self) -> list[Task]:
+        """The tasks in the journal, oldest first."""
+        out: dict[str, Task] = {}
+        for d in self._records():
+            try:
+                if "ask" in d:
+                    out[str(d["task"])] = Task(str(d["ask"]), str(d.get("by", "")), str(d["task"]), float(d["t"]),
+                                               kept=True)
+                elif "end" in d and str(d["task"]) in out:
+                    task = out[str(d["task"])]
+                    task.end, task.result = float(d["end"]), str(d.get("result", ""))
+            except (ValueError, KeyError, TypeError):
+                continue
+        return list(out.values())
+
+    @staticmethod
+    def midnight(now: float | None = None) -> float:
         lt = time.localtime(time.time() if now is None else now)
-        midnight = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1))
-        return self.steps(since=midnight)
+        return time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1))
+
+    def today(self, now: float | None = None) -> list[Step]:
+        return self.steps(since=self.midnight(now))
 
     def last(self, since: float | None = None) -> Step | None:
         """His newest step that isn't an undo and hasn't been taken back (by default from this run)."""
@@ -128,15 +223,17 @@ class Journal:
         return {s.undid for s in (self.steps() if steps is None else steps) if s.undid}
 
 
-@dataclass
+@dataclass(frozen=True)
 class Row:
-    """One line of the panel's "What he did today" window."""
+    """One step in the panel's Activity window."""
     id: str
     time: str  # "14:05"
     what: str
     by: str
     state: str  # "undo" (he can take it back), "undone" (taken back), "" (he can't)
     undo_label: str = "Undo"
+    task: str = ""
+    t: float = 0.0
 
 
 _UNDO_LABELS = {"untrash": "Put back", "restore_copy": "Put the copy back", "file": "Move to Trash"}
@@ -152,7 +249,7 @@ def rows(journal: "Journal", now: float | None = None) -> list[Row]:
             continue
         state = "undone" if s.id in undone else "undo" if s.undo else ""
         label = _UNDO_LABELS.get(str((s.undo or {}).get("kind", "")), "Undo")
-        out.append(Row(s.id, time.strftime("%H:%M", time.localtime(s.t)), s.what, s.by, state, label))
+        out.append(Row(s.id, time.strftime("%H:%M", time.localtime(s.t)), s.what, s.by, state, label, s.task, s.t))
     return out
 
 

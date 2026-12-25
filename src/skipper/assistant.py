@@ -19,6 +19,7 @@ from __future__ import annotations
 import random
 import threading
 import time
+from contextlib import contextmanager
 from typing import Callable
 
 from . import instant
@@ -33,7 +34,7 @@ from .selection import (
     refers_to_pointer,
     refers_to_selection,
 )
-from .journal import Journal, journal_on, screen_why
+from .journal import Journal, Task, journal_on, screen_why
 from .jobs import (
     FORM_RULES,
     JOB_STEPS,
@@ -81,6 +82,11 @@ class Assistant:
         # Every step he takes, and how to take it back (journal.py); Settings: SKIPPER_JOURNAL=off
         self.journal = Journal(cfg.home) if journal_on(cfg) else None
         self.actions.journal = self.journal
+        if self.journal is not None:
+            self.journal.private = self.private
+        self.doing: Task | None = None  # the request he's working on now (the Activity window, #11)
+        self.asked_by = ""  # who sends the next requests, when it isn't you typing or talking ("a routine")
+        self.show_activity: Callable[[], None] | None = None  # opens the Activity window; None in a terminal
         from .keep import Keep
 
         self.keep = Keep(cfg.home)  # what he moved to the Trash, copies before changes, drafts (#7)
@@ -167,8 +173,15 @@ class Assistant:
         agent = self._agent
         return bool(agent is not None and agent.resume())
 
+    def mark_stopped(self) -> None:
+        """You stopped the request running now: the Activity view says so, whatever part he was in."""
+        doing = self.doing
+        if doing is not None:
+            doing.result = "stopped"
+
     def stop_screen(self, reason: str = "", quietly: bool = False) -> None:
         """Stop what he is doing on screen, from another thread (a spoken "stop", a new task)."""
+        self.mark_stopped()
         agent = self._agent
         if agent is not None:
             agent.stop_by(reason, quietly)
@@ -185,7 +198,39 @@ class Assistant:
         self.speaker.wait()
         return bool(self.confirm(question))
 
+    @contextmanager
+    def _task(self, text: str, by: str = ""):
+        """One request, for the Activity view. Screen work he does for a request is part of that request."""
+        if self.doing is not None:
+            yield self.doing
+            return
+        task = self.doing = Task(text, by)
+        if self.journal is not None:
+            self.journal.task = task
+        try:
+            yield task
+            task.result = task.result or "done"
+        except BaseException:
+            task.result = "failed"
+            raise
+        finally:
+            task.end = time.time()
+            self.doing = None
+            if self.journal is not None:
+                self.journal.task = None
+                self.journal.end_task(task)
+
     def on_screen(self, task: str, look: bool = False, outside: str = "", language: str = "", mode: str = "") -> str:
+        """Screen work, on its own (the bridge, `skipper do`) or for a request: see _on_screen."""
+        with self._task(task.strip() or "What's on my screen?", outside) as doing:
+            if self.journal is not None and not self.cfg.dry_run and (task.strip() or look):
+                self.journal.keep_task(doing)  # a task even when it ends before his first step
+            result = self._on_screen(task, look, outside, language, mode)
+            if doing.result in {"", *FINISHED}:  # two pieces of screen work: the one that didn't get there counts
+                doing.result = result
+            return result
+
+    def _on_screen(self, task: str, look: bool, outside: str, language: str, mode: str) -> str:
         """Hand a task (or a question about the screen) to the screen agent. `outside`: the program that
         sent it over the bridge (Claude Code): he treats the task as something he read, not your words.
         `language`: yours, for his sentences (by default the request's this came from)."""
@@ -309,6 +354,16 @@ class Assistant:
     # ---- one request -----------------------------------------------------
 
     def handle(self, text: str, language: str = "", opened: str = "") -> bool:
+        """Answer one request: see _handle. While it runs it's the task in the Activity view."""
+        if not text.strip():
+            return True
+        if self.show_activity is not None and instant.asks_activity(text, self.cfg.wake_word):
+            self.show_activity()
+            return True
+        with self._task(text.strip(), self.asked_by):
+            return self._handle(text, language, opened)
+
+    def _handle(self, text: str, language: str = "", opened: str = "") -> bool:
         """Answer one request (on screen or aloud). Returns False when the session should end.
 
         `language` is what speech-to-text heard (mr, hi ...), so the reply comes back in it.
@@ -325,6 +380,8 @@ class Assistant:
                 return True
             self.say(phrase("again", lang, what=short(self.last_request, 60)))
             text = self.last_request
+            if self.doing is not None:
+                self.doing.text = text
         if self.unread and instant.asks_rest(text, self.cfg.wake_word):  # it's in the panel already: only speak it
             rest, self.unread = self.unread, []
             for sentence in rest:
@@ -444,7 +501,7 @@ class Assistant:
         model should answer (the last step was on your screen: it may know how to reverse it, ⌘Z and all)."""
         wake = self.cfg.wake_word
         undo = instant.asks_undo(text, wake)
-        if not undo and not instant.asks_what_done(text, wake):
+        if not undo and not instant.asks_what_done(text, wake) and not instant.asks_activity(text, wake):
             return None
         lang = self.reply_lang(text, language)
         if undo:
@@ -579,6 +636,8 @@ class Assistant:
         except ProviderError as e:
             self.out.end()
             self.out.error(str(e))
+            if self.doing is not None:
+                self.doing.result = "failed"
             self.say(phrase("no_brain", self.reply_lang(text, language), title=self.cfg.title))
             self.out.end()
             return True

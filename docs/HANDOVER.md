@@ -11,7 +11,7 @@ instead of adding to it. History belongs in git, plans in `DEVELOPMENT_PLAN.md`.
 - Pull request #6 (`feature/patient-voice`) has help at the right moment (plan #16), the project setup for Claude
   and the patient voice (plan #14). It replaces #5, which is closed.
 - `claude/project-thread-4rgit0` is that branch plus the first slice of job applications (plan #22, draft pull request #7)
-  and Sarvam for Hindi and Marathi (plan #19).
+  and Sarvam for Hindi and Marathi (plan #19), and then the Activity view (plan #11).
 - The local `main` branch is behind GitHub's: update it before starting a new branch from it.
 
 ## Open
@@ -21,6 +21,7 @@ instead of adding to it. History belongs in git, plans in `DEVELOPMENT_PLAN.md`.
 - Job applications: no "biodata", and a PDF résumé can't be read in yet (.docx, .txt and .md can).
 - Sarvam (`--stt sarvam`, `--tts sarvam`): tested with a stand-in for its service, never with a real key or voice.
   Offline Indian-language models need installs, so they wait for the owner's OK.
+- The Activity window has only been drawn with a stand-in for AppKit: look at its layout on the Mac.
 - Plan #16's second half, background work that prepares things, is not built.
 - The app installed on the owner's Mac is still FRIDAY 0.14.0. Moving to 0.15 is the owner's decision;
   the steps are in the README under "Upgrading from FRIDAY".

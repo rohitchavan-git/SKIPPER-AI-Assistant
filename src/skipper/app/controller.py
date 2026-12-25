@@ -168,12 +168,40 @@ class Controller:
 
     on_event = None  # (step key) -> None: something the first run waits for happened (app/run.py, Q9)
 
-    def journal_rows(self) -> list:
-        """Today's steps for the "What he did today" window (journal.rows)."""
-        from ..journal import rows
+    def activity(self):
+        """What the Activity window shows (#11): now, coming up, and today's finished tasks."""
+        from ..activity import STATES, Activity, Now, coming_up, finished
 
-        journal = getattr(self.assistant(), "journal", None)
-        return rows(journal) if journal is not None else []
+        assistant = self.assistant()
+        journal = getattr(assistant, "journal", None)
+        doing = getattr(assistant, "doing", None)
+        now = None
+        if self.busy:
+            steps = tuple(s.what for s in journal.steps(since=doing.t) if s.task == doing.id) \
+                if journal is not None and doing is not None else ()
+            now = Now(doing.text if doing is not None else "", doing.by if doing is not None else "",
+                      STATES.get(self.state, "Working"),
+                      time.strftime("%H:%M", time.localtime(doing.t)) if doing is not None else "", steps)
+        timers = getattr(getattr(assistant, "actions", None), "running_timers", list)()
+        pending = self._pending
+        return Activity(now, tuple(coming_up(self.cfg.home, timers, pending[0] if pending else "")),
+                        tuple(finished(journal, running=doing.id if doing is not None else ""))
+                        if journal is not None else ())
+
+    def stop_waiting(self, kind: str, key: str) -> bool:
+        """Cancel (a timer, the request waiting behind this one), or Pause and Resume (a routine)."""
+        from ..routines import Routines
+
+        if kind == "next":
+            waiting, self._pending = self._pending, None
+            return waiting is not None
+        if kind == "timer":
+            return self.assistant().actions.cancel_timer(key)
+        routines = Routines(self.cfg.home)
+        r = next((r for r in routines.all() if r.id == key), None)
+        if r is None:
+            return False
+        return (routines.resume if r.paused else routines.pause)(key) is not None
 
     def undo_step(self, step_id: str) -> str:
         """The window's Undo button: take back that step. Returns what to show (his usual words)."""
@@ -194,6 +222,7 @@ class Controller:
             console = self._console = PanelConsole(self.view, lambda: not self._quiet.is_set(), self.log)
             self._assistant = self._make_assistant(self.cfg, console)
             self._assistant.confirm = self._ask
+            self._assistant.show_activity = getattr(self.view, "show_activity", None)  # "show me your activity" (#11)
             self._assistant.panel = True  # his replies are shown, so long ones needn't all be read out (#14)
             self._assistant.answer = self.answer  # a click on the card at the button (Q11)
             if hasattr(self.view, "in_bar"):
@@ -440,9 +469,9 @@ class Controller:
         except Exception:
             pass
 
-    def submit(self, text: str, suggest: bool = True) -> bool:
+    def submit(self, text: str, suggest: bool = True, by: str = "") -> bool:
         """A typed request. While he is busy, see typed_while_busy. False when empty. `suggest=False`: no
-        next step offered after it (a routine: you may not be there)."""
+        next step offered after it (a routine: you may not be there). `by`: who asked, when it wasn't you."""
         text = " ".join(text.split())
         if not text:
             return False
@@ -454,7 +483,12 @@ class Controller:
             self.view.you(text)
             if self.log:
                 self.log(f"you (typed): {text}")
-            self.assistant().handle(text, heard_style("", text))
+            assistant = self.assistant()
+            assistant.asked_by = by
+            try:
+                assistant.handle(text, heard_style("", text))
+            finally:
+                assistant.asked_by = ""
 
         return self._start(work, suggest)
 
@@ -655,6 +689,8 @@ class Controller:
         a = self._assistant
         if a is not None:
             a.speaker.stop()
+            if self.busy and hasattr(a, "mark_stopped"):
+                a.mark_stopped()  # for the Activity view
             agent = getattr(a, "_agent", None)
             if agent is not None:
                 agent.stop.set()

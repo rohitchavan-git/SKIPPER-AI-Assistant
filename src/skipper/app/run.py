@@ -203,7 +203,7 @@ def run_app(cfg: Config, out: Console) -> int:  # pragma: no cover - needs a Mac
                      once={"Run": run_it, "Not now": not_now})
 
     routine_clock = RoutineClock(routines, busy=lambda: controller.busy, ask=ask_first,
-                                 run=lambda request: controller.submit(request, suggest=False),  # you may be away
+                                 run=lambda request: controller.submit(request, suggest=False, by="a routine"),
                                  log=log, now=datetime.now)
     clock_timer = NSTimer.timerWithTimeInterval_repeats_block_(30.0, True, lambda t: routine_clock.tick())
     from Foundation import NSRunLoop, NSRunLoopCommonModes

@@ -120,7 +120,7 @@ TONE = Setting("tone", "Tone", (("Default", "default"), ("Warm", "warm"), ("Brie
                "How he sounds, with either brain. He's honest in every tone.")
 PRIVATE = Setting("private", "Private mode", (("Off", "off"), ("On", "on")),
                   "On: he remembers nothing new, and what he already remembers isn't sent to the brain. Undo and "
-                  "What He Did Today still work: they never leave your Mac.")
+                  "Activity still work, without what you asked: they never leave your Mac.")
 TEXT_SIZE = Setting("text_size", "Text size", (("Normal", "normal"), ("Large", "large"), ("Larger", "larger")),
                     "How big what he says in the panel is.")
 NARRATE = Setting("narrate", "Narration", (("Steps that matter", "key"), ("Every step", "every")),

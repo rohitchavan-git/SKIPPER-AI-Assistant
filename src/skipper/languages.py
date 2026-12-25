@@ -236,10 +236,10 @@ PHRASES: dict[str, dict[str, str]] = {
         "hinglish": "Ruk gaya.",
     },
     "stopped_did": {  # after Stop: what's done, and that it can be taken back (Q12)
-        "en": "I did {n} step(s) before that. Say “undo” to take them back, or see What He Did Today.",
-        "hi": "उससे पहले मैंने {n} काम किए। वापस लेने के लिए “undo” कहिए, या What He Did Today देखिए।",
-        "mr": "त्याआधी मी {n} कामं केली. परत घेण्यासाठी “undo” म्हणा, किंवा What He Did Today पाहा.",
-        "hinglish": "Usse pehle maine {n} kaam kiye. Wapas lene ke liye “undo” boliye, ya What He Did Today dekhiye.",
+        "en": "I did {n} step(s) before that. Say “undo” to take them back, or see Activity.",
+        "hi": "उससे पहले मैंने {n} काम किए। वापस लेने के लिए “undo” कहिए, या Activity देखिए।",
+        "mr": "त्याआधी मी {n} कामं केली. परत घेण्यासाठी “undo” म्हणा, किंवा Activity पाहा.",
+        "hinglish": "Usse pehle maine {n} kaam kiye. Wapas lene ke liye “undo” boliye, ya Activity dekhiye.",
     },
     "wont_remember": {  # a secret is never kept in memory (#12)
         "en": "I won't remember that: {why}.",

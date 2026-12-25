@@ -175,6 +175,18 @@ _WHAT_DONE = re.compile(
     r"|^(?:(?:आज|तू|तुम्ही) )*(?:काय|काय काय) (?:केलं|केलंस|केले|केलेत|केलंत)(?: आज)?$")
 
 
+# "Show me your activity": the Activity window (activity.py). Not "open Activity Monitor", which is an app.
+_ACTIVITY = re.compile(
+    r"^(?:show|open|see)(?: me)?(?: (?:the|your))? activity(?: (?:view|window|list))?$"
+    r"|^(?:(?:apni|apna|teri) )?activity (?:dikhao|dikha|dikhado|dikha do|kholo|khol|dakhav|dakhva|ughad|ughada)$"
+    r"|^(?:(?:अपनी|तुझी|तुमची) )?(?:एक्टिविटी|ऐक्टिविटी|ॲक्टिव्हिटी|अॅक्टिव्हिटी|activity) "
+    r"(?:दिखाओ|दिखा दो|दिखाइए|खोलो|दाखव|दाखवा|उघड|उघडा)$")
+
+
+def asks_activity(text: str, wake_word: str = "rohit") -> bool:
+    return bool(_ACTIVITY.match(_normalize(text, wake_word)))
+
+
 _NEVER = re.compile(
     r"^(?:what (?:will|would|do) you never do|what (?:won't|will you not|wouldn't|would you not) you do"
     r"|what won't you do|what are your (?:rules|limits)|what do you refuse to do|what (?:will|do) you refuse to do)$"

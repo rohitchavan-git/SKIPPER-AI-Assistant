@@ -194,7 +194,7 @@ A floating bar appears near the bottom of the screen, and his icon in the menu b
 - **Brains** (menu bar icon > Brains…, Q8): ChatGPT (through Codex) and Claude (through Claude Code), each with whether it's installed and signed in and one button for the next step. Install runs the vendor's own command in Terminal, where you watch it. Signing in to ChatGPT shows the web address and one-time code Codex prints, and opens the page; Claude's sign-in is Anthropic's own `claude auth login`, in Terminal. Use this brain switches to it. SKIPPER never reads or keeps a sign-in: each tool keeps its own. `skipper brains` shows the same in a terminal.
 - **Memory** (menu bar icon > Memory…, #12): every fact he remembers, with who asked and when, each with a Delete button, and Forget Everything (a copy is kept as a .bak on your Mac). Settings > Private mode stops him remembering anything new and keeps what he knows out of the brain. An Aadhaar number is kept only masked, XXXX XXXX 1234 (#23); card numbers, PANs, passwords and codes aren't kept at all. "Review what you remember" gets a numbered list, and he forgets the ones you name. When you say you'll do something later ("I'll call the bank tomorrow"), he offers once to remind you.
 - **Check for Updates** (menu bar icon, Q10): upgrades him with `uv tool upgrade` in the background, says what changed (from the CHANGES.md he ships with), and offers a restart; SKIPPER.app keeps its launcher, so macOS keeps your permissions. `skipper update` does the same in a terminal.
-- **What He Did Today** (menu bar icon > What He Did Today…): today's steps, with Undo where he can (#7).
+- **Activity** (menu bar icon > Activity…, or “show me your activity”, #11): what he's doing now, with Stop; what's coming up (timers, routines, a request waiting behind this one), with Cancel, Pause or Resume; and today's finished tasks, each with how it ended and its steps, with Undo where he can (#7). It keeps itself up to date while it's open. `skipper activity` prints the finished tasks and routines in a terminal; timers and the task running now are only in the app.
 - **Settings** (menu bar icon > Settings…): the shortcut (⌃Space, ⌥Space, ⌃⌥Space, ⇧⌘Space or ⌃⌥F), how he uses your Mac (Full access, ask first, point only, off), which apps Full access covers, the second check, the language you speak, the language he replies in, replies on screen or spoken, model speed (Default or Fastest), mouse speed, what happens when you take over, whether your pointer moves, starting while you talk, keeping the keyboard in SKIPPER, your wake word, custom instructions, and resetting his memory. They are saved in `~/.skipper/.env`, so `skipper` in a terminal uses them too.
 
 If ⌃Space switches your keyboard language (macOS uses it for input sources when you have more than one), pick another shortcut in Settings, or turn that one off in System Settings > Keyboard > Keyboard Shortcuts > Input Sources.
@@ -532,8 +532,11 @@ He keeps a journal of every step he takes, in `~/.skipper/journal.jsonl`. It nev
   the copy back keeps the version it replaces too. Copies are kept for 30 days, 1 GB at most.
 - **A draft before a Send (#7).** What he typed in the task goes into `~/.skipper/drafts.md` before the question
   about Send (or a send key), so a send you stop isn't lost: `I kept what I wrote in your drafts.`
-- **In the panel:** menu bar icon > What He Did Today… lists today's steps, newest first, with a button on each
-  one he can take back (Undo, Put back, Put the copy back) and "Taken back" on the ones he has.
+- **In the panel:** menu bar icon > Activity… lists today's tasks, newest first, with their steps, a button on each
+  step he can take back (Undo, Put back, Put the copy back) and "Taken back" on the ones he has.
+- **What you asked is kept with its steps (#11),** in the same file on your Mac, only for requests he did something
+  for. In Private mode it says "A request in Private mode" instead, and a request with a card or ID number, a
+  password or a code in it isn't kept in words either.
 - **Opening an app or a web page is recorded but not taken back.** He says so, and doesn't close apps for
   you, since they may hold unsaved work.
 - **Steps a Claude Code task asked for** are marked "for Claude Code".

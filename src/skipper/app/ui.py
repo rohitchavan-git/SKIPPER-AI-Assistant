@@ -54,9 +54,10 @@ from AppKit import (
     NSWindow,
     NSWorkspace,
 )
-from Foundation import NSObject
+from Foundation import NSObject, NSTimer
 from PyObjCTools import AppHelper
 
+from ..activity import Activity
 from ..screen.safety import click_only, money_risk
 from ..wake import DEFAULT_WAKE_WORD, clean_wake_word
 from .settings import FULL_ACCESS_APPS_NOTE, SETTINGS, WAKE_WORD_NOTE, clean_app_list, shortcut_label, shown_choice
@@ -97,7 +98,8 @@ _STYLE_BORDERLESS = 0
 _STYLE_NONACTIVATING = 1 << 7
 _STYLE_TITLED, _STYLE_CLOSABLE, _STYLE_RESIZABLE = 1 << 0, 1 << 1, 1 << 3
 SETTINGS_W, SETTINGS_NOTE_W = 560, 340
-JOURNAL_W = 560  # the What He Did Today window
+ACTIVITY_W = 600  # the Activity window
+ACTIVITY_SHOWN = 3  # a finished task with more steps than this shows them when you ask
 SETTINGS_MARGIN = 24  # space kept clear above and below the settings window
 _PANEL_LEVEL = 25  # NSStatusWindowLevel: above other apps' always-on-top windows, like Spotlight
 _FLOATING_LEVEL = 3  # settings windows: above your normal windows
@@ -432,7 +434,7 @@ class PanelUI(NSObject):
         menu = NSMenu.alloc().init()
         self.open_item = menu.addItemWithTitle_action_keyEquivalent_("Open SKIPPER", "toggle:", "")
         menu.addItemWithTitle_action_keyEquivalent_("Settings…", "openSettings:", ",")
-        menu.addItemWithTitle_action_keyEquivalent_("What He Did Today…", "openJournal:", "")
+        menu.addItemWithTitle_action_keyEquivalent_("Activity…", "openActivity:", "")
         menu.addItemWithTitle_action_keyEquivalent_("Memory…", "openMemory:", "")
         menu.addItemWithTitle_action_keyEquivalent_("Brains…", "openBrains:", "")
         menu.addItemWithTitle_action_keyEquivalent_("Welcome…", "openWelcome:", "")
@@ -1158,82 +1160,155 @@ class PanelUI(NSObject):
     def closeInstructions_(self, sender):
         self.instructions_window.orderOut_(None)
 
-    # ---- what he did today (#7) ------------------------------------------------------------------------
-
-    def openJournal_(self, sender):
-        if getattr(self, "journal_window", None) is None:
-            self.journal_window = NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
-                NSMakeRect(0, 0, JOURNAL_W, 420), _STYLE_TITLED | _STYLE_CLOSABLE | _STYLE_RESIZABLE,
-                NSBackingStoreBuffered, False)
-            self.journal_window.setTitle_("What He Did Today")
-            self.journal_window.setReleasedWhenClosed_(False)
-            self.journal_window.setLevel_(_FLOATING_LEVEL)
-            self.journal_window.setContentMinSize_((JOURNAL_W, 160))
-        self._fill_journal()
-        NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
-        self.journal_window.center()
-        self.journal_window.makeKeyAndOrderFront_(None)
+    # ---- the Activity window: now, coming up, finished today (#11, with #7's Undo) ----------------------
 
     @objc.python_method
-    def _fill_journal(self) -> None:
-        """One row per step, newest first: the time, what he did (and for whom), and Undo where he can."""
-        self.journal_ids = []
-        rows = self.controller.journal_rows() if self.controller is not None else []
-        view = FlippedView.alloc().initWithFrame_(NSMakeRect(0, 0, JOURNAL_W, 100))
-        y = 16
-        if not rows:
-            empty = label("He hasn't done anything yet today. Steps he takes show here, and the ones he can take "
-                          "back get a button.", 13)
-            empty.setTextColor_(NSColor.secondaryLabelColor())
-            empty.setFrame_(NSMakeRect(20, y, JOURNAL_W - 40, 40))
-            view.addSubview_(empty)
-            y += 48
-        for row in rows:
-            when = label(row.time, 12)
-            when.setTextColor_(NSColor.secondaryLabelColor())
-            when.setFrame_(NSMakeRect(16, y + 4, 44, 18))
-            view.addSubview_(when)
-            what = label(row.what + (f"  (for {row.by})" if row.by else ""), 13)
-            what.setTextColor_(NSColor.secondaryLabelColor() if row.state == "undone" else NSColor.labelColor())
-            h = max(20, text_height(what, JOURNAL_W - 220))
-            what.setFrame_(NSMakeRect(64, y + 3, JOURNAL_W - 220, h))
-            view.addSubview_(what)
-            if row.state == "undo":
-                b = NSButton.buttonWithTitle_target_action_(row.undo_label, self, "undoStep:")
-                b.setFrame_(NSMakeRect(JOURNAL_W - 150, y - 2, 134, 28))
-                b.setTag_(len(self.journal_ids))
-                b.setAccessibilityLabel_(f"{row.undo_label}: {row.what}")
-                view.addSubview_(b)
-                self.journal_ids.append(row.id)
-            elif row.state == "undone":
-                done = label("Taken back", 12)
-                done.setTextColor_(NSColor.secondaryLabelColor())
-                done.setFrame_(NSMakeRect(JOURNAL_W - 150, y + 4, 134, 18))
-                view.addSubview_(done)
-            y += h + 14
-        foot = label("Kept in ~/.skipper/journal.jsonl, on this Mac only. Files he moved to the Trash, copies "
-                     "he kept before changing a file, and drafts (~/.skipper/drafts.md) are in his folder too.", 11)
-        foot.setTextColor_(NSColor.secondaryLabelColor())
-        fh = text_height(foot, JOURNAL_W - 40)
-        foot.setFrame_(NSMakeRect(20, y + 6, JOURNAL_W - 40, fh))
-        view.addSubview_(foot)
-        height = y + fh + 24
-        view.setFrame_(NSMakeRect(0, 0, JOURNAL_W, height))
-        scroll = NSScrollView.alloc().initWithFrame_(NSMakeRect(0, 0, JOURNAL_W, min(height, 560)))
+    def show_activity(self) -> None:
+        """"Show me your activity", from his thread."""
+        on_main(lambda: self.openActivity_(None))
+
+    def openActivity_(self, sender):
+        if self.controller is None:
+            return
+        if getattr(self, "activity_window", None) is None:
+            self.activity_window = NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
+                NSMakeRect(0, 0, ACTIVITY_W, 420), _STYLE_TITLED | _STYLE_CLOSABLE | _STYLE_RESIZABLE,
+                NSBackingStoreBuffered, False)
+            self.activity_window.setTitle_("Activity")
+            self.activity_window.setReleasedWhenClosed_(False)
+            self.activity_window.setLevel_(_FLOATING_LEVEL)
+            self.activity_window.setContentMinSize_((ACTIVITY_W, 160))
+            self.activity_open = set()  # the finished tasks whose steps you asked to see
+        self.activity_shown = None
+        self._fill_activity()
+        full = self.activity_window.contentView().documentView().frame().size.height
+        self.activity_window.setContentSize_((ACTIVITY_W, min(max(full, 160), 560)))
+        NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
+        self.activity_window.center()
+        self.activity_window.makeKeyAndOrderFront_(None)
+        if getattr(self, "activity_timer", None) is None:
+            self.activity_timer = NSTimer.scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_(
+                1.0, self, "refreshActivity:", None, True)
+
+    def refreshActivity_(self, timer):
+        """Once a second while the window is open; drawn again only when something changed."""
+        if not self.activity_window.isVisible() and not self.activity_window.isMiniaturized():
+            timer.invalidate()
+            self.activity_timer = None
+            return
+        self._fill_activity()
+
+    @objc.python_method
+    def _fill_activity(self) -> None:
+        try:
+            activity = self.controller.activity()
+        except Exception as e:  # keep what's shown: the next second tries again
+            if self.controller.log:
+                self.controller.log(f"activity: {type(e).__name__}: {e}")
+            activity = getattr(self, "activity_shown", None) or Activity()
+        if activity == getattr(self, "activity_shown", None):
+            return
+        self.activity_shown = activity
+        self._draw_activity(activity)
+
+    @objc.python_method
+    def _draw_activity(self, activity) -> None:
+        """Three parts: now (Stop), coming up (Cancel, Pause, Resume) and today's finished tasks (Undo)."""
+        self.activity_buttons = []  # what each button does, by its tag
+        view = FlippedView.alloc().initWithFrame_(NSMakeRect(0, 0, ACTIVITY_W, 100))
+        grey, black = NSColor.secondaryLabelColor(), NSColor.labelColor()
+        text_x, text_w = 72, ACTIVITY_W - 72 - 160
+
+        def put(text, y, size=13, x=text_x, w=text_w, tint=black, weight=NSFontWeightRegular) -> float:
+            f = label(text, size, weight=weight)
+            f.setTextColor_(tint)
+            h = max(18, text_height(f, w))
+            f.setFrame_(NSMakeRect(x, y, w, h))
+            view.addSubview_(f)
+            return h
+
+        def button(title, y, about, do) -> None:
+            b = NSButton.buttonWithTitle_target_action_(title, self, "activityButton:")
+            b.setFrame_(NSMakeRect(ACTIVITY_W - 150, y - 5, 134, 28))
+            b.setTag_(len(self.activity_buttons))
+            b.setAccessibilityLabel_(f"{title}: {about}")
+            view.addSubview_(b)
+            self.activity_buttons.append(do)
+
+        def heading(text, y) -> float:
+            return y + put(text, y, 12, x=16, w=ACTIVITY_W - 32, tint=grey, weight=NSFontWeightSemibold) + 8
+
+        def step_row(s, y) -> float:
+            h = put(s.what, y, 12, x=text_x + 12, w=text_w - 12, tint=grey if s.state == "undone" else black)
+            if s.state == "undo":
+                button(s.undo_label, y, s.what, lambda: self.note(self.controller.undo_step(s.id)))
+            elif s.state == "undone":
+                put("Taken back", y, 12, x=ACTIVITY_W - 150, w=134, tint=grey)
+            return y + h + 10
+
+        y = heading("Now", 16)
+        now = activity.now
+        if now is None:
+            y += put("Nothing running.", y, x=16, w=ACTIVITY_W - 32, tint=grey) + 14
+        else:
+            who = f"  (for {now.by})" if now.by else ""
+            put(now.since, y, 12, x=16, w=50, tint=grey)
+            button("Stop", y, now.text or now.state, self.controller.stop)
+            y += put((now.text or now.state) + who, y, weight=NSFontWeightSemibold) + 4
+            if now.text:
+                y += put(now.state, y, 12, tint=grey) + 4
+            for what in now.steps[-5:]:
+                y += put(what, y, 12, x=text_x + 12, w=text_w - 12) + 4
+            y += 10
+
+        if activity.waiting:
+            y = heading("Coming up", y + 4)
+            for w in activity.waiting:
+                button(w.button, y, w.text, lambda w=w: self.controller.stop_waiting(w.kind, w.key))
+                y += put(w.text, y, x=16, w=ACTIVITY_W - 32 - 150) + 2
+                y += put(w.when, y, 12, x=16, w=ACTIVITY_W - 32 - 150, tint=grey) + 12
+
+        y = heading("Finished today", y + 4)
+        if not activity.finished:
+            y += put("Nothing yet. Tasks he does show here, and steps he can take back get a button.", y, x=16,
+                     w=ACTIVITY_W - 32, tint=grey) + 14
+        for f in activity.finished:
+            put(f.time, y, 12, x=16, w=50, tint=grey)
+            who = f"  (for {f.by})" if f.by else ""
+            if not f.text:  # a step that isn't part of a task
+                y = step_row(f.steps[0], y) + 4
+                continue
+            shown = len(f.steps) <= ACTIVITY_SHOWN or f.id in self.activity_open
+            if len(f.steps) > ACTIVITY_SHOWN:
+                button("Hide steps" if shown else f"Show {len(f.steps)} steps", y, f.text,
+                       lambda f=f: self.activity_open.symmetric_difference_update({f.id}))
+            y += put(f.text + who, y, weight=NSFontWeightSemibold) + 2
+            y += put(f.result, y, 12, tint=grey) + 8
+            for s in f.steps if shown else ():
+                y = step_row(s, y)
+            y += 6
+
+        y += put("Kept in ~/.skipper/journal.jsonl, on this Mac only. Files he moved to the Trash, copies he kept "
+                 "before changing a file, and drafts (~/.skipper/drafts.md) are in his folder too.", y + 6, 11, x=16,
+                 w=ACTIVITY_W - 32, tint=grey) + 24
+        view.setFrame_(NSMakeRect(0, 0, ACTIVITY_W, y))
+        old = self.activity_window.contentView()
+        at = old.contentView().bounds().origin if isinstance(old, NSScrollView) else (0, 0)
+        scroll = NSScrollView.alloc().initWithFrame_(old.frame())
         scroll.setHasVerticalScroller_(True)
         scroll.setAutohidesScrollers_(True)
         scroll.setDrawsBackground_(False)
         scroll.setDocumentView_(view)
-        self.journal_window.setContentView_(scroll)
-        self.journal_window.setContentSize_((JOURNAL_W, min(height, 560)))
+        self.activity_window.setContentView_(scroll)
+        view.scrollPoint_(at)  # where you had scrolled to
 
-    def undoStep_(self, sender):
+    def activityButton_(self, sender):
         i = int(sender.tag())
-        if not 0 <= i < len(getattr(self, "journal_ids", [])):
+        if not 0 <= i < len(getattr(self, "activity_buttons", [])):
             return
-        said = self.controller.undo_step(self.journal_ids[i])
-        self.note(said)
-        self._fill_journal()
+        self.activity_buttons[i]()
+        self.activity_shown = None  # drawn again now, whatever changed
+        self._fill_activity()
 
     def resetMemory_(self, sender):
         alert = NSAlert.alloc().init()

@@ -13,6 +13,7 @@
   skipper jobs [set|resume|tailor|applied]   your details, résumé and list for job applications (#22)
   skipper suggestions [reset]   next steps he offers when a task ends: what you've turned off, or bring it back
   skipper key [set|remove] <vendor>      keep an API key in your login Keychain, not a file (#18)
+  skipper activity              what's coming up, and today's tasks with their steps (#11)
   skipper journal [--days N]    what he did today, step by step (--clear starts a new journal)
   skipper undo [N]              take back his last step, or step N of the journal
   skipper say "text"            hear his voice
@@ -117,6 +118,7 @@ def build_parser() -> argparse.ArgumentParser:
     sg.add_argument("action", nargs="?", choices=["list", "reset"], default="list")
     mem = sub.add_parser("memory", parents=[opts], help="show what he remembers, or reset it")
     mem.add_argument("action", nargs="?", choices=["show", "reset", "export"], default="show")
+    sub.add_parser("activity", parents=[opts], help="what's coming up, and today's tasks with their steps")
     jr = sub.add_parser("journal", parents=[opts], help="what he did today, step by step, and what can be taken back")
     jr.add_argument("--days", type=int, default=1, help="the last N days instead of today")
     jr.add_argument("--clear", action="store_true", help="start a new journal (the old one is kept as .bak)")
@@ -388,6 +390,16 @@ def cmd_memory(cfg: Config, action: str) -> int:
         print(f"  • {e.text}" + (dim(f"  ({about})") if about else ""))
     if entries:
         print(dim("Forget one: say \"forget <words>\", or use Memory… in the menu bar icon."))
+    return 0
+
+
+def cmd_activity(cfg: Config) -> int:
+    """The Activity window, in a terminal (#11). What the app is doing now, and its timers, are only in the app."""
+    from .activity import Activity, as_text, coming_up, finished
+    from .journal import Journal
+
+    lines = as_text(Activity(None, tuple(coming_up(cfg.home)), tuple(finished(Journal(cfg.home)))))
+    print("\n".join(lines) if lines else dim("Nothing coming up, and he hasn't done anything yet today."))
     return 0
 
 
@@ -700,6 +712,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_jobs(cfg, args.action, args.rest, out)
         if command == "suggestions":
             return cmd_suggestions(cfg, args.action)
+        if command == "activity":
+            return cmd_activity(cfg)
         if command == "journal":
             return cmd_journal(cfg, args.days, args.clear)
         if command == "brains":

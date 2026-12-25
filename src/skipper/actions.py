@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import threading
+import time
 import urllib.parse
 import uuid
 import webbrowser
@@ -234,6 +235,7 @@ class Actions:
         self.system = platform.system()
         self.timers: list[threading.Timer] = []
         self._timers: dict[str, threading.Timer] = {}  # by key, so a timer can be taken back
+        self._rings: dict[str, tuple[str, float]] = {}  # by key: its label and when it rings (Activity, #11)
         self.lang = "en"  # the language of his replies to the request running now (the assistant sets it)
         self.journal = None  # journal.Journal: every command he runs, and how to take it back
         self._undo: dict | None = None  # set by a command that can be taken back
@@ -362,6 +364,7 @@ class Actions:
 
         def ring() -> None:
             self._timers.pop(key, None)
+            self._rings.pop(key, None)
             done()
 
         t = threading.Timer(a.seconds, ring)
@@ -369,8 +372,29 @@ class Actions:
         t.start()
         self.timers.append(t)
         self._timers[key] = t
+        self._rings[key] = (f"Timer: {label}" if label else f"Timer for {say_duration(a.seconds)}", time.time() + a.seconds)
         self._undo = {"kind": "timer", "key": key}
         return None
+
+    def running_timers(self) -> list[tuple[str, str, float]]:
+        """Timers that haven't gone off: (key, label, when it rings)."""
+        return [(key, *self._rings[key]) for key in list(self._timers) if key in self._rings]
+
+    def cancel_timer(self, key: str) -> bool:
+        """Cancel, in the Activity window: the same as undoing the step that set it. False when it has gone off."""
+        if self.journal is not None:
+            step = next((s for s in self.journal.steps() if (s.undo or {}).get("key") == key), None)
+            if step is not None:
+                return self.undo(step)[0]
+        return self._stop_timer(key)
+
+    def _stop_timer(self, key: str) -> bool:
+        t = self._timers.pop(key, None)
+        self._rings.pop(key, None)
+        alive = t is not None and t.is_alive()
+        if t is not None:
+            t.cancel()
+        return alive
 
     def _chime(self) -> None:
         sound = Path("/System/Library/Sounds/Glass.aiff")
@@ -777,10 +801,7 @@ class Actions:
             elif kind == "restore_copy":  # the copy he kept before changing a file, put back over it
                 ok = not self._keeper().restore(u)
             elif kind == "timer":
-                t = self._timers.pop(str(u.get("key", "")), None)
-                ok = t is not None and t.is_alive()
-                if t is not None:
-                    t.cancel()
+                ok = self._stop_timer(str(u.get("key", "")))
             else:
                 return False, step.why or "other"
         except (OSError, subprocess.SubprocessError, ValueError) as e:
