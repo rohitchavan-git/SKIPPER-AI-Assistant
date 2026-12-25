@@ -23,6 +23,7 @@ from typing import Callable
 
 from . import instant
 from .actions import Actions
+from .checklist import short
 from .config import Config
 from .console import Console
 from .selection import (
@@ -80,6 +81,7 @@ class Assistant:
         self.on_turn: Callable[[str, int], None] | None = None  # you took over: whose turn it is (the panel)
         self.screen_mode = ""  # of the screen task starting now (guide, look, live, full...), for the panel
         self._agent = None
+        self.last_request = ""  # what "do it again" repeats (#12)
         self.keyboard = None  # the panel's bar, when there is one (see screen/hands.py)
         self.apps: dict[str, str] | None = None  # installed apps, for "open <app>" (None: look on this Mac)
         self.app_wait_s = 3.0  # after opening an app, how long to wait for it to come to the front
@@ -240,6 +242,14 @@ class Assistant:
         text = text.strip()
         if not text:
             return True
+        if instant.asks_again(text, self.cfg.wake_word):  # "do it again": the last request, once more (#12)
+            lang = self.reply_lang(text, language)
+            if not self.last_request:
+                self.say(phrase("again_none", lang))
+                self.out.end()
+                return True
+            self.say(phrase("again", lang, what=short(self.last_request, 60)))
+            text = self.last_request
         # Your language, for the screen work this request leads to: the brain's ">> screen" line is often
         # its own English rewording of what you said.
         self.request_lang = language or guess_language(text)
@@ -249,6 +259,7 @@ class Assistant:
         try:
             start = self.opening(text)
             if start is not None:
+                self.last_request = text
                 return self._handle_opening(text, start, language, opened)
             if instant.asks_never(text, self.cfg.wake_word):
                 reply = phrase("never_do", self.reply_lang(text, language))
@@ -262,7 +273,10 @@ class Assistant:
                     return answered
             quick = instant.match(text, self.cfg.title, self.cfg.wake_word, lang=self.reply_lang(text, language))
             if quick is not None:
+                if not quick.stop:
+                    self.last_request = text
                 return self._handle_instant(text, quick)
+            self.last_request = text
             return self._handle_model(text, language)
         finally:
             self.request_lang = ""

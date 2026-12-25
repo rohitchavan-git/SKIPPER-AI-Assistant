@@ -610,6 +610,19 @@ def verhoeff_ok(digits: str) -> bool:
     return c == 0
 
 
+def mask_aadhaar(text: str) -> str:
+    """Every Aadhaar number in the text in UIDAI's masked form, XXXX XXXX 1234: only the last four kept (#23)."""
+    def masked(m: re.Match) -> str:
+        return "XXXX XXXX " + re.sub(r"\D", "", m.group())[-4:]
+
+    text = _AADHAAR_WHOLE.sub(masked, text)  # written 1234 5678 9012, and not part of a longer number
+    return _AADHAAR_RUN.sub(lambda m: masked(m) if verhoeff_ok(m.group()) else m.group(), text)
+
+
+# Three groups of four and nothing more: a card number (4111 1111 1111 1111) is never mistaken for one
+_AADHAAR_WHOLE = re.compile(r"(?<!\d)(?<!\d[ -])\d{4}[ -]\d{4}[ -]\d{4}(?![ -]?\d)")
+
+
 def text_risk(text: str) -> str | None:
     """Why this text must not be typed for you, or None."""
     for m in _DIGIT_RUN.finditer(text):

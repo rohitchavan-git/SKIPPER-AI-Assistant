@@ -106,6 +106,7 @@ def build_parser() -> argparse.ArgumentParser:
     rt.add_argument("--days", default="daily", help="daily, weekdays, weekends, or mon,wed,fri")
     rt.add_argument("--ask", action="store_true", help="ask first each time")
     rt.add_argument("--app", default="", help="run when this app opens (once a day) instead of at a time")
+    rt.add_argument("--folder", default="", help="run when a new file lands in this folder, like ~/Downloads")
     mem = sub.add_parser("memory", parents=[opts], help="show what he remembers, or reset it")
     mem.add_argument("action", nargs="?", choices=["show", "reset", "export"], default="show")
     jr = sub.add_parser("journal", parents=[opts], help="what he did today, step by step, and what can be taken back")
@@ -238,17 +239,18 @@ def cmd_key(action: str, vendor: str, run=subprocess.run) -> int:
 
 
 def cmd_routines(cfg: Config, action: str, rest: list[str], days: str = "daily", ask: bool = False,
-                 app: str = "") -> int:
+                 app: str = "", folder: str = "") -> int:
     """Routines (#25): list them, add one, remove or resume one by its number."""
     from .routines import RoutineError, Routines
 
     routines = Routines(cfg.home)
     try:
-        if action == "add" and app:
+        if action == "add" and (app or folder):
             if not rest:
-                print("Usage: skipper routines add --app Zoom \"turn on Do Not Disturb\" [--ask]")
+                print("Usage: skipper routines add --app Zoom \"turn on Do Not Disturb\" [--ask]\n"
+                      "       skipper routines add --folder ~/Downloads \"move PDFs into Documents/PDFs\"")
                 return 2
-            r = routines.add("", "daily", " ".join(rest), ask, app)
+            r = routines.add("", "daily", " ".join(rest), ask, app, folder)
             print(f"Added: {r.describe()}")
             return 0
         if action == "add":
@@ -603,7 +605,7 @@ def main(argv: list[str] | None = None) -> int:
         if command == "key":
             return cmd_key(args.action, args.vendor)
         if command == "routines":
-            return cmd_routines(cfg, args.action, args.rest, args.days, args.ask, args.app)
+            return cmd_routines(cfg, args.action, args.rest, args.days, args.ask, args.app, args.folder)
         if command == "memory":
             return cmd_memory(cfg, args.action)
         if command == "journal":

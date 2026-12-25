@@ -449,6 +449,18 @@ class PanelUI(NSObject):
         return float(field.cell().cellSizeForBounds_(NSMakeRect(0, 0, width, 10000)).height)
 
     @objc.python_method
+    def set_text_size(self, value: str) -> None:
+        """Settings > Text size (Q16): what he says, what you said and the notes, bigger."""
+        from .status import panel_fonts, text_scale
+
+        sizes = panel_fonts(value)
+        self.text_scale = text_scale(value)
+        self.you_label.setFont_(NSFont.systemFontOfSize_weight_(sizes["you"], NSFontWeightRegular))
+        self.reply_label.setFont_(NSFont.systemFontOfSize_weight_(sizes["reply"], NSFontWeightRegular))
+        self.notes_label.setFont_(NSFont.systemFontOfSize_weight_(sizes["notes"], NSFontWeightRegular))
+        self.layout()
+
+    @objc.python_method
     def layout(self) -> None:
         inner = W - 2 * PAD
         y = PAD
@@ -462,8 +474,9 @@ class PanelUI(NSObject):
         self.name_label.setFrame_(NSMakeRect(PAD + 14, y, 60, 16))
         self.state_label.setFrame_(NSMakeRect(PAD + 76, y, inner - 76, 16))
         y += 24
+        scale = getattr(self, "text_scale", 1.0)  # Settings > Text size (Q16)
         for f in (self.you_label, self.reply_label, self.notes_label):
-            h = min(self._height_of(f, inner), 220 if f is self.reply_label else 40)
+            h = min(self._height_of(f, inner), (220 if f is self.reply_label else 40) * scale)
             f.setHidden_(h == 0)
             f.setFrame_(NSMakeRect(PAD, y, inner, h))
             if h:
@@ -1045,6 +1058,8 @@ class PanelUI(NSObject):
                     self.shortcut = value
                     self.open_item.setTitle_(f"Open SKIPPER  ({shortcut_label(value)})")
                 self.controller.update(field, value)
+                if field == "text_size":
+                    self.set_text_size(value)
 
     def editInstructions_(self, sender):
         if self.instructions_window is None:

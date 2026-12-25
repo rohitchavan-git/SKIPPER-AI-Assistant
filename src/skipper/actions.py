@@ -33,7 +33,7 @@ from .memory import Memory
 
 VERBS = {"open_app", "open_url", "search", "youtube", "volume", "timer", "battery", "note", "remember", "forget",
          "calc", "brightness", "focus", "screenshot", "findfile", "trash", "putback", "paste", "toggle", "clear",
-         "reminder", "event", "draft", "agenda", "routine", "rename"}
+         "reminder", "event", "draft", "agenda", "routine", "rename", "recap"}
 ALIASES = {
     "open": "open_app", "launch": "open_app", "app": "open_app", "openapp": "open_app",
     "url": "open_url", "browse": "open_url", "openurl": "open_url", "web": "search", "google": "search",
@@ -43,7 +43,7 @@ ALIASES = {
     "find_file": "findfile", "locate": "findfile", "bright": "brightness",
     "delete": "trash", "remove": "trash", "bin": "trash", "rm": "trash", "put_back": "putback", "restore": "putback",
     "untrash": "putback", "reminders": "reminder", "add_reminder": "reminder", "calendar": "event",
-    "add_event": "event", "mv": "rename", "rename_file": "rename", "today": "agenda", "brief": "agenda", "schedule": "routine", "routines": "routine",
+    "add_event": "event", "mv": "rename", "rename_file": "rename", "today": "agenda", "brief": "agenda", "summary": "recap", "done_today": "recap", "schedule": "routine", "routines": "routine",
     "maildraft": "draft", "mail_draft": "draft", "email": "draft", "mail": "draft",
     "clear_screen": "clear", "cleardrawings": "clear", "clear_drawings": "clear",
 }
@@ -90,6 +90,13 @@ def check(a: Action) -> Action:
     if a.verb not in VERBS:
         raise ActionRefused(f"I don't have a command called {a.verb}")
     arg = a.arg
+    if a.verb == "remember":  # an Aadhaar number is only ever kept masked, XXXX XXXX 1234 (#23)
+        from .screen.safety import mask_aadhaar, text_risk
+
+        if text_risk(arg) in {"it looks like an ID number", "it looks like an Aadhaar number"}:  # not a card
+            masked = mask_aadhaar(arg)
+            if masked != arg:
+                return Action("remember", masked)
     if a.verb == "open_app":
         name = re.sub(r"^(?:the)\s+|\s+(?:app|application)$", "", arg, flags=re.I).strip()
         if not _APP_NAME.match(name) or ".." in name:
@@ -129,8 +136,10 @@ def check(a: Action) -> Action:
         return Action("putback", "")
     if a.verb == "clear":  # his drawings on screen (Q15): nothing else is cleared; "last": only the newest
         return Action("clear", "last" if arg.strip().lower() in {"last", "latest", "newest"} else "")
-    if a.verb == "agenda":  # today's events and reminders, read only (#17)
-        return Action("agenda", "")
+    if a.verb == "agenda":  # today's (or tomorrow's) events and reminders, read only (#17)
+        return Action("agenda", "tomorrow" if arg.strip().lower() in {"tomorrow", "kal", "कल", "उद्या"} else "")
+    if a.verb == "recap":  # what he did for you today, from the journal (#17)
+        return Action("recap", "")
     if a.verb == "toggle":
         m = re.fullmatch(r"(.+?)\s+(on|off)", arg.lower().strip())
         thing = TOGGLES.get(m.group(1).strip()) if m else None
@@ -182,7 +191,7 @@ def check(a: Action) -> Action:
 # Why a command can't be taken back (journal.py). Not listed: he can take it back (see Actions.undo).
 _WHY = {"open_app": "app", "open_url": "web", "search": "web", "youtube": "web", "calc": "nothing",
         "findfile": "nothing", "putback": "nothing", "paste": "screen", "clear": "nothing", "draft": "draft",
-        "agenda": "nothing"}
+        "agenda": "nothing", "recap": "nothing"}
 
 
 def _run(argv: list[str], timeout: float = 10) -> subprocess.CompletedProcess:
@@ -566,19 +575,29 @@ class Actions:
         try:
             if self.system != "Darwin":
                 raise EverydayError("Calendar and Reminders are on the Mac")
-            events, reminders = agenda(_run_input)
+            events, reminders = agenda(_run_input, 1 if a.arg == "tomorrow" else 0)
         except (EverydayError, OSError, subprocess.SubprocessError) as e:
             return phrase("everyday_failed", self.lang, what="Calendar", why=str(e))
+        later = "_tomorrow" if a.arg == "tomorrow" else ""
         if not events and not reminders:
-            return phrase("agenda_empty", self.lang)
+            return phrase("agenda_empty" + later, self.lang)
         listed = ", ".join(f"{m // 60:02d}:{m % 60:02d} {t}" for m, t in events[:12])
         due = ", ".join(reminders[:10])
         parts = []
         if listed:
-            parts.append(phrase("agenda_events", self.lang, events=listed))
+            parts.append(phrase("agenda_events" + later, self.lang, events=listed))
         if due:
             parts.append(phrase("agenda_reminders", self.lang, reminders=due))
         return " ".join(parts)
+
+    def _run_recap(self, a: Action) -> str | None:
+        """What he did for you today (the journal), for an end-of-day summary (#17)."""
+        self._record = False
+        done = [s for s in self.journal.today() if not s.undid] if self.journal is not None else []
+        if not done:
+            return phrase("did_none", self.lang)
+        last = "; ".join(s.what for s in done[-5:][::-1])
+        return phrase("did_today" if len(done) > 1 else "did_one", self.lang, n=len(done), last=last)
 
     def _run_routine(self, a: Action) -> str | None:
         """A routine he runs on his own ("every weekday at 8, brief me", #25). Undo removes it."""
@@ -586,7 +605,8 @@ class Actions:
 
         try:
             at, days, request, ask, app = split_routine(a.arg)
-            r = Routines(self.memory.home).add(at, days, request, ask, app)
+            folder = app.removeprefix("folder:") if app.startswith("folder:") else ""
+            r = Routines(self.memory.home).add(at, days, request, ask, "" if folder else app, folder)
         except (RoutineError, OSError) as e:
             self._record = False
             return phrase("routine_failed", self.lang, why=str(e))
@@ -634,6 +654,8 @@ class Actions:
         by = getattr(self.journal, "by", "") if self.journal is not None else ""
         self.memory.remember(a.arg, source=f"{by} asked" if by else "you asked")
         self._undo = _facts_change(before, self.memory.facts())
+        if "XXXX XXXX " in a.arg:  # an Aadhaar number, masked at the gate (#23)
+            return phrase("remembered_masked", self.lang, what=a.arg)
         return None
 
     def _run_forget(self, a: Action) -> str | None:

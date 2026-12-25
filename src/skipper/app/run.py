@@ -70,6 +70,7 @@ def run_app(cfg: Config, out: Console) -> int:  # pragma: no cover - needs a Mac
     ui = PanelUI.alloc().init()
     controller = Controller(cfg, ui, save=lambda updates: save(cfg.home / ".env", updates), log=log)
     ui.controller = controller
+    ui.set_text_size(cfg.text_size)  # Settings > Text size (Q16)
     setup_events = []  # the welcome window's step checks (Q9), once it exists
 
     def shortcut_pressed() -> None:

@@ -157,6 +157,8 @@ class Config:
     private: str = "off"  # on | off: Private mode: he remembers nothing new, and your remembered facts aren't sent
     #                       to the brain (#12)
     sounds: str = "on"  # on | off: four short sounds (listening, heard you, needs you, done) (Q18)
+    text_size: str = "normal"  # normal | large | larger: what he says in the panel (Q16)
+    narrate: str = "key"  # key | every: in Live and Full access, speak only the steps that matter, or all (#10)
     ring: str = "on"  # on | off: before each click, a ring on the control with what he'll do, for a moment (Q14)
     journal: str = "on"  # on | off: keep journal.jsonl in his folder, every step he takes, so you can ask
     #                      "what did you do today?" and "undo that" (journal.py). Never leaves your computer.

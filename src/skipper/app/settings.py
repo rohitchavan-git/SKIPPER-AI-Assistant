@@ -102,6 +102,10 @@ TONE = Setting("tone", "Tone", (("Default", "default"), ("Warm", "warm"), ("Brie
 PRIVATE = Setting("private", "Private mode", (("Off", "off"), ("On", "on")),
                   "On: he remembers nothing new, and what he already remembers isn't sent to the brain. Undo and "
                   "What He Did Today still work: they never leave your Mac.")
+TEXT_SIZE = Setting("text_size", "Text size", (("Normal", "normal"), ("Large", "large"), ("Larger", "larger")),
+                    "How big what he says in the panel is.")
+NARRATE = Setting("narrate", "Narration", (("Steps that matter", "key"), ("Every step", "every")),
+                  "While he works for you: speak the steps that change something, or every step.")
 SOUNDS = Setting("sounds", "Sounds", (("On", "on"), ("Off", "off")),
                  "Four short sounds: he's listening, he heard you, he needs you, he's done.")
 FULL_ACCESS_APPS_NOTE = ("Full access only in these apps, such as \u201cNotes, TextEdit, Finder\u201d; in every other "
@@ -191,4 +195,4 @@ SHORTCUT = Setting("shortcut", "Open SKIPPER", tuple((shortcut_label(c), c) for 
                    "If ⌃Space switches your keyboard language, pick another shortcut.")
 
 SETTINGS = (SHORTCUT, BRAIN, CONTROL, CHECKER, LANGUAGE, REPLY_LANGUAGE, REPLIES, SPEED, MOUSE, TAKEOVER, POINTER, EARLY,
-            KEEP, LISTEN, SOUNDS, TONE, PRIVATE, BRIDGE)
+            KEEP, LISTEN, SOUNDS, NARRATE, TONE, TEXT_SIZE, PRIVATE, BRIDGE)

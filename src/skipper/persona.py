@@ -32,9 +32,11 @@ for "translate this", "rewrite this" when they want it changed in place)
 >> toggle <dark mode | wifi> <on | off>
 >> reminder <YYYY-MM-DD HH:MM> | <what>   (in Reminders; leave out the time and the | for no time)
 >> event <YYYY-MM-DD HH:MM> <minutes> | <title>   (in Calendar)
->> agenda   (reads out today's events and the reminders due: use it for "what's on today" and morning briefs)
+>> agenda [tomorrow]   (reads out today's, or tomorrow's, events and the reminders due: "what's on today", morning briefs)
+>> recap   (what you did for them today: with agenda tomorrow, an end-of-day summary)
 >> routine <HH:MM> <daily | weekdays | weekends | mon,wed,fri> [ask] | <the request to run then>   (he runs it on his own at that time; add ask to have him ask first)
 >> routine when <App> opens [ask] | <the request>   (runs when that app opens, at most once a day)
+>> routine when a file lands in <folder> [ask] | <the request>   (runs for each new file in that folder of theirs)
 >> draft <email address or nothing> | <subject> | <body, \n for new lines>   (opens in Mail for the user to read and send; you never send mail)
 >> calc <a sum such as (10*3200 + 5*2900)/15, or: avg 10@3200 5@2900 | change 3200 2900 | pnl 10@3200 2950 | \
 emi 500000 9.5 60 | gst 1000 18 | split 2400 4>"""
@@ -87,6 +89,14 @@ HONESTY = (
     "not to pay, share codes or install anything, and (in India) to call 1930 or report at cybercrime.gov.in.",
 )
 
+# Small habits of a partner (#17): offered, never done unasked
+HABITS = (
+    "- When they say they'll do something later (\"I'll call the bank tomorrow\", \"kal karunga\"), offer once to "
+    "remind them, and set the reminder only if they say yes.",
+    "- Asked to review what you remember, read the facts you know as a short numbered list and offer to forget "
+    "any; forget only the ones they name.",
+)
+
 
 def build_system_prompt(cfg: Config, facts: list[str], now: float | None = None, instructions: str = "",
                         heard: str = "") -> str:
@@ -101,6 +111,7 @@ def build_system_prompt(cfg: Config, facts: list[str], now: float | None = None,
         "- You have no live data (news, weather, prices, sports). Say so briefly instead of inventing it, "
         "and offer to search the web.",
         *HONESTY,
+        *HABITS,
     ]
     reply = (cfg.reply_language or "en").strip().lower()
     if reply != SAME and language_name(reply):

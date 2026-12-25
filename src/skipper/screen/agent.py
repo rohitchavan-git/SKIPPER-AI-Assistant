@@ -116,6 +116,8 @@ STATUSES = {"continue", "done", "ask", "stop", "your_turn"}
 HALTS = {"submit": "ready_to_submit", "trade": "ready_to_trade", "upi": "ready_to_approve_upi",
          "account": "ready_to_sign_up"}
 CLICKS = {"click", "double_click", "right_click"}
+# Steps that only look around: in Live and Full access their line goes to the panel, not the voice (#10)
+QUIET = {"move", "scroll", "wait", "point", "copy"}
 SEND_KEYS = {"send", "send the email", "send the message"}  # what key_risk and Return in a chat app do
 
 _NULLABLE_INT = {"type": ["integer", "null"]}
@@ -507,6 +509,7 @@ class ScreenAgent:
         self.resume_after_s = RESUME_AFTER_S
         self.ring_s = RING_S
         self._did = 0  # actions done in this task: Stop says how many, and that they can be taken back (Q12)
+        self._first_step = True  # the first step of a task is always said aloud (#10)
         self.takeover_max_s = TAKEOVER_MAX_S
         self.poll_s = 0.1
         self.countdown = COUNTDOWN
@@ -681,6 +684,7 @@ class ScreenAgent:
         self._copied, self._looked_docs = set(), set()
         self._clipboard = ""  # what he copied in this task (#4)
         self._did = 0
+        self._first_step = True
         self._menu_cache = ("", "")
         self._typed = self._read_in = ""
         if mode == "off":
@@ -801,7 +805,8 @@ class ScreenAgent:
                     relooks = 0
                     watchdog.arm()  # from here until the next look, a mouse move is a takeover
                 if step.say:
-                    self.say(step.say)
+                    (self.say if self._worth_saying(step, mode) else self.log)(step.say)
+                self._first_step = False
                 for p in step.problems:
                     self.log(p)
                 ended = self._do_step(step, shot, mode, history)
@@ -833,6 +838,15 @@ class ScreenAgent:
             self._watchdog = None
             if watchdog:
                 watchdog.close()
+
+    def _worth_saying(self, step: Step, mode: str) -> bool:
+        """Speak the steps that matter (#10): the first, the last, a question, a change; a step that only
+        scrolls, waits or looks is written in the panel. Settings > Narration > Every step speaks them all."""
+        if getattr(self.cfg, "narrate", "key") == "every" or mode not in ACTING or self._first_step:
+            return True
+        if step.status != "continue" or step.question or step.seen:
+            return True
+        return any(a.do not in QUIET for a in step.actions)
 
     def _let_go(self, mode: str) -> None:
         """"You have control" beside your pointer when he lets go of the mouse and keyboard (Q12)."""

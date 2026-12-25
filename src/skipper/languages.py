@@ -329,6 +329,18 @@ PHRASES: dict[str, dict[str, str]] = {
         "mr": "बाकी रिमाइंडर: {reminders}.",
         "hinglish": "Baaki reminders: {reminders}.",
     },
+    "agenda_events_tomorrow": {
+        "en": "Tomorrow: {events}.",
+        "hi": "कल: {events}।",
+        "mr": "उद्या: {events}.",
+        "hinglish": "Kal: {events}.",
+    },
+    "agenda_empty_tomorrow": {
+        "en": "Nothing in your calendar tomorrow, and no reminders due.",
+        "hi": "कल कैलेंडर में कुछ नहीं है, और कोई रिमाइंडर नहीं।",
+        "mr": "उद्या कॅलेंडरमध्ये काही नाही, आणि कोणताही रिमाइंडर नाही.",
+        "hinglish": "Kal calendar mein kuch nahi hai, aur koi reminder nahi.",
+    },
     "agenda_empty": {
         "en": "Nothing in your calendar today, and no reminders due.",
         "hi": "आज कैलेंडर में कुछ नहीं है, और कोई रिमाइंडर बाकी नहीं।",
@@ -370,6 +382,24 @@ PHRASES: dict[str, dict[str, str]] = {
         "hi": "{name} का नाम नहीं बदल पाया।",
         "mr": "{name} चं नाव बदलता आलं नाही.",
         "hinglish": "{name} ka naam nahi badal paya.",
+    },
+    "again": {
+        "en": "Once more: \u201c{what}\u201d.",
+        "hi": "फिर से: \u201c{what}\u201d।",
+        "mr": "पुन्हा: \u201c{what}\u201d.",
+        "hinglish": "Phir se: \u201c{what}\u201d.",
+    },
+    "again_none": {
+        "en": "There's nothing to do again yet: ask me something first.",
+        "hi": "अभी दोबारा करने को कुछ नहीं है: पहले मुझसे कुछ कहिए।",
+        "mr": "अजून पुन्हा करण्यासारखं काही नाही: आधी मला काहीतरी सांगा.",
+        "hinglish": "Abhi dobara karne ko kuch nahi hai: pehle mujhse kuch kahiye.",
+    },
+    "remembered_masked": {
+        "en": "I'll remember it, keeping only the last four digits of the Aadhaar: \u201c{what}\u201d.",
+        "hi": "याद रखूँगा, आधार के सिर्फ़ आख़िरी चार अंक: \u201c{what}\u201d।",
+        "mr": "लक्षात ठेवेन, आधारचे फक्त शेवटचे चार अंक: \u201c{what}\u201d.",
+        "hinglish": "Yaad rakhunga, Aadhaar ke sirf aakhri chaar digits: \u201c{what}\u201d.",
     },
     "on_it": {  # the brain is taking more than a moment (Q18)
         "en": "On it…",

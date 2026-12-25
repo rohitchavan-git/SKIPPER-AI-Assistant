@@ -97,8 +97,11 @@ end run
 
 AGENDA = """
 on run argv
+    set dayShift to 0
+    if (count of argv) > 0 then set dayShift to (item 1 of argv) as integer
     set startD to current date
     set time of startD to 0
+    set startD to startD + dayShift * days
     set endD to startD + 1 * days
     set out to ""
     try
@@ -116,7 +119,8 @@ start date is less than endD)
         tell application "Reminders"
             repeat with r in (every reminder whose completed is false)
                 try
-                    if (due date of r) is not missing value and (due date of r) < endD then
+                    if (due date of r) is not missing value and (due date of r) < endD and \
+(dayShift = 0 or (due date of r) >= startD) then
                         set out to out & "R" & tab & (name of r) & linefeed
                     end if
                 end try
@@ -254,7 +258,7 @@ def parse_agenda(text: str) -> tuple[list[tuple[int, str]], list[str]]:
     return sorted(events), reminders[:20]
 
 
-def agenda(run: Run = subprocess.run) -> tuple[list[tuple[int, str]], list[str]]:
+def agenda(run: Run = subprocess.run, days_ahead: int = 0) -> tuple[list[tuple[int, str]], list[str]]:
     """Today's events (all your calendars; repeating events may be missed: Calendar's scripting doesn't list
-    them) and reminders due today or overdue. Read only."""
-    return parse_agenda(_osascript(AGENDA, [], run, timeout=40))
+    them) and reminders due today or overdue; with days_ahead=1, tomorrow's events and reminders. Read only."""
+    return parse_agenda(_osascript(AGENDA, [str(days_ahead)], run, timeout=40))

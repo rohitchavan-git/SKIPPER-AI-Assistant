@@ -23,6 +23,20 @@ PILL = {
 }
 
 
+TEXT_SIZES = {"normal": 1.0, "large": 1.2, "larger": 1.4}  # Settings > Text size (Q16)
+PANEL_FONTS = {"you": 13, "reply": 16, "notes": 12}  # the panel's text, in points at Normal
+
+
+def text_scale(value: str) -> float:
+    return TEXT_SIZES.get((value or "").lower(), 1.0)
+
+
+def panel_fonts(value: str) -> dict[str, float]:
+    """The panel's font sizes for Settings > Text size."""
+    scale = text_scale(value)
+    return {k: round(v * scale, 1) for k, v in PANEL_FONTS.items()}
+
+
 def mark(state: str, done: bool) -> str:
     """The menu bar icon's state: "working", "needs you", "done" or ""."""
     if state in NEEDS_YOU:

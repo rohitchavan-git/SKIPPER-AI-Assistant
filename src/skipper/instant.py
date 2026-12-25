@@ -192,6 +192,19 @@ def asks_undo(text: str, wake_word: str = "rohit") -> bool:
     return bool(_UNDO.match(_normalize(text, wake_word)))
 
 
+_AGAIN = re.compile(
+    r"^(?:(?:do|try) (?:it|that|this) (?:again|once more|one more time)|again|same again|repeat (?:that|it)"
+    r"|one more time|once more|do the same(?: thing)? again)$"
+    r"|^(?:(?:woh?|vo|ye|yeh) )?(?:phir se|fir se|phirse|firse|dobara|dubara)(?: (?:karo|kar do|kardo|kariye))?$"
+    r"|^(?:(?:वो|वह|यह|ये) )?(?:फिर से|फिरसे|दोबारा)(?: (?:करो|कर दो|कीजिए|करिए))?$"
+    r"|^(?:(?:ते|हे) )?(?:पुन्हा|परत एकदा)(?: (?:कर|करा))?$")
+
+
+def asks_again(text: str, wake_word: str = "rohit") -> bool:
+    """ "Do it again", "phir se karo", "फिर से करो", "पुन्हा कर": the last request, once more (#12)."""
+    return bool(_AGAIN.match(_normalize(text, wake_word)))
+
+
 def asks_what_done(text: str, wake_word: str = "rohit") -> bool:
     return bool(_WHAT_DONE.match(_normalize(text, wake_word)))
 
