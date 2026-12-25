@@ -552,12 +552,14 @@ class Assistant:
     def _handle_jobs(self, text: str, language: str) -> bool:
         """Applying in bulk (no), a biodata, a résumé for the job you've selected, and where you've applied. False: none."""
         lang = self.reply_lang(text, language)
+        kept = ""  # what the brain sees of the reply with your next request, when that isn't all of it
         if asks_bulk(text):
             reply = phrase("job_bulk", lang)
         elif asks_applied(text):
             listed = self._jobs().applied()
             reply = phrase("job_list", lang, n=len(listed), last="; ".join(a.describe() for a in listed[:5])) \
                 if listed else phrase("job_list_none", lang)
+            kept = "(SKIPPER showed the list of jobs applied for. It stays on the Mac.)"
         elif asks_biodata(text) and self.cfg.actions:
             reply = self._biodata(lang)
         elif asks_tailor(text) and self.cfg.actions:
@@ -566,7 +568,7 @@ class Assistant:
             return False
         self.say(reply)
         self.out.end()
-        self._remember_turn(text, reply)
+        self._remember_turn(text, kept or reply)
         return True
 
     def _biodata(self, lang: str) -> str:

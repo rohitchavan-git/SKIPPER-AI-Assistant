@@ -364,12 +364,19 @@ left to check."""
 
 # ---- what you ask for -----------------------------------------------------------------------------
 
-_JOB = (r"(?:job|jobs|role|position|opening|vacancy|internship|career|careers|greenhouse|lever|workday|naukri|"
-        r"resume|résumé|cv)")
+_JOB = r"(?:jobs?|opening|vacancy|internship|greenhouse|workday|naukri)"
 _FORM = r"(?:apply|applying|application|form|fill|bhar\w*)"
-_APPLYING = re.compile(rf"\b{_FORM}\b.*\b{_JOB}\b|\b{_JOB}\b.*\b{_FORM}\b|"
-                       r"(?:नौकरी|नोकरी|जॉब).*(?:आवेदन|अर्ज|फ़ॉर्म|फॉर्म|भर)|(?:आवेदन|अर्ज|फ़ॉर्म|फॉर्म).*(?:नौकरी|नोकरी|जॉब)",
-                       re.IGNORECASE | re.DOTALL)
+# These have other meanings ("apply bold to my resume", "apply the admin role"), so more of the sentence has to fit
+_ROLE = r"(?:role|position|careers?|lever)"
+_CV = r"(?:resume|résumé|cv)"
+_TO = r"(?:apply|applying)(?: (?:here|now|online))? (?:for|to|on|at|in|via|through|with|using)"
+_AT_LAST = r"(?:apply|applying)(?= (?:kar\w*|here|now|online|for|to|on|at|via|through|with|using)\b|\W*$)"
+_APPLYING = re.compile(
+    rf"\b{_FORM}\b.*\b{_JOB}\b|\b{_JOB}\b.*\b{_FORM}\b|"
+    rf"\b(?:{_TO}|application|form|fill|bhar\w*)\b.*\b{_ROLE}\b|\b{_ROLE}\b.*\b(?:{_AT_LAST}|application|form|fill|bhar\w*)\b|"
+    rf"\b(?:{_TO}|application|form)\b.*\b{_CV}\b|\b{_CV}\b.*\b(?:{_AT_LAST}|application|form)\b|"
+    r"(?:नौकरी|नोकरी|जॉब).*(?:आवेदन|अर्ज|फ़ॉर्म|फॉर्म|भर)|(?:आवेदन|अर्ज|फ़ॉर्म|फॉर्म).*(?:नौकरी|नोकरी|जॉब)",
+    re.IGNORECASE | re.DOTALL)
 _MANY = r"(?:all|every|each|several|multiple|as many|\d{2,}|[2-9]|two|three|four|five|ten|twenty|fifty)"
 _PLURAL = r"(?:jobs?|roles?|positions?|openings?|vacanc(?:y|ies)|companies|internships?)"
 _BULK = re.compile(
@@ -407,8 +414,11 @@ def asks_biodata(text: str) -> bool:
 
 
 def applying(task: str) -> bool:
-    """Is this about filling in a job application?"""
-    return bool(_APPLYING.search(task or ""))
+    """Is this about filling in a job application? Never when it's about a position in shares: your details would go
+    to the brain, and "position" would stop counting as trading."""
+    from .screen.safety import held_position
+
+    return bool(_APPLYING.search(task or "")) and not held_position(task)
 
 
 def asks_bulk(text: str) -> bool:

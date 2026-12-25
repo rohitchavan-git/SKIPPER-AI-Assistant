@@ -464,7 +464,7 @@ skipper jobs                                     # what's saved, and the fields 
 - **A PDF résumé** is read with macOS's own PDF reader, on your Mac. A PDF has no real headings or bullets, so he works them out: check `~/.skipper/jobs/resume.md` after reading one in, above all if your résumé has two columns. A scanned one has no text to read, and one locked with a password isn't opened.
 - **A biodata:** say "make my biodata" ("mera biodata banao", "माझा बायोडेटा बनव"). It's a Word file in `Documents/SKIPPER Jobs` with your personal details in a table, education, work, skills and certifications word for word from your résumé, and a declaration to sign. The brain isn't asked. He tells you what's missing; there's no photo, caste or religion in it. Save what only a biodata needs with `skipper jobs set`: `father`, `dob` (day first), `gender`, `marital`, `nationality`, `languages`, `address`. A marriage biodata is a different thing, so that request goes to the brain as usual.
 - **One at a time:** "apply to all the Java jobs" is refused, because LinkedIn and Naukri ban accounts for it.
-- **Where you've applied:** tell him once you've sent one, and ask "where have I applied?". Or `skipper jobs applied`.
+- **Where you've applied:** tell him once you've sent one, and ask "where have I applied?". Or `skipper jobs applied`. The list isn't sent to the brain.
 - **What leaves your Mac:** everything is kept in `~/.skipper/jobs`. Your details go to the brain only for a job application you asked for, never for a task Claude Code sent, and never in Private mode. Your résumé goes only when you ask for a tailored one. What only a biodata needs is kept in its own file, which is never sent and never used to fill in a form; if you tell him one of those details by voice or in the panel, those words go to the brain like any request, so use Terminal for them.
 
 ## Commands he can run
@@ -539,7 +539,8 @@ He keeps a journal of every step he takes, in `~/.skipper/journal.jsonl`. It nev
   step he can take back (Undo, Put back, Put the copy back) and "Taken back" on the ones he has.
 - **What you asked is kept with its steps (#11),** in the same file on your Mac, only for requests he did something
   for. In Private mode it says "A request in Private mode" instead, and a request with a card or ID number, a
-  password or a code in it isn't kept in words either.
+  password or a code in it isn't kept in words either. The steps themselves are always written down, in Private
+  mode too, so that Undo works: “Saved a note: …” has the note's words. Only your Mac account can read the file.
 - **Opening an app or a web page is recorded but not taken back.** He says so, and doesn't close apps for
   you, since they may hold unsaved work.
 - **Steps a Claude Code task asked for** are marked "for Claude Code".

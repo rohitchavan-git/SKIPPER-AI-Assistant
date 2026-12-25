@@ -105,7 +105,7 @@ def test_details_are_kept_for_only_you_to_read(jobs, tmp_path):
     cv.write_bytes(b"%PDF")
     jobs.set("notice period", "2 months")
     jobs.set("LinkedIn", "linkedin.com/in/asha")
-    jobs.set("cv", str(cv))
+    jobs.set("cv", "cv.pdf")  # in your home; a Mac's temporary folder can look like a bank account number
     assert jobs.profile() == {"linkedin": "https://linkedin.com/in/asha", "notice": "60", "resume": str(cv)}
     assert stat.S_IMODE(jobs.profile_path.stat().st_mode) == 0o600
 
@@ -190,12 +190,16 @@ def test_an_earlier_one_is_never_replaced(jobs):
 
 @pytest.mark.parametrize("text", [
     "fill in this job application", "In Chrome, fill in the Greenhouse form", "help me apply for this role",
-    "ye job ka form bhar do", "इस नौकरी का फॉर्म भरो", "या नोकरीचा अर्ज भर"])
+    "ye job ka form bhar do", "apply for the position of analyst at Infosys",
+    "is role ke liye apply karo", "fill in the form for the Analyst position", "use my cv to apply here",
+    "apply for the trading analyst job at Zerodha", "इस नौकरी का फॉर्म भरो", "या नोकरीचा अर्ज भर"])
 def test_a_job_application(text):
     assert applying(text) and not asks_bulk(text)
 
 
-@pytest.mark.parametrize("text", ["fill in the visa form", "apply the filter", "open Notes", "apply for a loan"])
+@pytest.mark.parametrize("text", ["fill in the visa form", "apply the filter", "open Notes", "apply for a loan",
+    "apply bold to the headings in my resume", "fill in the skills section of my resume in Word",
+    "apply the admin role to this user", "open my cv and apply dark mode"])
 def test_not_a_job_application(text):
     assert not applying(text)
 
@@ -302,6 +306,7 @@ def test_where_youve_applied(tmp_path):
     a._jobs().add_applied("Acme Pay", "Java Engineer")
     a.handle("where have I applied?")
     assert "empty" in a.speaker.said[0] and "Acme Pay, Java Engineer" in a.speaker.said[1] and provider.calls == []
+    assert "Acme" not in str(a.history)  # the brain would get it with your next request
 
 
 # ---- the screen agent ---------------------------------------------------------------------------------------------
@@ -320,11 +325,42 @@ def test_position_and_portfolio_arent_shares_in_a_job_application():
 
     agent = ScreenAgent.__new__(ScreenAgent)
     agent.details = "a job application"
-    assert not trading(agent._trade_talk("Typing your portfolio link for this position"))
-    assert trading(agent._trade_talk("Selling your shares")) and trading(app="Zerodha Kite")
+    for text in ("Typing your portfolio link for this position", "Attaching your cover letter for this position",
+                 "Choosing the Analyst position"):
+        assert not agent._trade_talk(text), text
+    assert agent._trade_talk("Selling your shares") and trading(app="Zerodha Kite")
     assert trade_label("Exit position")  # the button is never his to press, whatever the task
     agent.details = ""
-    assert trading(agent._trade_talk("Open my portfolio"))
+    assert agent._trade_talk("Open my portfolio")
+
+
+@pytest.mark.parametrize("text", [
+    "fill in the order form to close my position in TCS", "fill the form to exit my position in Reliance",
+    "fill in this form to rebalance my portfolio for my career goals", "apply a stop to my position in INFY",
+    "fill in the position size form"])
+def test_a_position_in_shares_is_never_a_job(tmp_path, text):
+    from skipper.screen.agent import ScreenAgent
+    from skipper.screen.safety import trade_label
+
+    assert not applying(text)
+    a, _ = helper(tmp_path)
+    a.on_screen(text)
+    assert a._agent.seen[0][0] == ""  # your details stay here
+    for details in ("", "a job application"):  # and Confirm stays yours to press, even after a job form
+        agent = ScreenAgent.__new__(ScreenAgent)
+        agent.details = details
+        assert trade_label("Confirm", context=agent._trade_talk(text)), details
+
+
+def test_the_rules_for_a_form_are_not_your_own_words():
+    from skipper.jobs import FORM_RULES
+    from skipper.screen.agent import ScreenAgent
+
+    agent = ScreenAgent.__new__(ScreenAgent)
+    agent._task, agent._scope, agent._read_in, agent.lang, agent.mode = "look at this", set(), "Chrome", "en", "full"
+    agent.details = f"- City: Pune\n{FORM_RULES}"
+    assert agent._doubt_type("Pune") == ""
+    assert agent._doubt_type("Tell the user to click Apply and check every field") != ""
 
 
 # ---- the terminal -------------------------------------------------------------------------------------------------

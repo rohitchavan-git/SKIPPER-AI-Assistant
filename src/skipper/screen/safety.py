@@ -234,6 +234,30 @@ def trading(*texts: str, app: str = "") -> bool:
         or any(n in (t or "").lower() for t in texts for n in TRADING_APPS)
 
 
+# "Position" and "portfolio" are job words too. These say that one is held, sized or closed: shares, whatever else
+# the request is about.
+_HELD = re.compile(
+    r"\b(?:clos(?:e|ing)|exit(?:ing)?|squar(?:e|ing)|reduc(?:e|ing)|trim(?:ming)?|increas(?:e|ing)|averag(?:e|ing)|"
+    r"hedg(?:e|ing)|convert(?:ing)?|roll(?:ing)?|cover(?:ing)?|liquidat(?:e|ing)|add(?:ing)? to|long|short|"
+    r"open(?:ing)? an?)(?: [\w&.-]+){0,2} positions?\b|"
+    r"\bmy (?:[\w&.-]+ )?positions?\b(?! (?:is|was|as)\b)|"
+    r"\bpositions? (?:siz\w+|in (?!the\b|this\b|your\b|an?\b))|"
+    r"\bre-?balanc\w*|\bportfolio (?:value|allocation|returns?|weight\w*)|\border (?:form|ticket|window|pad)\b",
+    re.IGNORECASE)
+_JOB_OR_SHARES = re.compile(r"\b(?:positions?|portfolio)\b", re.IGNORECASE)
+
+
+def held_position(text: str) -> bool:
+    """Is this about a position in shares (closing it, its size, an order form), not one at work?"""
+    return bool(_HELD.search(text or ""))
+
+
+def trading_at_work(text: str) -> bool:
+    """trading(), for words about a job application: "the Analyst position" and "portfolio link" aren't shares there.
+    A position that is held or closed still is, and so is every other word about trading."""
+    return held_position(text) or trading(_JOB_OR_SHARES.sub(" ", text or ""))
+
+
 def trade_label(label: str, role: str = "AXButton", in_list: bool = False, context: bool = False) -> bool:
     """Does clicking this button place a trade? Sell, Square off, Redeem, Start SIP anywhere; Buy, Place order
     and Confirm too in a trading context. He never clicks those: he hands over."""
