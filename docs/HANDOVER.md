@@ -20,8 +20,8 @@ instead of adding to it. History belongs in git, plans in `DEVELOPMENT_PLAN.md`.
 - Tested with stand-ins only: the suggestion card, waiting through pauses, short spoken replies, and filling in a
   real job form. Try them before merging.
 - Pull request #7 was checked on the Mac (local branch `claude/pr7-mac-check-2ef7f1`, from `ce682ab`, not pushed).
-  **The full test suite has not been run there yet:** a game test was using the Mac. Lint passes, and so do
-  test_safety, test_jobs, test_activity, test_sarvam and test_ears. Run the full suite before merging.
+  The full test suite passes there (1,658 tests; one is skipped, since it is only for computers without AppKit), and
+  so does lint. These fixes have to go into #7 before it is merged.
 - Fixed on that branch: a request about a position in shares counted as a job application (it got your details, and
   Confirm was no longer held back); Return or Space could submit a job form; a password or code stayed in the
   journal's words; Sarvam's ears stayed open until the task ended after switching back; the list of where you've
