@@ -31,6 +31,7 @@ from ..config import Config
 from ..console import Console
 from ..languages import answer_language, heard_style, is_carry_on, is_pause, is_stop, phrase, says_instead, yes_or_no
 from ..screen.safety import click_only, money_risk
+from ..speech.patience import hear_out, join, patient
 from ..suggest import SHOW_S, Suggestions
 from ..wake import find_wake
 
@@ -193,6 +194,7 @@ class Controller:
             console = self._console = PanelConsole(self.view, lambda: not self._quiet.is_set(), self.log)
             self._assistant = self._make_assistant(self.cfg, console)
             self._assistant.confirm = self._ask
+            self._assistant.panel = True  # his replies are shown, so long ones needn't all be read out (#14)
             self._assistant.answer = self.answer  # a click on the card at the button (Q11)
             if hasattr(self.view, "in_bar"):
                 self._assistant.keyboard = self.view
@@ -534,12 +536,14 @@ class Controller:
             self.view.note(str(e))
             return
         opened: list[str] = []  # the app opened while you talked
+        held: list[str] = []  # what you said before a pause he is waiting through (#14)
         live = None
         stt = self.stt()
         if (self.cfg.act_while_talking or "on").lower() == "on" and getattr(stt, "live_ok", False):
             from ..speech.live import LiveTranscriber
 
-            live = LiveTranscriber(stt, mic.rate, lambda text, language, paused: self._heard_so_far(text, paused, opened))
+            live = LiveTranscriber(stt, mic.rate, lambda text, language, paused: self._heard_so_far(
+                join("".join(held), text), paused, opened))
             mic.on_so_far = live.offer
         try:
             mic.start()
@@ -549,17 +553,21 @@ class Controller:
             self.view.note(str(e))
             return
         try:
-            self._listen_and_answer(mic, stt, live, opened)
+            self._listen_and_answer(mic, stt, live, opened, held)
         finally:
             if live is not None:
                 live.close()
+
+    def _request_in(self, text: str) -> str:
+        """What you said, without his name in front."""
+        addressed, rest = find_wake(text, self.cfg.wake_word)
+        return rest if addressed and rest else text
 
     def _heard_so_far(self, text: str, paused: bool, opened: list[str]) -> None:
         """A reading of what you have said so far: show it, and open the app you named."""
         if self._quiet.is_set() or self.state != "listening":
             return
-        addressed, rest = find_wake(text, self.cfg.wake_word)
-        request = rest if addressed and rest else text
+        request = self._request_in(text)
         hearing = getattr(self.view, "hearing", None)
         if hearing is not None:
             hearing(request)
@@ -575,8 +583,22 @@ class Controller:
         if assistant.actions.run(f"open_app {start.app}"):  # it didn't open: it's tried again (and explained) at the end
             opened.clear()
 
-    def _listen_and_answer(self, mic, stt, live, opened: list[str]) -> None:
+    def _listen_and_answer(self, mic, stt, live, opened: list[str], held: list[str]) -> None:
+        def read(audio: bytes) -> tuple[str, str]:
+            if live is not None:  # usually already read, at the pause after your last word
+                text, language = live.final(audio, getattr(audio, "spoken_ms", getattr(mic.vad, "spoken_ms", 0.0)))
+            else:
+                text, language = stt.transcribe(audio, mic.rate), getattr(stt, "last_language", "") or ""
+            return text.strip(), language
+
+        def go_on(text: str) -> None:  # he's waiting for the rest: what he has so far stays in the bar
+            held[:] = [text]
+            hearing = getattr(self.view, "hearing", None)
+            if hearing is not None:
+                hearing(self._request_in(text))
+
         pcm = None
+        text = language = ""
         try:
             mic.unmute()
             started = time.monotonic()
@@ -588,21 +610,27 @@ class Controller:
                     break
                 if pcm is None and not mic.vad.active and time.monotonic() - started > LISTEN_FOR_S:
                     break
+            if pcm is not None and patient(self.cfg):  # the microphone stays on: you may only be pausing (#14)
+                text, language = hear_out(
+                    mic, read, pcm, request=self._request_in, on_piece=go_on,
+                    stopped=lambda: self._quiet.is_set() or self._stop_listening.is_set())
         finally:
             mic.stop()
             self.view.level(0.0)
-        if pcm is None and self._stop_listening.is_set():
-            pcm = mic.take() or None
+        if self._quiet.is_set():
+            return
+        if self._stop_listening.is_set() and (pcm is None or patient(self.cfg)):  # what you were still saying
+            for more in (mic.get(timeout=0) if pcm is not None else None, mic.take()):
+                if more and pcm is None:
+                    pcm = more
+                elif more:
+                    text = join(text, read(more)[0])
         if not pcm:
             self.view.note("I didn't hear anything.")
             return
         self._set("thinking")
-        if live is not None:  # usually already read, at the pause after your last word
-            text, language = live.final(pcm, getattr(mic.vad, "spoken_ms", 0.0))
-            text = text.strip()
-        else:
-            text = stt.transcribe(pcm, mic.rate).strip()
-            language = getattr(stt, "last_language", "") or ""
+        if not text:
+            text, language = read(pcm)
         if not text or self._quiet.is_set():
             if not text:
                 self.view.note("I couldn't make out any words.")
@@ -611,8 +639,7 @@ class Controller:
             self.mic_marker().touch()  # the microphone works here: his ears may listen while he acts
         except OSError:
             pass
-        addressed, rest = find_wake(text, self.cfg.wake_word)
-        request = rest if addressed and rest else text
+        request = self._request_in(text)
         self.view.you(request)
         if opened:
             self.view.note(f"Opened {opened[0]} while you were talking")

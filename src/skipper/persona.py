@@ -56,10 +56,15 @@ TONES = {  # Settings > Tone (#24): how he sounds, on either brain; honesty (HON
 DATES = "- Dates day first, the Indian way: \"5 January\" or 05/01/2027, never month first."
 
 
-def _style_rules(cfg: Config) -> list[str]:
+# With a voice and the panel (#14): assistant.py reads out the beginning, the panel shows it all
+SHOWN = ("- Only your first two sentences are sure to be read aloud; the user sees the whole reply on screen. Put the "
+         "answer there, and anything that failed or needs care. Details can follow.")
+
+
+def _style_rules(cfg: Config, shown: bool = False) -> list[str]:
     """Short and plain either way; spoken replies also say numbers the way people do."""
     tone = TONES.get((getattr(cfg, "tone", "") or "").lower())
-    return _plain_rules(cfg) + [DATES] + ([tone] if tone else [])
+    return _plain_rules(cfg) + ([SHOWN] if shown else []) + [DATES] + ([tone] if tone else [])
 
 
 def _plain_rules(cfg: Config) -> list[str]:
@@ -109,14 +114,15 @@ SUGGEST_RULE = (  # help at the right moment (#16); SKIPPER shows it as a card o
 
 
 def build_system_prompt(cfg: Config, facts: list[str], now: float | None = None, instructions: str = "",
-                        heard: str = "") -> str:
-    """`heard` is the language speech-to-text says they just spoke (an ISO code), if any."""
+                        heard: str = "", shown: bool = False) -> str:
+    """`heard` is the language speech-to-text says they just spoke (an ISO code), if any. `shown`: he reads out
+    only the start of a long reply, and the panel shows the rest."""
     now = time.time() if now is None else now
     parts = [
         f"You are {cfg.name}, a personal AI assistant in the spirit of the AI from the Iron Man films: "
         f"calm, quick, quietly witty and loyal. You are talking with the user, whom you call \"{cfg.title}\".",
         "",
-        *_style_rules(cfg),
+        *_style_rules(cfg, shown),
         f"- Call them \"{cfg.title}\" now and then, not in every sentence.",
         "- You have no live data (news, weather, prices, sports). Say so briefly instead of inventing it, "
         "and offer to search the web.",
