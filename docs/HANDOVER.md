@@ -33,13 +33,13 @@ instead of adding to it. History belongs in git, plans in `DEVELOPMENT_PLAN.md`.
 - The Activity window was drawn with the Mac's AppKit and made-up data, off screen, and its layout is fine in light
   mode. Not tried: dark mode, and the window open in the running app.
 - Plan #16's second half, background work that prepares things, is not built.
-- The app installed on the owner's Mac is still FRIDAY 0.14.0. Moving to 0.15 is the owner's decision;
-  the steps are in the README under "Upgrading from FRIDAY".
+- SKIPPER 0.15.0 was installed on the owner's Mac on 25 Dec 2026 from `main` (without #6 and #7), and moved `~/.friday` to
+  `~/.skipper`.
 - Much of 0.15 has not been tried on a real screen: see "Limits" in the README. The real-task check has not
   been run on it.
 
 ## Next
 
 1. Try the features above on the Mac, then merge pull request #6, and job applications after it.
-2. Install 0.15 and run the real-task check while the Mac is free.
+2. Run the real-task check on 0.15 while the Mac is free.
 3. Take the next item from `DEVELOPMENT_PLAN.md`.
