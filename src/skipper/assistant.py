@@ -34,6 +34,17 @@ from .selection import (
     refers_to_selection,
 )
 from .journal import Journal, journal_on, screen_why
+from .jobs import (
+    FORM_RULES,
+    JOB_STEPS,
+    JobError,
+    Jobs,
+    applying,
+    asks_applied,
+    asks_bulk,
+    asks_tailor,
+    tailor,
+)
 from .languages import answer_language, fit_title, guess_language, phrase
 from .memory import Memory
 from .persona import build_system_prompt
@@ -197,6 +208,10 @@ class Assistant:
         if self.journal is not None:
             self.journal.by = outside  # his steps for this task were asked for by Claude Code, not you
         agent.on_turn = self.on_turn
+        agent.details = "" if outside else self._job_details(task)
+        steps = getattr(agent, "max_steps", None)
+        if agent.details and steps:
+            agent.max_steps = max(steps, JOB_STEPS)  # several pages to fill in
         agent.heard = "" if outside else " ".join(getattr(self, "_said_now", None) or [])[-300:]
         try:
             lang = language or ("" if outside else getattr(self, "request_lang", ""))
@@ -206,7 +221,9 @@ class Assistant:
                 self.screen_mode = self.screen_agent_mode(False)
                 result = agent.run(task, look=False, language=lang)
         finally:
-            agent.outside = agent.heard = ""
+            agent.outside = agent.heard = agent.details = ""
+            if steps:
+                agent.max_steps = steps
             if self.journal is not None:
                 self.journal.by = ""
             if self.on_screen_change:
@@ -318,6 +335,7 @@ class Assistant:
         self.request_lang = language or guess_language(text)
         self.actions.lang = self.reply_lang(text, language) or "en"  # a sum's working, in your reply language
         self._named_you = False  # a new request: he may call you Boss once again
+        self._asked = text
         self._said_now = []  # what he says about this request (the screen agent won't say it again)
         try:
             start = self.opening(text)
@@ -329,6 +347,8 @@ class Assistant:
                 self.say(reply)
                 self.out.end()
                 self._remember_turn(text, reply)
+                return True
+            if self._handle_jobs(text, language):
                 return True
             if self.journal is not None:
                 answered = self._handle_journal(text, language)
@@ -342,7 +362,7 @@ class Assistant:
             self.last_request = text
             return self._handle_model(text, language)
         finally:
-            self.request_lang = ""
+            self.request_lang = self._asked = ""
             self._said_now = None
             if self._unfinished:
                 self.next_step = None  # it was offered for a task that didn't get done
@@ -448,6 +468,72 @@ class Assistant:
         self.out.end()
         self._remember_turn(text, reply)
         return True
+
+    # ---- job applications (#22) -------------------------------------------
+
+    def _jobs(self) -> Jobs:
+        return Jobs(self.memory.home, self.actions.home)
+
+    def _job_details(self, task: str) -> str:
+        """Your saved details and the rules, when this screen task fills in a job application; else ""."""
+        from .screen.agent import ACTING
+
+        if self.screen_mode not in ACTING or not (applying(task) or applying(getattr(self, "_asked", ""))):
+            return ""
+        lang = self.reply_lang(task, getattr(self, "request_lang", ""))
+        if self.private():
+            self.say(phrase("job_private", lang))
+            self.out.end()
+            return FORM_RULES
+        jobs = self._jobs()
+        if not jobs.profile():
+            self.say(phrase("job_no_profile", lang))
+            self.out.end()
+        return jobs.for_the_form()
+
+    def _handle_jobs(self, text: str, language: str) -> bool:
+        """Applying in bulk (no), a résumé for the job you've selected, and where you've applied. False: none."""
+        lang = self.reply_lang(text, language)
+        if asks_bulk(text):
+            reply = phrase("job_bulk", lang)
+        elif asks_applied(text):
+            listed = self._jobs().applied()
+            reply = phrase("job_list", lang, n=len(listed), last="; ".join(a.describe() for a in listed[:5])) \
+                if listed else phrase("job_list_none", lang)
+        elif asks_tailor(text) and self.cfg.actions:
+            reply = self._tailor(lang)
+        else:
+            return False
+        self.say(reply)
+        self.out.end()
+        self._remember_turn(text, reply)
+        return True
+
+    def _tailor(self, lang: str) -> str:
+        """A résumé and a cover letter for the posting you've selected, as Word files. Returns what to say."""
+        jobs = self._jobs()
+        resume = jobs.resume()
+        if not resume:
+            return phrase("job_no_resume", lang)
+        _app, posting = read_selection()
+        if len(posting.split()) < 30:  # a word or two selected isn't a posting
+            return phrase("job_select", lang)
+        if self.cfg.dry_run:
+            self.out.act("dry run, would write a r\u00e9sum\u00e9 and a cover letter for the job you selected")
+            return ""
+        self.say(phrase("job_tailoring", lang))
+        self.out.end()
+        try:
+            made = tailor(self.provider, resume, posting)
+            folder = jobs.save_tailored(made)
+        except (JobError, ProviderError, OSError) as e:
+            return phrase("job_failed", lang, why=str(e))
+        line = f"\u2713 Wrote a r\u00e9sum\u00e9 and a cover letter: {folder.name}"
+        self.out.act(line)
+        if self.journal is not None:
+            self.journal.add(line, undo={"kind": "file", "path": str(folder)})
+        done = phrase("job_tailored", lang, folder=folder.name)
+        return f"{done} {phrase('job_check', lang, what=', '.join(made.check))}" if made.check else done
 
     def _selection_for(self, text: str) -> str:
         """"Translate this", "इसे छोटा करो": the text you've selected in the app you're using, as content for the

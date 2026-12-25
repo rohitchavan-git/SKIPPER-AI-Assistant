@@ -33,7 +33,7 @@ from .memory import Memory
 
 VERBS = {"open_app", "open_url", "search", "youtube", "volume", "timer", "battery", "note", "remember", "forget",
          "calc", "brightness", "focus", "screenshot", "findfile", "trash", "putback", "paste", "toggle", "clear",
-         "reminder", "event", "draft", "agenda", "routine", "rename", "recap"}
+         "reminder", "event", "draft", "agenda", "routine", "rename", "recap", "jobprofile", "applied"}
 ALIASES = {
     "open": "open_app", "launch": "open_app", "app": "open_app", "openapp": "open_app",
     "url": "open_url", "browse": "open_url", "openurl": "open_url", "web": "search", "google": "search",
@@ -44,6 +44,7 @@ ALIASES = {
     "delete": "trash", "remove": "trash", "bin": "trash", "rm": "trash", "put_back": "putback", "restore": "putback",
     "untrash": "putback", "reminders": "reminder", "add_reminder": "reminder", "calendar": "event",
     "add_event": "event", "mv": "rename", "rename_file": "rename", "today": "agenda", "brief": "agenda", "summary": "recap", "done_today": "recap", "schedule": "routine", "routines": "routine",
+    "job_profile": "jobprofile", "jobdetail": "jobprofile", "applied_to": "applied",
     "maildraft": "draft", "mail_draft": "draft", "email": "draft", "mail": "draft",
     "clear_screen": "clear", "cleardrawings": "clear", "clear_drawings": "clear",
 }
@@ -51,7 +52,7 @@ _APP_NAME = re.compile(r"^[\w\u0900-\u097F][\w\u0900-\u097F .&'+-]{0,59}$")  # H
 _DOMAIN = re.compile(r"^[a-z0-9-]+(\.[a-z0-9-]+)+(/\S*)?$", re.I)
 MAX_TEXT = {"search": 200, "youtube": 200, "note": 1000, "remember": 300, "forget": 100, "calc": 200, "findfile": 80,
             "putback": 80, "paste": 20000, "reminder": 260, "event": 260, "draft": 5400,
-            "routine": 360}
+            "routine": 360, "applied": 220}
 # System switches he flips with one line of AppleScript or a system tool (#4): what you say -> his name for it
 TOGGLES = {"dark mode": "dark", "dark": "dark", "dark theme": "dark",
            "wifi": "wifi", "wi-fi": "wifi", "wi fi": "wifi", "wireless": "wifi"}
@@ -146,6 +147,17 @@ def check(a: Action) -> Action:
         if not thing:
             raise ActionRefused("toggle takes dark mode or wifi, then on or off")
         return Action("toggle", f"{thing} {m.group(2)}")
+    if a.verb == "jobprofile":  # "<field> | <value>": one detail for job applications (#22)
+        from .jobs import JobError, field_name
+
+        name, _, value = arg.partition("|")
+        try:
+            key = field_name(name)
+        except JobError as e:
+            raise ActionRefused(str(e)) from None
+        if not value.strip():
+            raise ActionRefused("jobprofile needs a field, then | and the value")
+        return Action("jobprofile", f"{key}|{value.strip()}")
     if a.verb in MAX_TEXT:
         if not arg:
             raise ActionRefused(f"{a.verb} needs some text")
@@ -613,6 +625,43 @@ class Actions:
         self._undo = {"kind": "routine", "id": r.id}
         return phrase("routine_added", self.lang, what=r.describe())
 
+    def _jobs(self):
+        from .jobs import Jobs
+
+        return Jobs(self.memory.home, self.home)
+
+    def _run_jobprofile(self, a: Action) -> str | None:
+        """One of your details for job applications (#22). Undo puts the old one back."""
+        from .jobs import FIELDS, JobError
+
+        if self.private_mode():
+            self._record = False
+            return phrase("private_no_memory", self.lang)
+        name, value = a.arg.split("|", 1)
+        try:
+            key, kept, before = self._jobs().set(name, value)
+        except (JobError, OSError) as e:
+            self._record = False
+            return phrase("job_failed", self.lang, why=str(e))
+        self._undo = {"kind": "jobprofile", "field": key, "before": before}
+        return phrase("job_saved", self.lang, what=FIELDS[key], value=kept)
+
+    def _run_applied(self, a: Action) -> str | None:
+        """A job you've applied for, on the list (#22). Undo takes it off."""
+        from .jobs import JobError
+
+        company, _, role = a.arg.partition("|")
+        try:
+            entry, new = self._jobs().add_applied(company, role)
+        except (JobError, OSError) as e:
+            self._record = False
+            return phrase("job_failed", self.lang, why=str(e))
+        if not new:
+            self._record = False
+            return phrase("job_applied_already", self.lang, what=entry.describe())
+        self._undo = {"kind": "applied", "id": entry.id}
+        return phrase("job_applied", self.lang, what=entry.describe())
+
     def _run_clear(self, a: Action) -> str | None:
         """Take his drawings off the screen ("clear my screen", Q15). Nothing to undo: he can draw them again."""
         self._record = False
@@ -708,6 +757,11 @@ class Actions:
                 from .routines import Routines
 
                 ok = Routines(self.memory.home).remove(str(u.get("id", ""))) is not None
+            elif kind == "jobprofile":
+                self._jobs().put_back(str(u.get("field", "")), str(u.get("before", "")))
+                ok = True
+            elif kind == "applied":
+                ok = self._jobs().remove_applied(str(u.get("id", "")))
             elif kind == "reminder":
                 from .everyday import delete_reminder
 

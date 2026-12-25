@@ -74,6 +74,9 @@ def action_line(verb: str, arg: str = "") -> str:
         "recap": "Said what he did today",
         "rename": (lambda old, _, new: f"Renamed {short(old.rstrip('/').rsplit('/', 1)[-1])} to {short(new)}")(
             *arg.partition("|")),
+        # the field, not its value: this line is shown in the panel and in What He Did Today
+        "jobprofile": f"Kept a detail for job applications: {arg.partition('|')[0].replace('_', ' ')}",
+        "applied": f"Added to your job applications: {short(arg.replace('|', ', '))}",
         "routine": f"Added a routine: {short(arg)}",
         "draft": "Wrote a mail for you to send" + (f" to {arg.split('|', 1)[0].strip()}"
                                                    if arg.split('|', 1)[0].strip() else ""),

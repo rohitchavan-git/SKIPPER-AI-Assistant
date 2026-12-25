@@ -10,6 +10,7 @@
   skipper instructions ["..."]  show or set your standing instructions (--clear to remove)
   skipper memory [reset|export] show what he remembers (and who asked), forget it all, or export it
   skipper routines [add|remove|resume]   requests he runs on his own at a time you choose (#25)
+  skipper jobs [set|resume|tailor|applied]   your details, résumé and list for job applications (#22)
   skipper suggestions [reset]   next steps he offers when a task ends: what you've turned off, or bring it back
   skipper key [set|remove] <vendor>      keep an API key in your login Keychain, not a file (#18)
   skipper journal [--days N]    what he did today, step by step (--clear starts a new journal)
@@ -108,6 +109,10 @@ def build_parser() -> argparse.ArgumentParser:
     rt.add_argument("--ask", action="store_true", help="ask first each time")
     rt.add_argument("--app", default="", help="run when this app opens (once a day) instead of at a time")
     rt.add_argument("--folder", default="", help="run when a new file lands in this folder, like ~/Downloads")
+    jb = sub.add_parser("jobs", parents=[opts], help="job applications: your details, your résumé, where you've applied")
+    jb.add_argument("action", nargs="?", choices=["show", "set", "resume", "tailor", "applied"], default="show")
+    jb.add_argument("rest", nargs="*", help="set: FIELD VALUE; resume: FILE; tailor: a text file with the posting; "
+                    "applied: COMPANY ROLE")
     sg = sub.add_parser("suggestions", parents=[opts], help="next steps he offers when a task ends: what's off")
     sg.add_argument("action", nargs="?", choices=["list", "reset"], default="list")
     mem = sub.add_parser("memory", parents=[opts], help="show what he remembers, or reset it")
@@ -278,6 +283,61 @@ def cmd_routines(cfg: Config, action: str, rest: list[str], days: str = "daily",
         print(f"  {i}. {r.describe()}")
     if listed:
         print(dim("They run while SKIPPER.app is open. Remove one: skipper routines remove <number>"))
+    return 0
+
+
+def cmd_jobs(cfg: Config, action: str, rest: list[str], out: Console) -> int:
+    """Job applications (#22): show or set your details, read in your résumé, tailor it, list where you've applied."""
+    from pathlib import Path
+
+    from .jobs import FIELDS, JobError, Jobs, tailor
+
+    jobs = Jobs(cfg.home)
+    usage = {"set": 'skipper jobs set notice "60 days"', "resume": "skipper jobs resume ~/Documents/Resume.docx",
+             "tailor": "skipper jobs tailor posting.txt"}
+    if action in usage and len(rest) < (2 if action == "set" else 1):
+        print(f"Usage: {usage[action]}")
+        if action == "set":
+            print(dim("Fields: " + ", ".join(FIELDS)))
+        return 2
+    try:
+        if action == "set":
+            key, kept, _before = jobs.set(rest[0], " ".join(rest[1:]))
+            print(f"{FIELDS[key]}: {kept}")
+        elif action == "resume":
+            n = jobs.import_resume(Path(rest[0]))
+            print(f"Read {n} words into {jobs.resume_path}. Check it there: tailored résumés use only what it says.")
+        elif action == "tailor":
+            from .providers import ProviderError, create_provider
+
+            if not jobs.resume():
+                raise JobError(f"I need your résumé first: {usage['resume']}")
+            posting = Path(rest[0]).expanduser().read_text(encoding="utf-8", errors="replace")
+            try:
+                made = tailor(create_provider(cfg), jobs.resume(), posting)
+            except ProviderError as e:
+                out.error(str(e))
+                return 1
+            print(f"Saved in {jobs.save_tailored(made)}")
+            if made.check:
+                print(f"Check these, they aren't in your résumé: {', '.join(made.check)}")
+        elif action == "applied" and rest:
+            entry, new = jobs.add_applied(rest[0], " ".join(rest[1:]))
+            print(("Added: " if new else "Already there: ") + entry.describe())
+        elif action == "applied":
+            for a in jobs.applied():
+                print(f"  {a.describe()}")
+            if not jobs.applied():
+                print(dim('Nothing yet. Add one: skipper jobs applied "Acme" "Java Developer"'))
+        else:
+            profile = jobs.profile()
+            for key, label in FIELDS.items():
+                print(f"  {key:<13} {profile.get(key) or dim('-  ' + label)}")
+            print(dim(f"Résumé text: {'saved' if jobs.resume() else 'none yet (' + usage['resume'] + ')'}. "
+                      f"Set a detail: {usage['set']}"))
+    except (JobError, OSError) as e:
+        print(f"Couldn't: {e}.")
+        return 1
     return 0
 
 
@@ -636,6 +696,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_routines(cfg, args.action, args.rest, args.days, args.ask, args.app, args.folder)
         if command == "memory":
             return cmd_memory(cfg, args.action)
+        if command == "jobs":
+            return cmd_jobs(cfg, args.action, args.rest, out)
         if command == "suggestions":
             return cmd_suggestions(cfg, args.action)
         if command == "journal":

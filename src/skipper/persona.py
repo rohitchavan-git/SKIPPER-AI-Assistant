@@ -38,6 +38,10 @@ for "translate this", "rewrite this" when they want it changed in place)
 >> routine when <App> opens [ask] | <the request>   (runs when that app opens, at most once a day)
 >> routine when a file lands in <folder> [ask] | <the request>   (runs for each new file in that folder of theirs)
 >> draft <email address or nothing> | <subject> | <body, \n for new lines>   (opens in Mail for the user to read and send; you never send mail)
+>> jobprofile <field> | <value>   (keeps one detail for job applications, only when they give it for that: \
+first_name, last_name, email, phone, city, country, linkedin, github, website, title, company, experience, notice, \
+ctc_now, ctc_expected, work_permit, relocate, resume, photo)
+>> applied <company> | <role>   (adds a job to their list, only once they say they've sent the application)
 >> calc <a sum such as (10*3200 + 5*2900)/15, or: avg 10@3200 5@2900 | change 3200 2900 | pnl 10@3200 2950 | \
 emi 500000 9.5 60 | gst 1000 18 | split 2400 4>"""
 
@@ -173,6 +177,8 @@ def build_system_prompt(cfg: Config, facts: list[str], now: float | None = None,
         parts.append("For any arithmetic (a total, an average price, a percentage, profit or loss, an EMI, GST, "
                      "splitting a bill), never work it out yourself: write a few words and the calc line, and "
                      "SKIPPER says the exact result with its working. Don't write the number yourself.")
+        parts.append("To fill in a job application, use screen and call it a job application in that line; SKIPPER "
+                     "adds their saved details. One application at a time, and they press Submit.")
         parts.append("For shares, funds or crypto give facts and exact numbers, never advice on what to buy or "
                      "sell: you are not a financial adviser.")
         if (getattr(cfg, "suggest", "some") or "some").lower() != "off":

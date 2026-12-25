@@ -446,9 +446,11 @@ def outside_rule(who: str) -> str:
 
 def build_prompt(task: str, step: int, history: list[str], shot: Shot, max_steps: int,
                  front: str = "", host: str = "", added: list[str] | None = None, heard: str = "",
-                 menus: str = "") -> str:
+                 menus: str = "", details: str = "") -> str:
     done = "\n".join(f"{i}. {h}" for i, h in enumerate(history[-12:], max(1, len(history) - 11))) or "nothing yet"
     lines = [f"Task: {task}"]
+    if details:  # a job application: your saved details and how to fill it in (jobs.py)
+        lines.append(details)
     if heard:  # what the chat brain already told the user: one opener, not two
         lines.append(f"The user has already heard you say: \"{heard}\" Don't announce the plan again.")
     if added:
@@ -559,6 +561,7 @@ class ScreenAgent:
         self._typed = ""  # the last text he typed in this task: read back before he sends it
         self._read_in = ""  # where he read someone else's words in this task ("Mail", "amazon.in"), if known
         self.outside = ""  # the program that sent this task over the bridge (Claude Code), or "" for yours
+        self.details = ""  # your details for the job application he's filling in (#22), set by the assistant
         self.heard = ""  # what you've already heard him say about this request (the opener), set by the assistant
         self.stop_reason = ""  # why he was stopped from outside ("you said stop"), for what he says
         self.stop_quietly = False  # stopped for a new task: say nothing, the new task follows
@@ -672,7 +675,7 @@ class ScreenAgent:
         mode = self.mode = mode or self.mode_for(look)
         self.asked_in = (language or "").split("-")[0].lower()
         self.lang = answer_language(self.cfg.reply_language, self.cfg.language or self.asked_in, task)
-        self._trading = trading(task)
+        self._trading = trading(self._trade_talk(task))
         self._upi = upi(task)
         if mode in ACTING and pin_to_receive(task):  # receiving money never needs a PIN or an approval (#21)
             self.say(phrase("fraud_receive", self.lang))
@@ -776,7 +779,7 @@ class ScreenAgent:
                     continue
                 try:
                     prompt = build_prompt(task, n, history, shot, self.max_steps, front, self.host, added,
-                                          self.heard, self._menus_of(front) if mode in ACTING else "")
+                                          self.heard, self._menus_of(front) if mode in ACTING else "", self.details)
                     obj = self.provider.step(system, prompt, shot.data, shot.mime, STEP_SCHEMA)
                     step = parse_step(obj, shot)
                 except BadStep as e:
@@ -1057,7 +1060,7 @@ class ScreenAgent:
             self.say(phrase("page_says", self.lang, words=words))
             record.append(f"you told the user the screen says \"{words}\" and didn't do it")
         self._step_text = f"{step.say} {step.question}".strip()
-        self._trading = self._trading or trading(self._step_text)
+        self._trading = self._trading or trading(self._trade_talk(self._step_text))
         self._upi = self._upi or upi(self._step_text)
         if step.status == "your_turn":  # something only you can do: a CAPTCHA, a password, a code on your phone
             if step.actions:
@@ -1626,6 +1629,11 @@ class ScreenAgent:
             self.log(f"Full access isn't on for {front}: I'll ask first here")
         self._not_full = "" if here else front
 
+    def _trade_talk(self, text: str) -> str:
+        """In a job application "position" and "portfolio" are about the job, not about shares. Every other sign of
+        trading still counts: the other words, a broker's app in front, and any button that places a trade."""
+        return re.sub(r"\b(?:positions?|portfolio)\b", " ", text, flags=re.IGNORECASE) if self.details else text
+
     def _doubt_click(self, label: str, does: str) -> str:
         """A click Full access would make without asking, after he has read words you didn't write: the
         question to ask ("" when it's fine). Removing something you didn't ask to remove asks; otherwise the
@@ -1642,7 +1650,7 @@ class ScreenAgent:
     def _doubt_type(self, text: str) -> str:
         """Typing into a page, mail or chat after reading it: the question to ask ("" when it's fine). Your own
         words are fine; writing when you asked for none asks; with Full access the second brain checks the rest."""
-        if own_words(text, self._task) or text == getattr(self, "_said_yes_to_text", None):
+        if own_words(text, f"{self._task} {self.details}") or text == getattr(self, "_said_yes_to_text", None):
             return ""
         shown = " ".join(text.split())
         shown = shown if len(shown) <= 60 else shown[:59] + "…"

@@ -461,6 +461,102 @@ PHRASES: dict[str, dict[str, str]] = {
         "mr": "तुम्ही टाइप केलं",
         "hinglish": "aapne type kiya",
     },
+    "job_bulk": {
+        "en": "I only fill in one application at a time: LinkedIn and Naukri ban accounts that apply in bulk. "
+              "Open the one you want most and I'll fill it in.",
+        "hi": "मैं एक बार में एक ही आवेदन भरता हूँ: LinkedIn और Naukri थोक में आवेदन करने वाले अकाउंट बंद कर "
+              "देते हैं। जो सबसे ज़रूरी है वह खोलिए, मैं भर देता हूँ।",
+        "mr": "मी एका वेळी एकच अर्ज भरतो: LinkedIn आणि Naukri एकगठ्ठा अर्ज करणारी अकाउंट बंद करतात. सगळ्यात "
+              "महत्त्वाचा उघडा, मी भरतो.",
+        "hinglish": "Main ek baar mein ek hi application bharta hoon: LinkedIn aur Naukri bulk apply karne wale "
+                    "account ban kar dete hain. Jo sabse zaroori hai woh kholiye, main bhar deta hoon.",
+    },
+    "job_select": {
+        "en": "Select the job description on the page, then ask me again.",
+        "hi": "पेज पर नौकरी का विवरण सिलेक्ट कीजिए, फिर मुझसे दोबारा कहिए।",
+        "mr": "पेजवर नोकरीचं वर्णन सिलेक्ट करा आणि मला पुन्हा सांगा.",
+        "hinglish": "Page par job description select kijiye, phir mujhse dobara boliye.",
+    },
+    "job_no_resume": {
+        "en": "I don't have your résumé yet. In Terminal, run: skipper jobs resume, then the file (.docx, .txt"
+              " or .md).",
+        "hi": "मेरे पास अभी आपका रिज़्यूमे नहीं है। Terminal में चलाइए: skipper jobs resume, और फिर फ़ाइल "
+              "(.docx, .txt या .md)।",
+        "mr": "माझ्याकडे अजून तुमचा रेझ्युमे नाही. Terminal मध्ये चालवा: skipper jobs resume, आणि मग फाइल "
+              "(.docx, .txt किंवा .md).",
+        "hinglish": "Mere paas abhi aapka resume nahi hai. Terminal mein chalaiye: skipper jobs resume, aur phir "
+                    "file (.docx, .txt ya .md).",
+    },
+    "job_tailoring": {
+        "en": "Writing a résumé and a cover letter for this job. It may take a minute.",
+        "hi": "इस नौकरी के लिए रिज़्यूमे और कवर लेटर लिख रहा हूँ। एक मिनट लगेगा।",
+        "mr": "या नोकरीसाठी रेझ्युमे आणि कव्हर लेटर लिहितो. एक मिनिट लागेल.",
+        "hinglish": "Is job ke liye resume aur cover letter likh raha hoon. Ek minute lagega.",
+    },
+    "job_tailored": {
+        "en": "Done: both are in Documents, SKIPPER Jobs, {folder}. Read them before you send them.",
+        "hi": "हो गया: दोनों Documents, SKIPPER Jobs, {folder} में हैं। भेजने से पहले पढ़ लीजिए।",
+        "mr": "झालं: दोन्ही Documents, SKIPPER Jobs, {folder} मध्ये आहेत. पाठवण्याआधी वाचा.",
+        "hinglish": "Ho gaya: dono Documents, SKIPPER Jobs, {folder} mein hain. Bhejne se pehle padh lijiye.",
+    },
+    "job_check": {
+        "en": "Check these, because they aren't in your résumé: {what}.",
+        "hi": "इन्हें जाँच लीजिए, ये आपके रिज़्यूमे में नहीं हैं: {what}।",
+        "mr": "हे तपासा, कारण ते तुमच्या रेझ्युमेमध्ये नाही: {what}.",
+        "hinglish": "Inhe check kijiye, ye aapke resume mein nahi hain: {what}.",
+    },
+    "job_failed": {
+        "en": "I couldn't do that: {why}.",
+        "hi": "यह नहीं हो पाया: {why}।",
+        "mr": "हे जमलं नाही: {why}.",
+        "hinglish": "Ye nahi ho paya: {why}.",
+    },
+    "job_saved": {
+        "en": "Saved for job applications. {what}: {value}.",
+        "hi": "नौकरी के आवेदनों के लिए सेव किया। {what}: {value}।",
+        "mr": "नोकरीच्या अर्जांसाठी सेव्ह केलं. {what}: {value}.",
+        "hinglish": "Job applications ke liye save kiya. {what}: {value}.",
+    },
+    "job_applied": {
+        "en": "Added to your applications: {what}.",
+        "hi": "आपके आवेदनों में जोड़ा: {what}।",
+        "mr": "तुमच्या अर्जांमध्ये जोडलं: {what}.",
+        "hinglish": "Aapke applications mein joda: {what}.",
+    },
+    "job_applied_already": {
+        "en": "That one is already on your list: {what}.",
+        "hi": "यह पहले से आपकी सूची में है: {what}।",
+        "mr": "हे आधीच तुमच्या यादीत आहे: {what}.",
+        "hinglish": "Ye pehle se aapki list mein hai: {what}.",
+    },
+    "job_list": {
+        "en": "You've applied for {n}. The latest: {last}.",
+        "hi": "आपने {n} जगह आवेदन किया है। सबसे नए: {last}।",
+        "mr": "तुम्ही {n} ठिकाणी अर्ज केला आहे. सगळ्यात नवे: {last}.",
+        "hinglish": "Aapne {n} jagah apply kiya hai. Sabse naye: {last}.",
+    },
+    "job_list_none": {
+        "en": "Your list of applications is empty. Tell me when you've sent one and I'll add it.",
+        "hi": "आपके आवेदनों की सूची खाली है। जब कोई भेजें तो बताइए, मैं जोड़ दूँगा।",
+        "mr": "तुमच्या अर्जांची यादी रिकामी आहे. एखादा पाठवलात की सांगा, मी जोडतो.",
+        "hinglish": "Aapki applications ki list khaali hai. Jab koi bhejein toh bataiye, main jod doonga.",
+    },
+    "job_no_profile": {
+        "en": "I don't have your details for job applications yet, so I'll fill in only what I know. Add them "
+              "with skipper jobs set.",
+        "hi": "नौकरी के आवेदनों के लिए आपकी जानकारी अभी मेरे पास नहीं है, इसलिए जो पता है वही भरूँगा। skipper "
+              "jobs set से जोड़िए।",
+        "mr": "नोकरीच्या अर्जांसाठी तुमची माहिती अजून माझ्याकडे नाही, म्हणून जे माहीत आहे तेच भरतो. skipper "
+              "jobs set ने जोडा.",
+        "hinglish": "Job applications ke liye aapki details abhi mere paas nahi hain, isliye jo pata hai wahi "
+                    "bharunga. skipper jobs set se jodiye.",
+    },
+    "job_private": {
+        "en": "Private mode is on, so I won't use your saved job details.",
+        "hi": "Private mode चालू है, इसलिए नौकरी के लिए सेव की हुई जानकारी इस्तेमाल नहीं करूँगा।",
+        "mr": "Private mode चालू आहे, म्हणून नोकरीसाठी सेव्ह केलेली माहिती वापरणार नाही.",
+        "hinglish": "Private mode on hai, isliye job ke liye save ki hui details use nahi karunga.",
+    },
     "rest_in_panel": {
         "en": "The rest is in the panel.",
         "hi": "बाकी पैनल में है।",

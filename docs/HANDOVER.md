@@ -8,13 +8,16 @@ instead of adding to it. History belongs in git, plans in `DEVELOPMENT_PLAN.md`.
 ## Current state
 
 - Version 0.15.0. `main` on GitHub has everything up to pull request #4.
-- `feature/claude-bridge` is ahead of it, with no pull request yet: help at the right moment (plan #16), the
-  suggestion card shown when a task ends, and the project setup for Claude (`CLAUDE.md`, this file).
+- Pull request #5 (draft, branch `claude/project-thread-4rgit0`) has the patient voice (plan #14). The branch also
+  has all of `feature/claude-bridge` merged in (help at the right moment, plan #16, and this project setup) and
+  the first slice of job applications (plan #22).
 - The local `main` branch is behind GitHub's: update it before starting a new branch from it.
 
 ## Open
 
-- The suggestion card is tested with stand-ins only: try it on a real screen before merging.
+- Tested with stand-ins only: the suggestion card, waiting through pauses, short spoken replies, and filling in a
+  real job form. Try them before merging.
+- Job applications: no "biodata", and a PDF résumé can't be read in yet (.docx, .txt and .md can).
 - Plan #16's second half, background work that prepares things, is not built.
 - The app installed on the owner's Mac is still FRIDAY 0.14.0. Moving to 0.15 is the owner's decision;
   the steps are in the README under "Upgrading from FRIDAY".
@@ -23,6 +26,6 @@ instead of adding to it. History belongs in git, plans in `DEVELOPMENT_PLAN.md`.
 
 ## Next
 
-1. Try the suggestion card, then open a pull request for it.
+1. Try the features above on the Mac, then merge pull request #5.
 2. Install 0.15 and run the real-task check while the Mac is free.
 3. Take the next item from `DEVELOPMENT_PLAN.md`.

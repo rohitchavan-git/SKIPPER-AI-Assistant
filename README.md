@@ -436,6 +436,24 @@ skipper --tts openai:ash chat          # OpenAI voice
 
 To hear him by default, put `SKIPPER_TTS=system` in `~/.skipper/.env`. If a cloud voice fails (network, quota), he keeps talking in the system voice. If Rishi is missing on macOS: System Settings > Accessibility > Spoken Content > System voice > Manage Voices > English (India).
 
+## Job applications
+
+He fills in the form; you check it and press Submit (#22). Save your details once, in Terminal or by telling him:
+
+```bash
+skipper jobs set notice "60 days"
+skipper jobs set ctc_now "28 LPA"
+skipper jobs set resume ~/Documents/Resume.pdf   # the file he attaches
+skipper jobs resume ~/Documents/Resume.docx      # its text, for tailored ones (.docx, .txt or .md)
+skipper jobs                                     # what's saved, and the fields still empty
+```
+
+- **Filling in a form:** open the application, then say "fill in this job application" (Live or Full access). He attaches your résumé, fills in what he knows and tells you which fields are left. He never guesses an answer, and leaves gender, caste, disability, date of birth, ID numbers and "I certify" boxes to you. Signing in, making an account and CAPTCHAs are yours too. He knows how Workday, Greenhouse and Lever forms usually go.
+- **A résumé for one job:** select the job description on the page and say "tailor my résumé to this job". He writes a résumé and a cover letter as Word files in `Documents/SKIPPER Jobs`, a folder for each job. He is told to use only what your résumé says. SKIPPER's code then compares the two and lists the numbers, and the skills from the posting, that aren't in yours. It can't catch every stretched sentence, so read them before you send them.
+- **One at a time:** "apply to all the Java jobs" is refused, because LinkedIn and Naukri ban accounts for it.
+- **Where you've applied:** tell him once you've sent one, and ask "where have I applied?". Or `skipper jobs applied`.
+- **What leaves your Mac:** everything is kept in `~/.skipper/jobs`. Your details go to the brain only for a job application you asked for, never for a task Claude Code sent, and never in Private mode. Your résumé goes only when you ask for a tailored one.
+
 ## Commands he can run
 
 The model writes commands on their own lines; you see (or hear) the sentences, never the commands:
@@ -462,6 +480,8 @@ On it, Boss. Pulling that up.
 | `routine <HH:MM> <days> [ask] \| <request>` | A request he runs on his own at that time: "every weekday at 8, brief me", "har roz raat 10 baje kal ka plan batao" (#25). `ask` makes him ask first, in the pill, with Run and Not now; three Not nows in a row pause it. Missed by more than half an hour (the Mac was asleep), it waits for the next day. Or on an app opening: "when Zoom opens, turn on Do Not Disturb" (`routine when Zoom opens \| …`), at most once a day. Or when a file lands in a folder of yours: "when a file lands in Downloads, move PDFs into Documents/PDFs" (`routine when a file lands in Downloads \| …`); the new files' names go to the brain as data, never as instructions, and what the routine itself renames there doesn't start it again. They run while SKIPPER.app is open; `skipper routines` lists, adds, removes and resumes them. Undo removes one |
 | `suggest <kind> \| <request>` | One next step, at the end of a reply: never run then, but offered on a card once the whole task is over (see [A next step, when a task ends](#a-next-step-when-a-task-ends), #16) |
 | `draft <address> \| <subject> \| <body>` | Writes a mail and opens it in Mail for you to read and send. He never sends mail; a copy goes in `~/.skipper/drafts.md` (#15) |
+| `jobprofile <field> \| <value>` | Keeps one of your details for job applications (see [Job applications](#job-applications), #22). Undo puts the old one back |
+| `applied <company> \| <role>` | Adds a job to the list of where you've applied, never twice. Undo takes it off (#22) |
 | `calc <sum>` | Works it out exactly and says it with the working, in your reply language: a sum such as `(10*3200 + 5*2900)/15` or `18% of 1250` (numbers may be written 3,200, ३२००, ₹1.5 lakh or 2 crore), or `avg 10@3200 5@2900` (average price after buying more), `change 3200 2900`, `pnl 10@3200 2950`, `emi 500000 9.5 60`, `gst 1000 18`, `split 2400 4`. Amounts use Indian grouping (₹6,30,055.84). Nothing is run as code |
 | `brightness <0-100\|up\|down>` | Display brightness, without the model: "brightness 60", "screen brighter", "चमक कम करो", "brightness kam karo" (undo puts it back) |
 | `focus <on\|off>` | Do Not Disturb through your own Focus shortcut (a Shortcuts shortcut named like "Do Not Disturb On" / "DND off"); without one he does it on screen, in Control Centre |
@@ -547,6 +567,7 @@ src/skipper/
   reply.py        streaming text -> sentences to say + command lines to run
   instant.py      answers that need no model
   actions.py      the command gate
+  jobs.py         job applications: your details, tailored résumés, where you've applied
   persona.py      the system prompt (short, plain replies)
   memory.py       remembered facts, notes, your instructions
   listen.py       hands-free loop: wake word, follow-ups, push to talk, barge-in
@@ -677,6 +698,7 @@ It uses your real apps and your brain's plan, and takes over the mouse and keybo
 - **The defences against hidden instructions (#8) are matched by words, and untried on the real screen.** What you asked for is read from words like reply, send, buy, delete and their Hindi and Marathi forms, so a request that implies writing without saying so ("tell Priya I'm late" and "Priya ko bata do" work; "Priya should hear I'm late" doesn't) gets a question before he types. Quoting depends on the brain noticing the instruction; the second check depends on the brain answering, and costs one more call per step after reading, with Full access only. A bank page is known by its window title, so a bank site whose title says neither banking nor sign-in is looked at. Fast path (#5): Do Not Disturb needs a Focus shortcut of your own, or he does it on screen; brightness works on the built-in display and Apple displays.
 - **Routines (#25) run only while SKIPPER.app is open**, checked twice a minute. The agenda reads your calendars through AppleScript, which doesn't list repeating events, so a weekly meeting may be missing. Scam detection (#21) is words and rules: a new script, or one in a picture, may get past it, and the brains' own judgment is the second line.
 - **Reminders, Calendar and Mail (#15) are tested with a stand-in for AppleScript.** macOS asks once whether SKIPPER may use each app; until you allow it, he says where to. Events go to your first calendar you can write to. The privacy filter (#18) only sees what Accessibility can read, in the front window, and walks at most 800 elements per look.
+- **Job applications are untried on a real form** (#22), and so are the patient voice (#14) and the suggestion card (#16): they were tested with stand-ins only.
 - **The pill, the ring before each click, drawings, sounds and "this one" (Q12–Q18) are untried on a real screen.** The decisions behind them are tested; how they look and feel isn't. Notifications come from the pill, not Notification Center, which would need another framework. "No, the red one" with numbered badges, and circling a region with a key held, are still to do. Q19 (the Codex app-server) waits for a measurement of the speed-up, and Q20 (the window picker) needs Apple's ScreenCaptureKit framework, which SKIPPER doesn't install yet.
 - **Setup (Q8–Q10) is untried on a fresh Mac.** The Brains, Welcome and update windows are drawn from tested logic (stand-ins for Codex, Claude Code and uv), but nobody has clicked through them yet. `install.sh` points at `main`, so it works once this branch is merged. ChatGPT's sign-in depends on Codex printing its address and code the way it does today.
 - **Copy, paste, the selection and the switches (#4) are tested with stand-ins.** Not every app reports its selection to Accessibility (some Electron apps and terminals don't). Restoring your clipboard puts back what was on it, but a clipboard manager may still have seen his text (it's marked as passing, which most of them skip). Dark mode needs the System Events permission once; Wi-Fi off means he can only do the basics until it's back.
