@@ -343,6 +343,7 @@ class PanelUI(NSObject):
         self.reply: list[str] = []
         self.notes: deque[str] = deque(maxlen=2)
         self.progress_line = ""  # a download, updated in place under the notes
+        self.suggestion = ""  # a next step's card (#16): its request, word for word
         self.bottom = None  # where the panel's bottom-left corner is, once placed or moved
         self.settings_window = None
         self.instructions_window = None
@@ -402,10 +403,16 @@ class PanelUI(NSObject):
         self.no_button = NSButton.buttonWithTitle_target_action_("No", self, "no:")
         self.carry_on_button = NSButton.buttonWithTitle_target_action_("Carry on", self, "carryOn:")
         self.carry_on_button.setBezelColor_(NSColor.controlAccentColor())
+        # A next step when a task ends (#16): exactly what Do it will ask him, and no key presses Do it
+        self.next_label = label("", 13, (235, 240, 255, 1.0))
+        self.do_it_button = NSButton.buttonWithTitle_target_action_("Do it", self, "doIt:")
+        self.not_now_button = NSButton.buttonWithTitle_target_action_("Not now", self, "notNow:")
+        self.never_button = NSButton.buttonWithTitle_target_action_("Never for this", self, "neverThis:")
         # No key presses Yes (Return never says yes, above all to paying); Esc is No. Yes stands out from No.
         self.yes_button.setBezelColor_(NSColor.controlAccentColor())
         for v in (self.dot, self.name_label, self.state_label, self.you_label, self.reply_label, self.notes_label,
-                  self.box, self.yes_button, self.no_button, self.carry_on_button):
+                  self.box, self.yes_button, self.no_button, self.carry_on_button, self.next_label,
+                  self.do_it_button, self.not_now_button, self.never_button):
             bg.addSubview_(v)
         for v in (self.wave, self.mic_button, self.stop_button):  # inside the capsule, as in Skydive
             self.box.addSubview_(v)
@@ -465,8 +472,9 @@ class PanelUI(NSObject):
         inner = W - 2 * PAD
         y = PAD
         # Nothing said yet, nothing going on: just the capsule, as Skydive shows it
+        suggesting = self.state == "idle" and bool(getattr(self, "suggestion", ""))
         compact = self.state == "idle" and not (self.you_label.stringValue() or self.reply_label.stringValue()
-                                                or self.notes_label.stringValue())
+                                                or self.notes_label.stringValue() or suggesting)
         self.panel.contentView().compact = self.box.compact = compact
         for v in (self.dot, self.name_label, self.state_label):
             v.setHidden_(compact)
@@ -488,6 +496,16 @@ class PanelUI(NSObject):
         button = INPUT_H - 10
         if compact:
             y, box_w = 5, W - 10
+        if suggesting:  # the next step's card: what he'd do, then Do it, Not now, Never for this
+            h = self._height_of(self.next_label, inner)
+            self.next_label.setFrame_(NSMakeRect(PAD, y, inner, h))
+            y += h + 4
+            self.do_it_button.setFrame_(NSMakeRect(PAD, y + 2, 90, 30))
+            self.not_now_button.setFrame_(NSMakeRect(PAD + 98, y + 2, 100, 30))
+            self.never_button.setFrame_(NSMakeRect(PAD + 206, y + 2, 140, 30))
+            y += 40
+        for v in (self.next_label, self.do_it_button, self.not_now_button, self.never_button):
+            v.setHidden_(not suggesting)
         if asking:  # Yes and No above the field, which stays: you can type "no, the red one"
             self.yes_button.setFrame_(NSMakeRect(PAD, y + 2, 90, 30))
             self.no_button.setFrame_(NSMakeRect(PAD + 98, y + 2, 90, 30))
@@ -659,6 +677,33 @@ class PanelUI(NSObject):
         on_main(lambda: self.wave.push(value))
 
     @objc.python_method
+    def suggest(self, text: str) -> None:
+        """A next step's card when a task ends (#16), or "" to take it away: in the panel when it's open, in the
+        pill under the notch when it isn't. Its buttons go to Controller.next_step."""
+        def run() -> None:
+            self.suggestion = text
+            self.next_label.setStringValue_(f"Next? {text}" if text else "")
+            pill = getattr(self, "pill", None)
+            if pill is not None and text and not self.panel.isVisible():
+                pill.show(f"Next? {text}", ("Do it", "Not now", "Never for this"),
+                          once={"Do it": lambda: self._next_step("do"), "Not now": lambda: self._next_step("not now"),
+                                "Never for this": lambda: self._next_step("never")})
+            elif pill is not None and not text and str(getattr(pill, "text", "")).startswith("Next? "):
+                pill.hide()
+            self.layout()
+
+        on_main(run)
+
+    @objc.python_method
+    def _next_step(self, choice: str) -> None:
+        self.suggestion = ""  # the card goes at once
+        self.next_label.setStringValue_("")
+        self.layout()
+        c = self.controller
+        if c is not None:  # off the main thread: Do it waits a moment for the task that offered it to close
+            threading.Thread(target=lambda: c.next_step(choice), name="skipper-next-step", daemon=True).start()
+
+    @objc.python_method
     def ask(self, question: str) -> None:
         button_only = "asking money" if money_risk(question) else "asking click" if click_only(question) else ""
 
@@ -824,6 +869,15 @@ class PanelUI(NSObject):
     def carryOn_(self, sender):
         if self.controller is not None:
             self.controller.carry_on()
+
+    def doIt_(self, sender):
+        self._next_step("do")
+
+    def notNow_(self, sender):
+        self._next_step("not now")
+
+    def neverThis_(self, sender):
+        self._next_step("never")
 
     def toggle_(self, sender):
         self.toggle_panel()
