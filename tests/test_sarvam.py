@@ -2,7 +2,10 @@
 
 import base64
 import json
+import threading
+import time
 from email import message_from_bytes
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -175,6 +178,25 @@ def test_changing_it_in_settings_works_from_the_next_request(tmp_path, monkeypat
     assert "skipper key set sarvam" in view.notes[0]
     c.stt()
     assert made == ["auto", "sarvam"]
+
+
+def test_switching_back_while_he_listens_sends_nothing_more(tmp_path):
+    """He's working with his ears open: the ears must leave Sarvam now, not when this task ends."""
+    ready = threading.Event()
+
+    def make(cfg):
+        assert ready.wait(5)
+        return SimpleNamespace(name=cfg.stt)
+
+    c = Controller(Config(home=tmp_path, stt="sarvam"), View(), make_assistant=lambda *a: None, make_stt=make)
+    c._ears = SimpleNamespace(stt="sarvam")
+    c.update("stt", "auto")
+    assert c._ears.stt is None  # nothing is sent while the one on the Mac loads
+    ready.set()
+    until = time.monotonic() + 5
+    while c._ears.stt is None and time.monotonic() < until:
+        time.sleep(0.01)
+    assert c._ears.stt.name == "auto"
 
 
 def test_settings_never_say_on_this_mac_when_your_voice_leaves_it():

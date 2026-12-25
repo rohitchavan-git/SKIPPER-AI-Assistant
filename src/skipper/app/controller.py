@@ -797,6 +797,8 @@ class Controller:
         def run() -> None:
             try:
                 stt = self.stt()
+                if self._ears is not None:
+                    self._ears.stt = stt
                 load = getattr(stt, "load", None)
                 if load:
                     load()
@@ -825,6 +827,8 @@ class Controller:
         elif field == "stt":
             with self._stt_lock:
                 self._stt = None
+            if self._ears is not None and value != "sarvam":  # he's working and listening: not to Sarvam any more
+                self._ears.stt = None  # until warm_up has the new one, a moment later
             if value == "sarvam" and not self.cfg.api_key("sarvam"):
                 from ..speech.sarvam import NO_KEY
 
