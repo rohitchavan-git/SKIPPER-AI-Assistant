@@ -250,6 +250,23 @@ Before each click he reads the real label of what is under it. If the button say
 
 Double clicks, right clicks, dragging, scrolling, text areas (where it matters where in the text you click), and apps that don't describe themselves to Accessibility (some games and web pages) still get a real click, and the pointer moves there. Moving the mouse still makes him let go. To have every click move the pointer: Settings > Your pointer, or `SKIPPER_POINTER=move`.
 
+### A next step, when a task ends
+
+When he finishes something and one next step would clearly help, he offers it on a card (#16): "Next? Remind me
+on the 5th to pay it", with **Do it**, **Not now** and **Never for this**. The card is in the panel when it's
+open, or in the pill under the notch when it isn't. It shows exactly what Do it will ask him, and Do it goes
+through every usual rule and question.
+
+- Only when a task ends, never while you're idle. Not after you stopped him, after a screen task that didn't
+  finish, after a routine, or after a task Claude Code sent.
+- Never to pay, buy, send, post, delete, install or sign in, nor anything with a password, a code, or a card or
+  ID number. A reminder may still mention a bill.
+- Settings > Suggestions: **Quiet** (never), **Now and then** (the default: at most one every 20 minutes and
+  four a day) or **Chatty** (after any task that has one).
+- Never for this turns that kind off (reminders, files, notes…), and three Not nows in a row rest it for a week.
+  A card nobody answers goes after 45 seconds and counts as neither. `skipper suggestions` shows what's off;
+  `skipper suggestions reset` brings it all back.
+
 ### How he looks: Skydive's
 
 The panel, his captions, the pointer's label and the guide's numbered steps are drawn the way Skydive
@@ -388,6 +405,7 @@ He knows you followed a step when you click within about 48 points of its centre
 | On screen | `skipper do "..."`, `skipper look "..."` |
 | Your instructions | `skipper instructions "Keep answers short."`, `skipper instructions --clear` |
 | His memory | `skipper memory`, `skipper memory reset` |
+| Next steps he offers | `skipper suggestions` (what you've turned off), `skipper suggestions reset` |
 | What he did, and undo | `skipper journal`, `skipper undo`, `skipper undo 3` (see [What he did, and taking it back](#what-he-did-and-taking-it-back)) |
 | Try a reply | `skipper say "All systems ready, Boss."` |
 | Check setup | `skipper doctor` |
@@ -442,6 +460,7 @@ On it, Boss. Pulling that up.
 | `agenda [tomorrow]` | Reads out today's events (all your calendars) and the reminders due, or tomorrow's: "what's on today?", "kal kya hai?", and the heart of a morning brief (#17). Read only |
 | `recap` | What he did for you today, from the journal. With `agenda tomorrow` it makes an end-of-day summary; as a routine, every evening (#17) |
 | `routine <HH:MM> <days> [ask] \| <request>` | A request he runs on his own at that time: "every weekday at 8, brief me", "har roz raat 10 baje kal ka plan batao" (#25). `ask` makes him ask first, in the pill, with Run and Not now; three Not nows in a row pause it. Missed by more than half an hour (the Mac was asleep), it waits for the next day. Or on an app opening: "when Zoom opens, turn on Do Not Disturb" (`routine when Zoom opens \| …`), at most once a day. Or when a file lands in a folder of yours: "when a file lands in Downloads, move PDFs into Documents/PDFs" (`routine when a file lands in Downloads \| …`); the new files' names go to the brain as data, never as instructions, and what the routine itself renames there doesn't start it again. They run while SKIPPER.app is open; `skipper routines` lists, adds, removes and resumes them. Undo removes one |
+| `suggest <kind> \| <request>` | One next step, at the end of a reply: never run then, but offered on a card once the whole task is over (see [A next step, when a task ends](#a-next-step-when-a-task-ends), #16) |
 | `draft <address> \| <subject> \| <body>` | Writes a mail and opens it in Mail for you to read and send. He never sends mail; a copy goes in `~/.skipper/drafts.md` (#15) |
 | `calc <sum>` | Works it out exactly and says it with the working, in your reply language: a sum such as `(10*3200 + 5*2900)/15` or `18% of 1250` (numbers may be written 3,200, ३२००, ₹1.5 lakh or 2 crore), or `avg 10@3200 5@2900` (average price after buying more), `change 3200 2900`, `pnl 10@3200 2950`, `emi 500000 9.5 60`, `gst 1000 18`, `split 2400 4`. Amounts use Indian grouping (₹6,30,055.84). Nothing is run as code |
 | `brightness <0-100\|up\|down>` | Display brightness, without the model: "brightness 60", "screen brighter", "चमक कम करो", "brightness kam karo" (undo puts it back) |
@@ -462,6 +481,8 @@ On it, Boss. Pulling that up.
 He keeps a journal of every step he takes, in `~/.skipper/journal.jsonl`. It never leaves your computer.
 
 - **"What did you do today?"** ("aaj kya kiya", "आज क्या किया", "आज काय केलं") tells you how many steps he took and the latest three.
+- **He waits through your pauses** (#14): stop after "open Notes and…", "Rahul ko…" or "नोट्स खोलो और…" and he listens 2 seconds more for the rest. If you're already talking again when he has read the first part, he takes both as one request. A sentence that sounds finished is answered right away; clicking the waveform always ends the wait. Settings > Your pauses.
+- **Short spoken replies** (#14): with Replies spoken aloud, the panel shows a long reply whole and he reads out its first sentences, then "The rest is in the panel." A question he ends on is always read out. "Read the rest" ("baaki sunao", "बाकी पढ़ो", "बाकीचं वाच") reads the remainder; ask him to read something out loud, or pick Settings > Long replies aloud > All of it, to hear everything. `skipper listen` and `chat`, with no panel, still read out everything.
 - **"Do it again"** ("phir se karo", "फिर से करो", "पुन्हा कर") repeats your last request, whatever it was (#12).
 - **"Undo that"** ("undo karo", "वापस करो", "परत कर") takes back his last step when it changed his own files or
   settings: a note, something he remembered or forgot, the volume, or a timer that hasn't gone off yet. He
@@ -539,7 +560,8 @@ src/skipper/
                   overlay.py (pointer), guide.py (numbered steps that follow your clicks), displays.py (which display he sees), caption.py (his replies),
                   drawing.py (text in any script), appkit.py (the click-through window), watch.py, safety.py, macos.py
   speech/         tts.py (on-screen text and voices), stt.py (Whisper on the Mac and others), vad.py, mic.py,
-                  live.py (reading what you say while you say it), ears.py (listening while he works)
+                  live.py (reading what you say while you say it), patience.py (waiting through your pauses),
+                  ears.py (listening while he works)
   languages.py    language names, Marathi or Hindi, Hinglish, his own sentences in English, Hindi, Marathi, Hinglish
 ```
 
@@ -564,7 +586,10 @@ Flags win over `SKIPPER_*` environment variables, which win over a `.env` file (
 | | `SKIPPER_FULL_ACCESS_APPS` | empty: Full access in every app (e.g. `Notes, TextEdit, Finder`: only there; elsewhere he asks first) |
 | | `SKIPPER_RING` | `on` (a ring on the control, with what he'll do, a moment before each click) or `off` |
 | | `SKIPPER_NARRATE` | `key` (in Live and Full access, he speaks the steps that change something, and writes the rest in the panel) or `every` (#10) |
+| | `SKIPPER_PAUSES` | `wait` (pause mid-sentence and he waits for the rest) or `answer` (he answers what he has) (#14) |
+| | `SKIPPER_SPOKEN_REPLIES` | `short` (with a voice, he reads out the start of a long reply and the panel shows the rest) or `all` (#14) |
 | | `SKIPPER_TEXT_SIZE` | `normal`, `large` or `larger`: what he says in the panel (Q16) |
+| | `SKIPPER_SUGGEST` | `some` (a next step when a task ends: at most one every 20 minutes and four a day), `often`, or `off` (#16) |
 | | `SKIPPER_TONE` | `default`, `warm`, `brief` or `formal`: how he sounds, with either brain; the honesty rule is the same in every tone (#24) |
 | | `SKIPPER_PRIVATE` | `off`, or `on`: Private mode, where he remembers nothing new and your remembered facts aren't sent to the brain (#12) |
 | | `SKIPPER_SOUNDS` | `on` (four short sounds: listening, heard you, needs you, done) or `off` |

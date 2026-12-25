@@ -10,6 +10,7 @@
   skipper instructions ["..."]  show or set your standing instructions (--clear to remove)
   skipper memory [reset|export] show what he remembers (and who asked), forget it all, or export it
   skipper routines [add|remove|resume]   requests he runs on his own at a time you choose (#25)
+  skipper suggestions [reset]   next steps he offers when a task ends: what you've turned off, or bring it back
   skipper key [set|remove] <vendor>      keep an API key in your login Keychain, not a file (#18)
   skipper journal [--days N]    what he did today, step by step (--clear starts a new journal)
   skipper undo [N]              take back his last step, or step N of the journal
@@ -107,6 +108,8 @@ def build_parser() -> argparse.ArgumentParser:
     rt.add_argument("--ask", action="store_true", help="ask first each time")
     rt.add_argument("--app", default="", help="run when this app opens (once a day) instead of at a time")
     rt.add_argument("--folder", default="", help="run when a new file lands in this folder, like ~/Downloads")
+    sg = sub.add_parser("suggestions", parents=[opts], help="next steps he offers when a task ends: what's off")
+    sg.add_argument("action", nargs="?", choices=["list", "reset"], default="list")
     mem = sub.add_parser("memory", parents=[opts], help="show what he remembers, or reset it")
     mem.add_argument("action", nargs="?", choices=["show", "reset", "export"], default="show")
     jr = sub.add_parser("journal", parents=[opts], help="what he did today, step by step, and what can be taken back")
@@ -275,6 +278,31 @@ def cmd_routines(cfg: Config, action: str, rest: list[str], days: str = "daily",
         print(f"  {i}. {r.describe()}")
     if listed:
         print(dim("They run while SKIPPER.app is open. Remove one: skipper routines remove <number>"))
+    return 0
+
+
+def cmd_suggestions(cfg: Config, action: str) -> int:
+    """Help at the right moment (#16): how often, which kinds you turned off or rested, and bringing them back."""
+    from datetime import datetime
+
+    from .suggest import LEVELS, Suggestions
+
+    store = Suggestions(cfg.home)
+    if action == "reset":
+        n = store.reset()
+        print(f"Brought back {n} kind{'' if n == 1 else 's'} of next step." if n else "Nothing was turned off.")
+        return 0
+    level = cfg.suggest if cfg.suggest in LEVELS else "some"
+    names = {"off": "Quiet (never)", "some": "Now and then (at most one every 20 minutes, four a day)",
+             "often": "Chatty (after any task that has one)"}
+    print(f"Next steps when a task ends: {names[level]}. Change it in Settings > Suggestions.")
+    never, resting = store.turned_off(datetime.now())
+    for kind in never:
+        print(f"  never: {kind}")
+    for kind, until in sorted(resting.items()):
+        print(f"  resting until {until}: {kind}")
+    if never or resting:
+        print(dim("Bring them back: skipper suggestions reset"))
     return 0
 
 
@@ -608,6 +636,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_routines(cfg, args.action, args.rest, args.days, args.ask, args.app, args.folder)
         if command == "memory":
             return cmd_memory(cfg, args.action)
+        if command == "suggestions":
+            return cmd_suggestions(cfg, args.action)
         if command == "journal":
             return cmd_journal(cfg, args.days, args.clear)
         if command == "brains":

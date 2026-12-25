@@ -24,12 +24,15 @@ from __future__ import annotations
 
 import threading
 import time
+from datetime import datetime
 from typing import Callable, Protocol
 
 from ..config import Config
 from ..console import Console
 from ..languages import answer_language, heard_style, is_carry_on, is_pause, is_stop, phrase, says_instead, yes_or_no
 from ..screen.safety import click_only, money_risk
+from ..speech.patience import hear_out, join, patient
+from ..suggest import SHOW_S, Suggestions
 from ..wake import find_wake
 
 LISTEN_FOR_S = 10.0  # how long to wait for you to start talking
@@ -46,6 +49,8 @@ class View(Protocol):
     def ask(self, question: str) -> None: ...  # show Yes and No; the answer comes back through answer()
     def release_focus(self) -> None: ...  # he is about to use your apps: give the keyboard back
     # optional: def progress(self, text: str) -> None  # one line that changes in place: a download
+    # optional: def suggest(self, text: str) -> None  # a next step's card (#16), "" takes it away; its buttons
+    #           call Controller.next_step("do" | "not now" | "never")
     # optional: in_bar(), take_back(), give_back(): you type to him while he works (screen/hands.py)
 
 
@@ -112,6 +117,9 @@ class Controller:
         self._bridge_task = ""  # the task running now, when a program sent it over the bridge
         self._bridge_lock = threading.Lock()
         self.on_control = None  # SKIPPER.app: called with the new control level when you change it
+        self.suggestions = Suggestions(cfg.home)  # help at the right moment (#16)
+        self._next: tuple[str, str] | None = None  # the card up now: (kind, request)
+        self._next_timer: threading.Timer | None = None
 
     # ---- state ------------------------------------------------------------------
 
@@ -123,9 +131,11 @@ class Controller:
         self.state = state
         self.view.set_state(state)
 
-    def _start(self, work: Callable[[], None]) -> bool:
+    def _start(self, work: Callable[[], None], suggest: bool = True) -> bool:
+        """`suggest`: a next step may be offered when it ends (#16): not for a routine or Claude Code's task."""
         if self.busy:
             return False
+        self._withdraw_next()  # a new task: you've moved on from the card
         self._quiet.clear()
         self._stop_listening.clear()
 
@@ -143,6 +153,7 @@ class Controller:
             finally:
                 self._close_ears()
                 self._set("idle")
+                self._offer_next(suggest)
 
         self._worker = threading.Thread(target=run, name="skipper-request", daemon=True)
         self._worker.start()
@@ -183,6 +194,7 @@ class Controller:
             console = self._console = PanelConsole(self.view, lambda: not self._quiet.is_set(), self.log)
             self._assistant = self._make_assistant(self.cfg, console)
             self._assistant.confirm = self._ask
+            self._assistant.panel = True  # his replies are shown, so long ones needn't all be read out (#14)
             self._assistant.answer = self.answer  # a click on the card at the button (Q11)
             if hasattr(self.view, "in_bar"):
                 self._assistant.keyboard = self.view
@@ -227,6 +239,66 @@ class Controller:
         """The Carry on button, Return, or "carry on"."""
         go = getattr(self._assistant, "carry_on_screen", None)
         return bool(go is not None and go())
+
+    # ---- help at the right moment (#16) ---------------------------------------------------
+
+    def _offer_next(self, suggest: bool = True) -> None:
+        """The task is over: the brain's next step, if it had one, as a card (suggest.py decides if it shows).
+        Never after Stop, and never from a timer: only here, when a task ends."""
+        a = self._assistant
+        found = getattr(a, "next_step", None) if a is not None else None
+        if a is not None and found is not None:
+            a.next_step = None
+        show = getattr(self.view, "suggest", None)
+        if not suggest or not found or self._quiet.is_set() or show is None:
+            return
+        kind, request = found
+        try:
+            text, why = self.suggestions.offer(kind, request, getattr(self.cfg, "suggest", "some"), datetime.now())
+        except Exception as e:  # a help: never a reason for the panel to stop working
+            text, why = "", f"{type(e).__name__}: {e}"
+        if not text:
+            if self.log:
+                self.log(f"next step not shown ({why}): {request}")
+            return
+        card = self._next = (kind, text)
+        if self.log:
+            self.log(f"next step offered ({kind}): {text}")
+        show(text)
+        timer = self._next_timer = threading.Timer(SHOW_S, lambda: self._next is card and self._withdraw_next())
+        timer.daemon = True
+        timer.start()
+
+    def _withdraw_next(self) -> None:
+        """The card goes: answered, a new task started, or nobody answered in SHOW_S (that's neither yes nor no)."""
+        timer, self._next_timer = self._next_timer, None
+        if timer is not None:
+            timer.cancel()
+        if self._next is None:
+            return
+        self._next = None
+        show = getattr(self.view, "suggest", None)
+        if show is not None:
+            show("")
+
+    def next_step(self, choice: str) -> bool:
+        """The card's buttons: "do" sends its request as if you'd typed it (every usual question still comes),
+        "not now" (three in a row rest that kind for a week) and "never" (that kind is off for good)."""
+        card = self._next
+        if card is None:
+            return False
+        kind, text = card
+        self._withdraw_next()
+        try:
+            if self.suggestions.answer(kind, choice, datetime.now()) and self.log:
+                self.log(f"next steps of kind {kind}: {'off' if choice == 'never' else 'resting for a week'}")
+        except Exception as e:
+            if self.log:
+                self.log(f"next step: {type(e).__name__}: {e}")
+        if choice != "do":
+            return True
+        self.wait(2.0)  # the task that offered it may still be closing
+        return self.submit(text)
 
     # ---- his ears, while he acts --------------------------------------------------------
 
@@ -368,8 +440,9 @@ class Controller:
         except Exception:
             pass
 
-    def submit(self, text: str) -> bool:
-        """A typed request. While he is busy, see typed_while_busy. False when empty."""
+    def submit(self, text: str, suggest: bool = True) -> bool:
+        """A typed request. While he is busy, see typed_while_busy. False when empty. `suggest=False`: no
+        next step offered after it (a routine: you may not be there)."""
         text = " ".join(text.split())
         if not text:
             return False
@@ -383,7 +456,7 @@ class Controller:
                 self.log(f"you (typed): {text}")
             self.assistant().handle(text, heard_style("", text))
 
-        return self._start(work)
+        return self._start(work, suggest)
 
     def typed_while_busy(self, text: str) -> bool:
         """You typed while he works: "stop" stops him, "yes" or "no" answers his question, "Rohit, ..."
@@ -463,12 +536,14 @@ class Controller:
             self.view.note(str(e))
             return
         opened: list[str] = []  # the app opened while you talked
+        held: list[str] = []  # what you said before a pause he is waiting through (#14)
         live = None
         stt = self.stt()
         if (self.cfg.act_while_talking or "on").lower() == "on" and getattr(stt, "live_ok", False):
             from ..speech.live import LiveTranscriber
 
-            live = LiveTranscriber(stt, mic.rate, lambda text, language, paused: self._heard_so_far(text, paused, opened))
+            live = LiveTranscriber(stt, mic.rate, lambda text, language, paused: self._heard_so_far(
+                join("".join(held), text), paused, opened))
             mic.on_so_far = live.offer
         try:
             mic.start()
@@ -478,17 +553,21 @@ class Controller:
             self.view.note(str(e))
             return
         try:
-            self._listen_and_answer(mic, stt, live, opened)
+            self._listen_and_answer(mic, stt, live, opened, held)
         finally:
             if live is not None:
                 live.close()
+
+    def _request_in(self, text: str) -> str:
+        """What you said, without his name in front."""
+        addressed, rest = find_wake(text, self.cfg.wake_word)
+        return rest if addressed and rest else text
 
     def _heard_so_far(self, text: str, paused: bool, opened: list[str]) -> None:
         """A reading of what you have said so far: show it, and open the app you named."""
         if self._quiet.is_set() or self.state != "listening":
             return
-        addressed, rest = find_wake(text, self.cfg.wake_word)
-        request = rest if addressed and rest else text
+        request = self._request_in(text)
         hearing = getattr(self.view, "hearing", None)
         if hearing is not None:
             hearing(request)
@@ -504,8 +583,22 @@ class Controller:
         if assistant.actions.run(f"open_app {start.app}"):  # it didn't open: it's tried again (and explained) at the end
             opened.clear()
 
-    def _listen_and_answer(self, mic, stt, live, opened: list[str]) -> None:
+    def _listen_and_answer(self, mic, stt, live, opened: list[str], held: list[str]) -> None:
+        def read(audio: bytes) -> tuple[str, str]:
+            if live is not None:  # usually already read, at the pause after your last word
+                text, language = live.final(audio, getattr(audio, "spoken_ms", getattr(mic.vad, "spoken_ms", 0.0)))
+            else:
+                text, language = stt.transcribe(audio, mic.rate), getattr(stt, "last_language", "") or ""
+            return text.strip(), language
+
+        def go_on(text: str) -> None:  # he's waiting for the rest: what he has so far stays in the bar
+            held[:] = [text]
+            hearing = getattr(self.view, "hearing", None)
+            if hearing is not None:
+                hearing(self._request_in(text))
+
         pcm = None
+        text = language = ""
         try:
             mic.unmute()
             started = time.monotonic()
@@ -517,21 +610,27 @@ class Controller:
                     break
                 if pcm is None and not mic.vad.active and time.monotonic() - started > LISTEN_FOR_S:
                     break
+            if pcm is not None and patient(self.cfg):  # the microphone stays on: you may only be pausing (#14)
+                text, language = hear_out(
+                    mic, read, pcm, request=self._request_in, on_piece=go_on,
+                    stopped=lambda: self._quiet.is_set() or self._stop_listening.is_set())
         finally:
             mic.stop()
             self.view.level(0.0)
-        if pcm is None and self._stop_listening.is_set():
-            pcm = mic.take() or None
+        if self._quiet.is_set():
+            return
+        if self._stop_listening.is_set() and (pcm is None or patient(self.cfg)):  # what you were still saying
+            for more in (mic.get(timeout=0) if pcm is not None else None, mic.take()):
+                if more and pcm is None:
+                    pcm = more
+                elif more:
+                    text = join(text, read(more)[0])
         if not pcm:
             self.view.note("I didn't hear anything.")
             return
         self._set("thinking")
-        if live is not None:  # usually already read, at the pause after your last word
-            text, language = live.final(pcm, getattr(mic.vad, "spoken_ms", 0.0))
-            text = text.strip()
-        else:
-            text = stt.transcribe(pcm, mic.rate).strip()
-            language = getattr(stt, "last_language", "") or ""
+        if not text:
+            text, language = read(pcm)
         if not text or self._quiet.is_set():
             if not text:
                 self.view.note("I couldn't make out any words.")
@@ -540,8 +639,7 @@ class Controller:
             self.mic_marker().touch()  # the microphone works here: his ears may listen while he acts
         except OSError:
             pass
-        addressed, rest = find_wake(text, self.cfg.wake_word)
-        request = rest if addressed and rest else text
+        request = self._request_in(text)
         self.view.you(request)
         if opened:
             self.view.note(f"Opened {opened[0]} while you were talking")
@@ -622,7 +720,7 @@ class Controller:
             if self.busy:
                 return {"result": "busy"}
             self._bridge_task = task
-            if not self._start(work):
+            if not self._start(work, suggest=False):  # Claude Code's task: you may not be watching
                 self._bridge_task = ""
                 return {"result": "busy"}
         finished.wait()

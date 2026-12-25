@@ -205,6 +205,30 @@ def asks_again(text: str, wake_word: str = "rohit") -> bool:
     return bool(_AGAIN.match(_normalize(text, wake_word)))
 
 
+_READ_HI = "(?:\u092a\u0922\u093c|\u092a\u095d|\u092a\u0922)"  # पढ़, however its dot is typed
+_REST = re.compile(
+    r"^(?:please )?(?:read|say|tell)(?: me)?(?: out)? the rest(?: of (?:it|that))?"
+    r"(?: out(?: loud)?| aloud)?(?: please)?$"
+    r"|^(?:what's|what is) the rest$"
+    r"|^(?:baaki|baki)(?: ka)?(?: bhi)? (?:padho|padh do|sunao|suna do|batao|bata do)$"
+    rf"|^(?:बाकी|बाक़ी)(?: का)?(?: भी)? (?:{_READ_HI}ो|{_READ_HI} दो|सुनाओ|सुना दो|बताओ|बता दो)$"
+    r"|^(?:बाकीचं|बाकीचे|उरलेलं|उरलेले)(?: पण)? (?:वाच|वाचा|सांग|सांगा|वाचून दाखव|वाचून दाखवा)$")
+_ALOUD = re.compile(
+    r"\b(?:aloud|out loud)\b|\bread\b.{0,40}\b(?:out|to me)\b"
+    r"|\bpadh ?(?:kar|ke) (?:sunao|suna do|batao)\b"
+    rf"|{_READ_HI} ?(?:कर|के) (?:सुनाओ|सुना दो|बताओ)|वाचून (?:दाखव|सांग)|मोठ्याने वाच")
+
+
+def asks_rest(text: str, wake_word: str = "rohit") -> bool:
+    """ "Read the rest", "baaki sunao", "बाकी पढ़ो", "बाकीचं वाच": what he only showed of his last reply (#14)."""
+    return bool(_REST.match(_normalize(text, wake_word)))
+
+
+def asks_aloud(text: str) -> bool:
+    """ "Read it out", "padhkar sunao", "वाचून दाखव": you want all of this reply spoken (#14)."""
+    return bool(_ALOUD.search(text.lower()))
+
+
 def asks_what_done(text: str, wake_word: str = "rohit") -> bool:
     return bool(_WHAT_DONE.match(_normalize(text, wake_word)))
 

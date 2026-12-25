@@ -24,7 +24,7 @@ from typing import Callable
 from . import instant
 from .actions import Actions
 from .checklist import short
-from .config import Config
+from .config import Config, split_spec
 from .console import Console
 from .selection import (
     for_the_brain,
@@ -42,7 +42,12 @@ from .reply import ReplyParser
 from .speech.tts import Speaker
 
 
+FINISHED = {"done", "ready for you"}  # a screen task that got there (a form filled in for you counts)
 ON_IT_S = 1.2  # no word from the brain after this long: "On it…" on screen (Q18)
+# Reading out only the start of a long reply (#14): two sentences, more if they're tiny ("On it, Boss."), fewer if
+# they're long. One short sentence left over is simply said: "the rest is in the panel" would take as long.
+ALOUD_SENTENCES, ALOUD_AT_LEAST, ALOUD_AT_MOST, ALOUD_ONE_MORE = 2, 80, 220, 120
+NO_VOICE = {"screen", "caption", "captions", "subtitles", "off", "none", "text", "print"}
 _CANT = {"cant_undo_app", "cant_undo_web", "cant_undo_nothing", "cant_undo_gone", "cant_undo_failed", "cant_undo_taken",
          "cant_undo_draft"}
 
@@ -82,7 +87,14 @@ class Assistant:
         self.screen_mode = ""  # of the screen task starting now (guide, look, live, full...), for the panel
         self._agent = None
         self.last_request = ""  # what "do it again" repeats (#12)
+        self.next_step: tuple[str, str] | None = None  # the brain's ">> suggest" for this request (#16)
+        self._unfinished = False  # a screen task in this request didn't finish: no suggestion after it
         self.keyboard = None  # the panel's bar, when there is one (see screen/hands.py)
+        self.panel = False  # the panel shows his replies, so a long one needn't all be read out (#14)
+        self._aloud: list[str] | None = None  # sentences of this reply read out so far; None: read out everything
+        self._held: list[str] = []  # sentences of this reply only shown so far
+        self._told_rest = False  # "the rest is in the panel" was said for this reply
+        self.unread: list[str] = []  # what "read the rest" reads
         self.apps: dict[str, str] | None = None  # installed apps, for "open <app>" (None: look on this Mac)
         self.app_wait_s = 3.0  # after opening an app, how long to wait for it to come to the front
 
@@ -207,16 +219,61 @@ class Assistant:
     # ---- speaking ---------------------------------------------------------
 
     def say(self, text: str) -> None:
+        """Show a sentence and speak it."""
+        text = self._show(text)
+        if text:
+            self.speaker.say(text)
+
+    def _show(self, text: str) -> str:
+        """Put a sentence on screen. Returns it as shown, "" when nothing was left to say."""
         # What he calls you: बॉस in a Devanagari sentence, and only the first time in a request
         said = getattr(self, "_said_now", None)  # None between requests (a greeting, "Yes, Boss?")
         text, named = fit_title(text, self.cfg.title, said is not None and getattr(self, "_named_you", False))
         if not text.strip():
-            return
+            return ""
         if said is not None:
             self._named_you = named
             said.append(text)
         self.out.her(text)
+        return text
+
+    def _says_the_start(self, text: str) -> bool:
+        """Whether a long reply to this request is read out only at the start (Settings > Long replies aloud)."""
+        return (self.panel and split_spec(self.cfg.tts)[0] not in NO_VOICE
+                and (getattr(self.cfg, "spoken_replies", "short") or "short").lower() == "short"
+                and not instant.asks_aloud(text))
+
+    def _say_reply(self, text: str) -> None:
+        """A sentence of the brain's reply: always shown, and read out while the reply is still short."""
+        text = self._show(text)
+        if not text:
+            return
+        if self._aloud is not None:
+            length = sum(map(len, self._aloud))
+            if self._held or not (length < ALOUD_AT_LEAST or
+                                  len(self._aloud) < ALOUD_SENTENCES and length < ALOUD_AT_MOST):
+                self._held.append(text)
+                return
+            self._aloud.append(text)
         self.speaker.say(text)
+
+    def _say_rest(self, lang: str) -> None:
+        """The reply is over, or he's about to do something: say that there's more in the panel. A question he
+        ends on is always read out, because he's waiting for your answer."""
+        held, self._held = self._held, []
+        if not held:
+            return
+        if len(held) == 1 and len(held[0]) <= ALOUD_ONE_MORE:
+            self.speaker.say(held[0])
+            return
+        question = held.pop() if held[-1].rstrip("\"'\u201d\u2019)").endswith("?") else ""
+        if held:
+            self.unread += held
+            if not self._told_rest:
+                self._told_rest = True
+                self.speaker.say(phrase("rest_in_panel", lang))
+        if question:
+            self.speaker.say(question)
 
     def _say_later(self, text: str) -> None:
         """For things that finish later (timers): a line of its own."""
@@ -242,6 +299,7 @@ class Assistant:
         text = text.strip()
         if not text:
             return True
+        self.next_step, self._unfinished = None, False
         if instant.asks_again(text, self.cfg.wake_word):  # "do it again": the last request, once more (#12)
             lang = self.reply_lang(text, language)
             if not self.last_request:
@@ -250,6 +308,11 @@ class Assistant:
                 return True
             self.say(phrase("again", lang, what=short(self.last_request, 60)))
             text = self.last_request
+        if self.unread and instant.asks_rest(text, self.cfg.wake_word):  # it's in the panel already: only speak it
+            rest, self.unread = self.unread, []
+            for sentence in rest:
+                self.speaker.say(sentence)
+            return True
         # Your language, for the screen work this request leads to: the brain's ">> screen" line is often
         # its own English rewording of what you said.
         self.request_lang = language or guess_language(text)
@@ -281,6 +344,8 @@ class Assistant:
         finally:
             self.request_lang = ""
             self._said_now = None
+            if self._unfinished:
+                self.next_step = None  # it was offered for a task that didn't get done
 
     def reply_lang(self, text: str, language: str = "") -> str:
         """The language of his own sentences about this request: Settings > Reply language (English unless
@@ -407,9 +472,11 @@ class Assistant:
         return pointer_for_the_brain(app, what)
 
     def _handle_model(self, text: str, language: str = "") -> bool:
+        starts = self._says_the_start(text)
+        self._aloud, self._held, self._told_rest, self.unread = [] if starts else None, [], False, []
         facts = [] if self.private() else self.memory.facts()  # Private: what he remembers stays on the Mac
         system = build_system_prompt(self.cfg, facts, instructions=self.memory.instructions(),
-                                     heard=language)
+                                     heard=language, shown=starts)
         messages = self.history + [{"role": "user", "content": text + self._selection_for(text)
                                     + self._pointer_for(text)}]
         parser = ReplyParser()
@@ -422,6 +489,7 @@ class Assistant:
                 raw.append(delta)
                 self._dispatch(parser.feed(delta))
             self._dispatch(parser.flush())
+            self._say_rest(self.actions.lang)
         except ProviderError as e:
             self.out.end()
             self.out.error(str(e))
@@ -450,18 +518,26 @@ class Assistant:
     def _dispatch(self, items: list[tuple[str, str]]) -> None:
         for kind, value in items:
             if kind == "say":
-                self.say(value)
+                self._say_reply(value)
             else:
+                self._say_rest(self.actions.lang)
                 result = self._run_line(value)
                 if result:
                     self.say(result)
 
     def _run_line(self, line: str) -> str | None:
         verb, _, arg = " ".join(line.strip().removeprefix(">>").split()).partition(" ")
+        if verb.lower() == "suggest":  # kept for the card once the whole task is over (#16); never run here
+            if self.next_step is None:
+                from .suggest import parse
+
+                self.next_step = parse(arg)
+            return None
         if verb.lower() in {"look", "screen"}:
             if not self.cfg.actions:
                 return None
-            self.on_screen(arg, look=verb.lower() == "look")
+            if self.on_screen(arg, look=verb.lower() == "look") not in FINISHED:
+                self._unfinished = True
             return None
         result = self.actions.run(line)
         task, self.actions.needs_screen = self.actions.needs_screen, ""
@@ -469,7 +545,8 @@ class Assistant:
             # macOS has no command for it (Do Not Disturb without your shortcut): he does it on screen (#5)
             if result:
                 self.say(result)
-            self.on_screen(task)
+            if self.on_screen(task) not in FINISHED:
+                self._unfinished = True
             return None
         return result
 

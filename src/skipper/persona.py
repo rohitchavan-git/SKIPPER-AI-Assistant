@@ -56,10 +56,15 @@ TONES = {  # Settings > Tone (#24): how he sounds, on either brain; honesty (HON
 DATES = "- Dates day first, the Indian way: \"5 January\" or 05/01/2027, never month first."
 
 
-def _style_rules(cfg: Config) -> list[str]:
+# With a voice and the panel (#14): assistant.py reads out the beginning, the panel shows it all
+SHOWN = ("- Only your first two sentences are sure to be read aloud; the user sees the whole reply on screen. Put the "
+         "answer there, and anything that failed or needs care. Details can follow.")
+
+
+def _style_rules(cfg: Config, shown: bool = False) -> list[str]:
     """Short and plain either way; spoken replies also say numbers the way people do."""
     tone = TONES.get((getattr(cfg, "tone", "") or "").lower())
-    return _plain_rules(cfg) + [DATES] + ([tone] if tone else [])
+    return _plain_rules(cfg) + ([SHOWN] if shown else []) + [DATES] + ([tone] if tone else [])
 
 
 def _plain_rules(cfg: Config) -> list[str]:
@@ -98,15 +103,26 @@ HABITS = (
 )
 
 
+SUGGEST_RULE = (  # help at the right moment (#16); SKIPPER shows it as a card once the whole task is over
+    "When you finish a task for them and one next step would clearly help (a reminder for the bill you just "
+    "downloaded, filing what you saved), end the reply with one line: >> suggest <one word: reminder, event, file, "
+    "note, draft, read or other> | <the request, as they would say it, in their language, under 12 words>. "
+    "At most one, and none for small talk, questions or when nothing obvious comes next. Never suggest paying, "
+    "buying, sending, posting, deleting, installing or anything with a password or code. Don't mention it in your "
+    "reply: SKIPPER shows it as a card they can take or leave."
+)
+
+
 def build_system_prompt(cfg: Config, facts: list[str], now: float | None = None, instructions: str = "",
-                        heard: str = "") -> str:
-    """`heard` is the language speech-to-text says they just spoke (an ISO code), if any."""
+                        heard: str = "", shown: bool = False) -> str:
+    """`heard` is the language speech-to-text says they just spoke (an ISO code), if any. `shown`: he reads out
+    only the start of a long reply, and the panel shows the rest."""
     now = time.time() if now is None else now
     parts = [
         f"You are {cfg.name}, a personal AI assistant in the spirit of the AI from the Iron Man films: "
         f"calm, quick, quietly witty and loyal. You are talking with the user, whom you call \"{cfg.title}\".",
         "",
-        *_style_rules(cfg),
+        *_style_rules(cfg, shown),
         f"- Call them \"{cfg.title}\" now and then, not in every sentence.",
         "- You have no live data (news, weather, prices, sports). Say so briefly instead of inventing it, "
         "and offer to search the web.",
@@ -159,6 +175,8 @@ def build_system_prompt(cfg: Config, facts: list[str], now: float | None = None,
                      "SKIPPER says the exact result with its working. Don't write the number yourself.")
         parts.append("For shares, funds or crypto give facts and exact numbers, never advice on what to buy or "
                      "sell: you are not a financial adviser.")
+        if (getattr(cfg, "suggest", "some") or "some").lower() != "off":
+            parts.append(SUGGEST_RULE)
         parts.append("Use only these commands, one per line. Never claim you did something no command can do.")
     else:
         parts.append("You cannot act on the computer in this session; you can only talk.")
