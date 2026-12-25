@@ -70,7 +70,26 @@ def _reply_languages() -> tuple[tuple[str, str], ...]:
 
 REPLY_LANGUAGE = Setting("reply_language", "Reply language", _reply_languages(),
                          "He understands whatever you speak; this is the language he answers in.")
-REPLIES = Setting("tts", "Replies", (("On screen", "screen"), ("Spoken aloud", "system")))
+REPLIES = Setting("tts", "Replies", (("On screen", "screen"), ("Spoken aloud", "system"),
+                                     ("Spoken aloud by Sarvam, for Hindi and Marathi", "sarvam")),
+                  "Sarvam's voice needs your Sarvam key, and what he says goes to Sarvam.")
+EARS = Setting("stt", "Your voice is understood", (("On this Mac", "auto"), ("By Sarvam, for Hindi and Marathi", "sarvam")),
+               "On this Mac: your voice never leaves it. Sarvam: your recordings go to Sarvam, on your own key "
+               "(in Terminal: skipper key set sarvam).")
+
+
+def shown_choice(setting: Setting, value: str) -> str | None:
+    """The choice to show for a value saved in .env or given in Terminal; None when none of them is true."""
+    if value in {v for _, v in setting.choices}:
+        return value
+    vendor = (value or "").split(":")[0]
+    if setting.field == "tts":
+        return vendor if vendor == "sarvam" else "system" if vendor in {"system", "openai", "elevenlabs"} else "screen"
+    if setting.field == "stt":  # never "On this Mac" for ears that send your voice elsewhere
+        return vendor if vendor == "sarvam" else "auto" if vendor in {"mlx", "local", "whisper", "whisper-local"} else None
+    return None
+
+
 SPEED = Setting("speed", "Model speed", (("Default", "default"), ("Fastest", "fastest")),
                 "Fastest thinks less before it answers.")
 MOUSE = Setting("mouse_speed", "Mouse speed", (("Fast", "fast"), ("Slower, so you can follow", "slow")))
@@ -202,5 +221,5 @@ SHORTCUTS = ("ctrl+space", "alt+space", "ctrl+alt+space", "cmd+shift+space", "ct
 SHORTCUT = Setting("shortcut", "Open SKIPPER", tuple((shortcut_label(c), c) for c in SHORTCUTS),
                    "If ⌃Space switches your keyboard language, pick another shortcut.")
 
-SETTINGS = (SHORTCUT, BRAIN, CONTROL, CHECKER, LANGUAGE, REPLY_LANGUAGE, REPLIES, SPOKEN, SPEED, MOUSE, TAKEOVER, POINTER,
+SETTINGS = (SHORTCUT, BRAIN, CONTROL, CHECKER, LANGUAGE, REPLY_LANGUAGE, EARS, REPLIES, SPOKEN, SPEED, MOUSE, TAKEOVER, POINTER,
             EARLY, PAUSES, KEEP, LISTEN, SOUNDS, NARRATE, SUGGEST, TONE, TEXT_SIZE, PRIVATE, BRIDGE)

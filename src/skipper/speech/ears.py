@@ -8,7 +8,7 @@ stop him or give him a new task.
     while he asks: "haan", "हो", "no", "nako"         -> on_answer(True / False)
     anything else (people talking, the TV)            -> ignored
 
-Speech becomes text on this Mac (Whisper). Only a new task goes to the model, as any request does.
+Speech becomes text on this Mac (Whisper), or wherever `--stt` sends it (sarvam, openai, groq). Only a new task goes to the model, as any request does.
 """
 
 from __future__ import annotations

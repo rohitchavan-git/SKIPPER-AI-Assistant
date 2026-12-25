@@ -59,7 +59,7 @@ from PyObjCTools import AppHelper
 
 from ..screen.safety import click_only, money_risk
 from ..wake import DEFAULT_WAKE_WORD, clean_wake_word
-from .settings import FULL_ACCESS_APPS_NOTE, SETTINGS, WAKE_WORD_NOTE, clean_app_list, shortcut_label
+from .settings import FULL_ACCESS_APPS_NOTE, SETTINGS, WAKE_WORD_NOTE, clean_app_list, shortcut_label, shown_choice
 
 W = 640  # panel width, points
 PAD = 16
@@ -1093,11 +1093,11 @@ class PanelUI(NSObject):
             self.apps_box.setStringValue_(cfg.full_access_apps or "")
         for field, (pop, s) in self.popups.items():
             values = [v for _, v in s.choices]
-            current = getattr(cfg, field, "")
-            if field == "tts" and current not in values:
-                current = "system" if current.startswith(("system", "openai", "elevenlabs")) else "screen"
-            if current in values:
+            current = shown_choice(s, getattr(cfg, field, ""))
+            if current is not None:
                 pop.selectItemAtIndex_(values.index(current))
+            elif field == "stt":  # OpenAI or Groq, chosen in .env: none of these
+                pop.selectItemAtIndex_(-1)
 
     def settingChanged_(self, sender):
         for field, (pop, s) in self.popups.items():

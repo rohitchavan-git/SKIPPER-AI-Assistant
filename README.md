@@ -157,8 +157,17 @@ Other ears, if you prefer:
 ```bash
 skipper --stt openai           # OpenAI transcription (needs OPENAI_API_KEY)
 skipper --stt groq             # Groq's Whisper, very fast (needs GROQ_API_KEY)
+skipper --stt sarvam           # Sarvam, for Hindi, Marathi and other Indian languages (needs SARVAM_API_KEY)
 skipper --stt local:small      # faster-whisper, for Intel Macs, Linux and Windows: install the local-stt extra
 ```
+
+**Sarvam, for Hindi and Marathi.** [Sarvam](https://docs.sarvam.ai) makes speech models for Indian languages. Get a key at dashboard.sarvam.ai, run `skipper key set sarvam`, then pick it in **Settings > Your voice is understood**. Hindi and Marathi arrive in Devanagari with English words in English letters ("Safari खोलो"); with Language on Hinglish, in Roman letters. Things to know:
+
+- Your recordings go to Sarvam and it charges by the minute ([prices](https://docs.sarvam.ai/api/getting-started/pricing)). The default stays Whisper on your Mac.
+- Sarvam keeps what it receives until you set a period: choose "No retention" in its Settings > Workspace > Data policy ([its page on this](https://docs.sarvam.ai/api/platform/data-retention)).
+- He doesn't open the app while you're still talking, since each reading costs money; he starts when you finish.
+- Sarvam doesn't say how sure it is of a word, so a spoken "yes" to his questions doesn't count: click Yes. A spoken "no" and "stop" work.
+- It knows English and Indian languages only. If it can't be reached he says so; switch back to On this Mac to carry on without it.
 
 ## The panel: SKIPPER.app
 
@@ -423,6 +432,7 @@ Things he understands without a model: *what time is it, what's the date, open S
 | `system` | The computer's own voice. On macOS he uses **Rishi** (Indian English) if installed, else Daniel | nothing |
 | `openai[:voice]` | `gpt-4o-mini-tts` (voice ash), instructed to sound like a calm, witty Indian English AI | `OPENAI_API_KEY` |
 | `elevenlabs[:voice_id]` | Any ElevenLabs voice, including a custom one you make | `ELEVENLABS_API_KEY` |
+| `sarvam[:speaker]` | Sarvam's `bulbul:v3` (speaker shubh): Hindi, Marathi, eight other Indian languages and Indian English, each sentence in the language it's written in. Also in Settings > Replies | `SARVAM_API_KEY` |
 | `off` | Text in the terminal only | |
 
 His replies are always printed in the terminal too.
@@ -645,8 +655,8 @@ On the screen, he copies and pastes too: `copy` reads what's selected (his histo
 - **To ChatGPT or Claude (whichever brain you chose):** what you said, the recent conversation, remembered facts (not in Private mode), your instructions, and the date and time. With "this" in a request started in the panel, the name of the control your pointer was on (Q17). Nothing leaves with `--demo` or a local model.
 - **Never in a screenshot (#18):** password fields, and card, Aadhaar, PAN and bank numbers and one-time codes that Accessibility can read in the front window, are painted over before the screenshot leaves the Mac. A number inside a picture can't be read this way, so it isn't caught.
 - **Screenshots:** only during `skipper do` and `skipper look` (or when you ask him to do something on screen), only after you allowed it once, and only to the brain you chose. When he may click (ask first or Full access), the names of the front app's menu commands go with them; the items of menus that name what you visited or have open (History, Bookmarks, Window and the like) don't. The list of your installed apps never leaves the Mac.
-- **To speech-to-text:** nothing with the default on an Apple silicon Mac, or with `--stt local`: your voice is understood on the Mac. With `--stt openai` or `groq`, your recorded utterances. The microphone is muted while he thinks (and while he talks, with a voice), unless you use `--barge-in`.
-- **To a cloud voice:** the sentences he speaks, only with `--tts openai` or `elevenlabs`.
+- **To speech-to-text:** nothing with the default on an Apple silicon Mac, or with `--stt local`: your voice is understood on the Mac. With `--stt sarvam`, `openai` or `groq`, your recorded utterances: with hands-free listening that is everything said near the microphone, and what he hears while he works on screen. The microphone is muted while he thinks (and while he talks, with a voice), unless you use `--barge-in`.
+- **To a cloud voice:** the sentences he speaks, only with `--tts openai`, `elevenlabs` or `sarvam`.
 - **To Claude Code, with the bridge on:** what he says and does during the tasks it sends, and his
   answers about your screen. Claude Code sends those to Anthropic as part of its own conversation.
 - **The text you've selected (#4):** only when your request is about it ("translate this"), to the brain you chose, with your request.

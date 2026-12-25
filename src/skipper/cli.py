@@ -45,11 +45,11 @@ def _options() -> argparse.ArgumentParser:
     g.add_argument("--demo", action="store_true", help="scripted replies: no key, no network")
     g.add_argument("--effort", choices=["low", "medium", "high"], help="Claude thinking effort (default low)")
     g.add_argument("--tts", help="how he replies: screen (text on screen, the default) | system | "
-                   "openai[:voice] | elevenlabs[:voice id] (spoken) | off (terminal only)")
+                   "openai[:voice] | elevenlabs[:voice id] | sarvam[:speaker] (spoken) | off (terminal only)")
     g.add_argument("--voice", help="voice name (macOS: Rishi, Daniel, Aman, Samantha...; OpenAI: ash, onyx, coral...)")
     g.add_argument("--rate", type=int, help="speaking rate in words per minute (system voice)")
     g.add_argument("--stt", help="speech to text: auto (default) | mlx[:turbo|small] (on this Mac, any language) "
-                                 "| openai[:model] | groq[:model] | local[:size]")
+                                 "| openai[:model] | groq[:model] | sarvam (Hindi, Marathi) | local[:size]")
     g.add_argument("--language", help="your language: an ISO code (en, hi, mr, es...) or hinglish (default: auto)")
     g.add_argument("--reply-language", dest="reply_language",
                    help="the language he answers in: en (default, whatever you speak), same (the language you "
@@ -101,7 +101,7 @@ def build_parser() -> argparse.ArgumentParser:
     ins.add_argument("--clear", action="store_true", help="remove them")
     ky = sub.add_parser("key", parents=[opts], help="keep an API key in your login Keychain instead of a file")
     ky.add_argument("action", nargs="?", choices=["list", "set", "remove"], default="list")
-    ky.add_argument("vendor", nargs="?", default="", help="openai, anthropic, groq, openrouter, gemini, elevenlabs")
+    ky.add_argument("vendor", nargs="?", default="", help="openai, anthropic, groq, openrouter, gemini, elevenlabs, sarvam")
     rt = sub.add_parser("routines", parents=[opts], help="requests he runs on his own at a time you choose")
     rt.add_argument("action", nargs="?", choices=["list", "add", "remove", "resume"], default="list")
     rt.add_argument("rest", nargs="*", help="add: HH:MM \"request\"; remove / resume: its number")

@@ -30,6 +30,7 @@ KEY_ENV = {
     "openrouter": "OPENROUTER_API_KEY",
     "gemini": "GEMINI_API_KEY",
     "elevenlabs": "ELEVENLABS_API_KEY",
+    "sarvam": "SARVAM_API_KEY",
     "ollama": None,
     "lmstudio": None,
     "demo": None,
@@ -120,12 +121,12 @@ class Config:
     codex_args: str = ""  # extra flags for `codex exec`, e.g. "-p fast" for a Codex profile
     speed: str = "default"  # default | fastest (ChatGPT thinks less before answering)
     effort: str = "low"  # Claude only: low | medium | high. Low keeps spoken replies quick.
-    # His voice: system | openai[:voice] | elevenlabs:<voice id> | off
+    # His voice: system | openai[:voice] | elevenlabs:<voice id> | sarvam[:speaker] | off
     tts: str = "screen"  # his replies as text on screen; system / openai / elevenlabs to hear them
     voice: str = ""  # system voice name (macOS: Rishi, Indian English, if installed), or the OpenAI voice
     rate: int = 0  # words per minute for the system voice, 0 = its default
     # Your voice: auto (Whisper on this Mac if installed, else OpenAI) | mlx[:model] | openai[:model] |
-    # groq[:model] | local:<whisper size>
+    # groq[:model] | sarvam (Hindi, Marathi and other Indian languages) | local:<whisper size>
     stt: str = "auto"
     language: str = ""  # the language you speak: ISO code such as mr, hi, en; empty = auto (any language)
     reply_language: str = "en"  # the language he answers in: en (English, whatever you speak), same, or a code

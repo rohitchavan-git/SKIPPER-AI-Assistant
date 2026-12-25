@@ -7,6 +7,7 @@
                      Hugging Face repo). Tuned for Hindi and Marathi: see languages.py.
   openai:<model>     OpenAI transcription (default gpt-4o-mini-transcribe)
   groq:<model>       Groq Whisper, very fast (default whisper-large-v3-turbo)
+  sarvam             Sarvam AI, made for Hindi, Marathi and other Indian languages, on your key (see sarvam.py)
   local:<size>       faster-whisper on this computer: no key, audio never leaves it
                      (tiny, base, small, medium, large-v3; pip install 'skipper-ai-assistant[local-stt]')
   fake:<text>        always returns <text> (tests)
@@ -452,8 +453,12 @@ def create_stt(cfg: Config) -> STT:
         return MLXWhisper(model, cfg.language, spoken_wake_word(cfg))
     if vendor in CLOUD:
         return CloudSTT(vendor, model, cfg.api_key(vendor), plain, hint)
+    if vendor == "sarvam":
+        from .sarvam import SarvamSTT
+
+        return SarvamSTT(model, cfg.api_key("sarvam"), cfg.language, spoken_wake_word(cfg))
     if vendor in {"local", "whisper", "whisper-local"}:
         return LocalWhisper(model or "base", plain, hint)
     if vendor == "fake":
         return FakeSTT(model)
-    raise STTError(f"unknown speech-to-text {vendor!r} (auto, mlx, openai, groq or local)")
+    raise STTError(f"unknown speech-to-text {vendor!r} (auto, mlx, sarvam, openai, groq or local)")

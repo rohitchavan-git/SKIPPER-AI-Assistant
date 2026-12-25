@@ -786,6 +786,15 @@ class Controller:
                     stt.language = value  # same model, new language: no reload
                 else:
                     self._stt = None
+        elif field == "stt":
+            with self._stt_lock:
+                self._stt = None
+            if value == "sarvam" and not self.cfg.api_key("sarvam"):
+                from ..speech.sarvam import NO_KEY
+
+                self.view.note(f"{NO_KEY}.")
+            else:
+                self.warm_up()  # the model on the Mac may need loading again
         elif field in {"control", "tts", "speed", "mouse_speed", "pointer", "model"}:
             self._rebuild()
         elif field == "wake_word":

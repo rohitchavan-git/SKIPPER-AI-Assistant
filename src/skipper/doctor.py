@@ -131,7 +131,8 @@ def run_doctor(cfg: Config) -> int:
         env = KEY_ENV.get(svendor)
         ok = bool(env and cfg.api_key(svendor))
         _line(ok, cfg.stt, f"{env} {'set' if ok else 'missing'}" if env else "unknown engine",
-              f"set {env}, or use --stt local:base (no key)" if env else "use openai:, groq: or local:")
+              f"skipper key set {svendor} (or set {env}), or use --stt auto (no key on an Apple silicon Mac)"
+              if env else "use auto, sarvam, openai:, groq: or local:")
     stt_ok = ok
     try:
         import sounddevice as sd  # noqa: F401
