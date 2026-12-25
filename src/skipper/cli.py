@@ -10,7 +10,7 @@
   skipper instructions ["..."]  show or set your standing instructions (--clear to remove)
   skipper memory [reset|export] show what he remembers (and who asked), forget it all, or export it
   skipper routines [add|remove|resume]   requests he runs on his own at a time you choose (#25)
-  skipper jobs [set|resume|tailor|applied]   your details, résumé and list for job applications (#22)
+  skipper jobs [set|resume|biodata|tailor|applied]   your details, résumé and list for job applications (#22)
   skipper suggestions [reset]   next steps he offers when a task ends: what you've turned off, or bring it back
   skipper key [set|remove] <vendor>      keep an API key in your login Keychain, not a file (#18)
   skipper activity              what's coming up, and today's tasks with their steps (#11)
@@ -111,7 +111,7 @@ def build_parser() -> argparse.ArgumentParser:
     rt.add_argument("--app", default="", help="run when this app opens (once a day) instead of at a time")
     rt.add_argument("--folder", default="", help="run when a new file lands in this folder, like ~/Downloads")
     jb = sub.add_parser("jobs", parents=[opts], help="job applications: your details, your résumé, where you've applied")
-    jb.add_argument("action", nargs="?", choices=["show", "set", "resume", "tailor", "applied"], default="show")
+    jb.add_argument("action", nargs="?", choices=["show", "set", "resume", "biodata", "tailor", "applied"], default="show")
     jb.add_argument("rest", nargs="*", help="set: FIELD VALUE; resume: FILE; tailor: a text file with the posting; "
                     "applied: COMPANY ROLE")
     sg = sub.add_parser("suggestions", parents=[opts], help="next steps he offers when a task ends: what's off")
@@ -292,23 +292,29 @@ def cmd_jobs(cfg: Config, action: str, rest: list[str], out: Console) -> int:
     """Job applications (#22): show or set your details, read in your résumé, tailor it, list where you've applied."""
     from pathlib import Path
 
-    from .jobs import FIELDS, JobError, Jobs, tailor
+    from .jobs import FIELDS, PERSONAL, JobError, Jobs, tailor
 
     jobs = Jobs(cfg.home)
-    usage = {"set": 'skipper jobs set notice "60 days"', "resume": "skipper jobs resume ~/Documents/Resume.docx",
+    usage = {"set": 'skipper jobs set notice "60 days"', "resume": "skipper jobs resume ~/Documents/Resume.pdf",
              "tailor": "skipper jobs tailor posting.txt"}
     if action in usage and len(rest) < (2 if action == "set" else 1):
         print(f"Usage: {usage[action]}")
         if action == "set":
             print(dim("Fields: " + ", ".join(FIELDS)))
+            print(dim("Only for a biodata: " + ", ".join(PERSONAL)))
         return 2
     try:
         if action == "set":
             key, kept, _before = jobs.set(rest[0], " ".join(rest[1:]))
-            print(f"{FIELDS[key]}: {kept}")
+            print(f"{({**FIELDS, **PERSONAL})[key]}: {kept}")
         elif action == "resume":
             n = jobs.import_resume(Path(rest[0]))
             print(f"Read {n} words into {jobs.resume_path}. Check it there: tailored résumés use only what it says.")
+        elif action == "biodata":
+            path, missing = jobs.save_biodata()
+            print(f"Saved: {path}")
+            if missing:
+                print(f"Not in it, because it isn't saved: {', '.join(missing)}")
         elif action == "tailor":
             from .providers import ProviderError, create_provider
 
@@ -335,6 +341,10 @@ def cmd_jobs(cfg: Config, action: str, rest: list[str], out: Console) -> int:
             profile = jobs.profile()
             for key, label in FIELDS.items():
                 print(f"  {key:<13} {profile.get(key) or dim('-  ' + label)}")
+            personal = jobs.personal()
+            print(dim("Only for a biodata, never sent or put in a form:"))
+            for key, label in PERSONAL.items():
+                print(f"  {key:<13} {personal.get(key) or dim('-  ' + label)}")
             print(dim(f"Résumé text: {'saved' if jobs.resume() else 'none yet (' + usage['resume'] + ')'}. "
                       f"Set a detail: {usage['set']}"))
     except (JobError, OSError) as e:

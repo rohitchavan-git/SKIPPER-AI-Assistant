@@ -478,14 +478,14 @@ PHRASES: dict[str, dict[str, str]] = {
         "hinglish": "Page par job description select kijiye, phir mujhse dobara boliye.",
     },
     "job_no_resume": {
-        "en": "I don't have your résumé yet. In Terminal, run: skipper jobs resume, then the file (.docx, .txt"
+        "en": "I don't have your résumé yet. In Terminal, run: skipper jobs resume, then the file (.pdf, .docx, .txt"
               " or .md).",
         "hi": "मेरे पास अभी आपका रिज़्यूमे नहीं है। Terminal में चलाइए: skipper jobs resume, और फिर फ़ाइल "
-              "(.docx, .txt या .md)।",
+              "(.pdf, .docx, .txt या .md)।",
         "mr": "माझ्याकडे अजून तुमचा रेझ्युमे नाही. Terminal मध्ये चालवा: skipper jobs resume, आणि मग फाइल "
-              "(.docx, .txt किंवा .md).",
+              "(.pdf, .docx, .txt किंवा .md).",
         "hinglish": "Mere paas abhi aapka resume nahi hai. Terminal mein chalaiye: skipper jobs resume, aur phir "
-                    "file (.docx, .txt ya .md).",
+                    "file (.pdf, .docx, .txt ya .md).",
     },
     "job_tailoring": {
         "en": "Writing a résumé and a cover letter for this job. It may take a minute.",
@@ -504,6 +504,18 @@ PHRASES: dict[str, dict[str, str]] = {
         "hi": "इन्हें जाँच लीजिए, ये आपके रिज़्यूमे में नहीं हैं: {what}।",
         "mr": "हे तपासा, कारण ते तुमच्या रेझ्युमेमध्ये नाही: {what}.",
         "hinglish": "Inhe check kijiye, ye aapke resume mein nahi hain: {what}.",
+    },
+    "job_biodata": {
+        "en": "Done: {file} is in Documents, SKIPPER Jobs. Read it and sign it before you send it.",
+        "hi": "हो गया: {file} Documents, SKIPPER Jobs में है। भेजने से पहले पढ़कर साइन कर लीजिए।",
+        "mr": "झालं: {file} Documents, SKIPPER Jobs मध्ये आहे. पाठवण्याआधी वाचून सही करा.",
+        "hinglish": "Ho gaya: {file} Documents, SKIPPER Jobs mein hai. Bhejne se pehle padhkar sign kar lijiye.",
+    },
+    "job_biodata_missing": {
+        "en": "It doesn't have these, because I don't have them: {what}.",
+        "hi": "इसमें ये नहीं हैं, क्योंकि मेरे पास नहीं हैं: {what}।",
+        "mr": "त्यात हे नाही, कारण ते माझ्याकडे नाही: {what}.",
+        "hinglish": "Isme ye nahi hain, kyunki mere paas nahi hain: {what}.",
     },
     "job_failed": {
         "en": "I couldn't do that: {why}.",

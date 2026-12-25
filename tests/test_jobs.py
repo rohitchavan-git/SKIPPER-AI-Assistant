@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import io
+import shutil
 import stat
+import sys
 import zipfile
+from types import SimpleNamespace
 
 import pytest
 from test_assistant import RecordingSpeaker, ScriptedProvider
@@ -21,13 +24,17 @@ from skipper.jobs import (
     Jobs,
     applying,
     asks_applied,
+    asks_biodata,
     asks_bulk,
     asks_tailor,
+    birth_date,
     lakh,
     not_in_resume,
     notice_days,
     read_docx,
+    read_pdf,
     tailor,
+    tidy_pdf,
     write_docx,
 )
 from skipper.journal import Journal
@@ -331,3 +338,174 @@ def test_the_command_line(tmp_path, monkeypatch, capsys):
     assert main(["jobs", "applied"]) == 0 and main(["jobs"]) == 0
     out = capsys.readouterr().out
     assert "Notice period in days: 60" in out and "Acme, Java Engineer" in out and "Couldn't" in out
+
+
+# ---- a PDF résumé -------------------------------------------------------------------------------------------------
+
+PDF_TEXT = """Asha Rao
+asha@example.com
+
+E D U C A T I O N
+B.E. Computer Science, Pune University, 2018
+WORK EXPERIENCE:
+Backend Engineer, Example Bank (2019 to 2025)
+• Built payment services in Java and Spring Boot
+for 40 teams
+●
+Cut report time by 30% with SQL tuning
+Page 1 of 2
+\x0cTechnical Skills
+Java, Spring Boot, SQL, Docker
+2
+"""
+
+
+def a_pdf(lines: list[str]) -> bytes:
+    """A small, real PDF with these lines of text."""
+    text = "BT /F1 11 Tf 14 TL 50 780 Td " + " ".join(f"({x}) Tj T*" for x in lines) + " ET"
+    objects = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+               "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R "
+               "/Resources << /Font << /F1 5 0 R >> >> >>",
+               f"<< /Length {len(text)} >>\nstream\n{text}\nendstream",
+               "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    out, at = "%PDF-1.4\n", []
+    for n, body in enumerate(objects, 1):
+        at.append(len(out))
+        out += f"{n} 0 obj\n{body}\nendobj\n"
+    table = "".join(f"{x:010d} 00000 n \n" for x in at)
+    return (f"{out}xref\n0 6\n0000000000 65535 f \n{table}trailer\n<< /Size 6 /Root 1 0 R >>\n"
+            f"startxref\n{len(out)}\n%%EOF\n").encode("latin-1")
+
+
+def test_headings_and_bullets_are_found_in_a_pdfs_text():
+    assert tidy_pdf(PDF_TEXT).splitlines() == [
+        "# Asha Rao", "asha@example.com", "## Education", "B.E. Computer Science, Pune University, 2018",
+        "## WORK EXPERIENCE", "Backend Engineer, Example Bank (2019 to 2025)",
+        "- Built payment services in Java and Spring Boot for 40 teams", "- Cut report time by 30% with SQL tuning",
+        "## Technical Skills", "Java, Spring Boot, SQL, Docker"]
+
+
+@pytest.mark.skipif(sys.platform != "darwin" and not shutil.which("pdftotext"), reason="nothing here reads a PDF")
+def test_a_real_pdf_is_read_in(jobs, tmp_path):
+    lines = [x for x in RESUME.replace("## ", "").replace("# ", "").splitlines()]
+    (tmp_path / "cv.pdf").write_bytes(a_pdf([x.replace("(", "").replace(")", "") for x in lines]))
+    assert jobs.import_resume(tmp_path / "cv.pdf") > 20
+    assert "## Experience" in jobs.resume() and "- Cut report time by 30% with SQL tuning" in jobs.resume()
+    (tmp_path / "scan.pdf").write_bytes(a_pdf([]))
+    with pytest.raises(JobError, match="probably a scan"):
+        jobs.import_resume(tmp_path / "scan.pdf")
+    (tmp_path / "bad.pdf").write_bytes(b"%PDF")
+    with pytest.raises(JobError, match="can't read that PDF"):
+        jobs.import_resume(tmp_path / "bad.pdf")
+    assert "## Experience" in jobs.resume()  # a file that can't be read leaves the old one
+
+
+@pytest.mark.parametrize("doc,why", [(None, "damaged"), (SimpleNamespace(isLocked=lambda: True), "password")])
+def test_the_macs_own_pdf_reader(monkeypatch, tmp_path, doc, why):
+    """With a stand-in for PDFKit: which calls are made, and what is said when it can't be read."""
+    asked = []
+
+    class PDFDocument:
+        found = doc
+
+        @classmethod
+        def alloc(cls):
+            return cls()
+
+        def initWithURL_(self, url):
+            asked.append(url)
+            return self.found
+
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setitem(sys.modules, "Foundation", SimpleNamespace(NSURL=SimpleNamespace(fileURLWithPath_=lambda p: p)))
+    monkeypatch.setitem(sys.modules, "Quartz", SimpleNamespace(PDFDocument=PDFDocument))
+    with pytest.raises(JobError, match=why):
+        read_pdf(tmp_path / "cv.pdf")
+    pages = [SimpleNamespace(string=lambda: "one"), SimpleNamespace(string=lambda: None)]
+    PDFDocument.found = SimpleNamespace(isLocked=lambda: False, pageCount=lambda: 2, pageAtIndex_=pages.__getitem__)
+    assert read_pdf(tmp_path / "cv.pdf") == "one\n"
+    assert asked == [str(tmp_path / "cv.pdf")] * 2
+
+
+# ---- a biodata ----------------------------------------------------------------------------------------------------
+
+
+def test_the_date_of_birth_is_day_first():
+    for said in ("12/05/1995", "12-5-1995", "12 May 1995", "1995-05-12"):
+        assert birth_date(said) == "12 May 1995"
+    for wrong in ("05/22/1995", "12/05/2024", "May", "12/05/95"):
+        with pytest.raises(JobError):
+            birth_date(wrong)
+
+
+def test_a_biodata_from_what_is_saved(jobs):
+    with pytest.raises(JobError, match="your name"):
+        jobs.save_biodata()
+    for field, value in (("first_name", "Asha"), ("last_name", "Rao"), ("city", "Pune"), ("father's name", "Mohan Rao"),
+                         ("date of birth", "12/05/1995"), ("languages known", "Marathi, Hindi, English")):
+        jobs.set(field, value)
+    jobs._write(jobs.resume_path, RESUME)
+    path, missing = jobs.save_biodata()
+    text = read_docx(path)
+    assert path.name == "Biodata - Asha Rao.docx" and jobs.save_biodata()[0].name == "Biodata - Asha Rao 2.docx"
+    for part in ("Father's name\nMohan Rao", "Date of birth\n12 May 1995", "Place\nPune", "## Declaration",
+                 "- Cut report time by 30% with SQL tuning", "Java, Spring Boot, SQL, Docker"):
+        assert part in text
+    assert "asha@example.com" not in text  # only what's under a heading, and the details you saved
+    assert missing == ["Gender", "Marital status", "Nationality", "Permanent address", "Phone", "Email", "Education"]
+
+
+def test_what_only_a_biodata_asks_for_never_reaches_the_brain(tmp_path):
+    a, provider = helper(tmp_path)
+    jobs = a._jobs()
+    for field, value in (("first_name", "Asha"), ("father", "Mohan Rao"), ("dob", "12/05/1995"), ("gender", "Woman")):
+        jobs.set(field, value)
+    jobs.save_biodata()
+    a.on_screen("fill in the job application")
+    details = a._agent.seen[-1][0]
+    assert "Asha" in details and stat.S_IMODE(jobs.biodata_path.stat().st_mode) == 0o600
+    for private in ("Mohan", "1995", "Woman", "Biodata"):
+        assert private not in details
+    a.handle("mera biodata banao")
+    assert provider.calls == []
+
+
+def test_asking_for_one_and_taking_it_back(tmp_path):
+    a, provider = helper(tmp_path)
+    a.handle("make my biodata")
+    assert "I need your name first" in a.speaker.said[-1]
+    a._jobs().set("first_name", "Asha")
+    a.handle("make my biodata")
+    made = tmp_path / "Documents" / "SKIPPER Jobs" / "Biodata - Asha.docx"
+    assert made.exists() and made.name in " ".join(a.speaker.said) and "Date of birth" in a.speaker.said[-1]
+    assert a.journal.last().undo == {"kind": "file", "path": str(made)} and provider.calls == []
+
+
+@pytest.mark.parametrize("text", ["make my biodata", "create a bio-data for this job", "mera biodata banao",
+                                  "मेरा बायोडाटा बनाओ", "माझा बायोडेटा बनव"])
+def test_a_biodata_for_a_job(text):
+    assert asks_biodata(text)
+
+
+@pytest.mark.parametrize("text", ["make a marriage biodata", "shaadi ka biodata banao", "लग्नाचा बायोडेटा बनव",
+                                  "how do I make a biodata", "open my biodata", "what is a biodata"])
+def test_not_a_biodata_for_a_job(text):
+    assert not asks_biodata(text)
+
+
+def test_undo_puts_back_a_biodata_detail(tmp_path):
+    a = actions(tmp_path)
+    a.run("jobprofile marital_status | Single")
+    a.run("jobprofile marital | Married")
+    assert a._jobs().personal() == {"marital": "Married"} and a._jobs().profile() == {}
+    assert a.undo(a.journal.last())[0] and a._jobs().personal() == {"marital": "Single"}
+
+
+def test_the_biodata_in_a_terminal(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("SKIPPER_HOME", str(tmp_path / "skipper"))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert main(["jobs", "biodata"]) == 1
+    assert main(["jobs", "set", "first_name", "Asha"]) == 0 and main(["jobs", "set", "dob", "12/05/1995"]) == 0
+    assert main(["jobs", "biodata"]) == 0 and main(["jobs"]) == 0
+    out = capsys.readouterr().out
+    assert "Date of birth: 12 May 1995" in out and "Biodata - Asha.docx" in out and "Not in it" in out

@@ -454,15 +454,18 @@ He fills in the form; you check it and press Submit (#22). Save your details onc
 skipper jobs set notice "60 days"
 skipper jobs set ctc_now "28 LPA"
 skipper jobs set resume ~/Documents/Resume.pdf   # the file he attaches
-skipper jobs resume ~/Documents/Resume.docx      # its text, for tailored ones (.docx, .txt or .md)
+skipper jobs resume ~/Documents/Resume.pdf       # its text, for tailored ones (.pdf, .docx, .txt or .md)
+skipper jobs biodata                             # a biodata, as a Word file
 skipper jobs                                     # what's saved, and the fields still empty
 ```
 
 - **Filling in a form:** open the application, then say "fill in this job application" (Live or Full access). He attaches your résumé, fills in what he knows and tells you which fields are left. He never guesses an answer, and leaves gender, caste, disability, date of birth, ID numbers and "I certify" boxes to you. Signing in, making an account and CAPTCHAs are yours too. He knows how Workday, Greenhouse and Lever forms usually go.
 - **A résumé for one job:** select the job description on the page and say "tailor my résumé to this job". He writes a résumé and a cover letter as Word files in `Documents/SKIPPER Jobs`, a folder for each job. He is told to use only what your résumé says. SKIPPER's code then compares the two and lists the numbers, and the skills from the posting, that aren't in yours. It can't catch every stretched sentence, so read them before you send them.
+- **A PDF résumé** is read with macOS's own PDF reader, on your Mac. A PDF has no real headings or bullets, so he works them out: check `~/.skipper/jobs/resume.md` after reading one in, above all if your résumé has two columns. A scanned one has no text to read, and one locked with a password isn't opened.
+- **A biodata:** say "make my biodata" ("mera biodata banao", "माझा बायोडेटा बनव"). It's a Word file in `Documents/SKIPPER Jobs` with your personal details in a table, education, work, skills and certifications word for word from your résumé, and a declaration to sign. The brain isn't asked. He tells you what's missing; there's no photo, caste or religion in it. Save what only a biodata needs with `skipper jobs set`: `father`, `dob` (day first), `gender`, `marital`, `nationality`, `languages`, `address`. A marriage biodata is a different thing, so that request goes to the brain as usual.
 - **One at a time:** "apply to all the Java jobs" is refused, because LinkedIn and Naukri ban accounts for it.
 - **Where you've applied:** tell him once you've sent one, and ask "where have I applied?". Or `skipper jobs applied`.
-- **What leaves your Mac:** everything is kept in `~/.skipper/jobs`. Your details go to the brain only for a job application you asked for, never for a task Claude Code sent, and never in Private mode. Your résumé goes only when you ask for a tailored one.
+- **What leaves your Mac:** everything is kept in `~/.skipper/jobs`. Your details go to the brain only for a job application you asked for, never for a task Claude Code sent, and never in Private mode. Your résumé goes only when you ask for a tailored one. What only a biodata needs is kept in its own file, which is never sent and never used to fill in a form; if you tell him one of those details by voice or in the panel, those words go to the brain like any request, so use Terminal for them.
 
 ## Commands he can run
 

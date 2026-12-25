@@ -656,7 +656,7 @@ class Actions:
 
     def _run_jobprofile(self, a: Action) -> str | None:
         """One of your details for job applications (#22). Undo puts the old one back."""
-        from .jobs import FIELDS, JobError
+        from .jobs import FIELDS, PERSONAL, JobError
 
         if self.private_mode():
             self._record = False
@@ -668,7 +668,7 @@ class Actions:
             self._record = False
             return phrase("job_failed", self.lang, why=str(e))
         self._undo = {"kind": "jobprofile", "field": key, "before": before}
-        return phrase("job_saved", self.lang, what=FIELDS[key], value=kept)
+        return phrase("job_saved", self.lang, what={**FIELDS, **PERSONAL}[key], value=kept)
 
     def _run_applied(self, a: Action) -> str | None:
         """A job you've applied for, on the list (#22). Undo takes it off."""

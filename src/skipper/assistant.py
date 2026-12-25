@@ -42,6 +42,7 @@ from .jobs import (
     Jobs,
     applying,
     asks_applied,
+    asks_biodata,
     asks_bulk,
     asks_tailor,
     tailor,
@@ -549,7 +550,7 @@ class Assistant:
         return jobs.for_the_form()
 
     def _handle_jobs(self, text: str, language: str) -> bool:
-        """Applying in bulk (no), a résumé for the job you've selected, and where you've applied. False: none."""
+        """Applying in bulk (no), a biodata, a résumé for the job you've selected, and where you've applied. False: none."""
         lang = self.reply_lang(text, language)
         if asks_bulk(text):
             reply = phrase("job_bulk", lang)
@@ -557,6 +558,8 @@ class Assistant:
             listed = self._jobs().applied()
             reply = phrase("job_list", lang, n=len(listed), last="; ".join(a.describe() for a in listed[:5])) \
                 if listed else phrase("job_list_none", lang)
+        elif asks_biodata(text) and self.cfg.actions:
+            reply = self._biodata(lang)
         elif asks_tailor(text) and self.cfg.actions:
             reply = self._tailor(lang)
         else:
@@ -565,6 +568,22 @@ class Assistant:
         self.out.end()
         self._remember_turn(text, reply)
         return True
+
+    def _biodata(self, lang: str) -> str:
+        """Your biodata as a Word file, made here on the Mac without the brain. Returns what to say."""
+        if self.cfg.dry_run:
+            self.out.act("dry run, would write your biodata")
+            return ""
+        try:
+            path, missing = self._jobs().save_biodata()
+        except (JobError, OSError) as e:
+            return phrase("job_failed", lang, why=str(e))
+        line = "\u2713 Wrote your biodata"
+        self.out.act(line)
+        if self.journal is not None:
+            self.journal.add(line, undo={"kind": "file", "path": str(path)})
+        said = phrase("job_biodata", lang, file=path.name)
+        return f"{said} {phrase('job_biodata_missing', lang, what=', '.join(missing))}" if missing else said
 
     def _tailor(self, lang: str) -> str:
         """A résumé and a cover letter for the posting you've selected, as Word files. Returns what to say."""
