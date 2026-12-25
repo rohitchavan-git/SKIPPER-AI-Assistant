@@ -19,11 +19,19 @@ instead of adding to it. History belongs in git, plans in `DEVELOPMENT_PLAN.md`.
 
 - Tested with stand-ins only: the suggestion card, waiting through pauses, short spoken replies, and filling in a
   real job form. Try them before merging.
-- Job applications: a PDF résumé was read with pdftotext on Linux; the Mac's own reader (PDFKit) has only run with
-  a stand-in. Try `skipper jobs resume` with a real PDF.
+- Pull request #7 was checked on the Mac (local branch `claude/pr7-mac-check-2ef7f1`, from `ce682ab`, not pushed).
+  **The full test suite has not been run there yet:** a game test was using the Mac. Lint passes, and so do
+  test_safety, test_jobs, test_activity, test_sarvam and test_ears. Run the full suite before merging.
+- Fixed on that branch: a request about a position in shares counted as a job application (it got your details, and
+  Confirm was no longer held back); Return or Space could submit a job form; a password or code stayed in the
+  journal's words; Sarvam's ears stayed open until the task ended after switching back; the list of where you've
+  applied went to the brain with the next request.
+- The Mac's PDF reader (PDFKit) read made-up résumés well: two pages, two columns, locked, scanned and damaged ones.
+- In Private mode the journal still has the words of the steps (a saved note's text), because Undo needs them.
 - Sarvam (`--stt sarvam`, `--tts sarvam`): tested with a stand-in for its service, never with a real key or voice.
   Offline Indian-language models need installs, so they wait for the owner's OK.
-- The Activity window has only been drawn with a stand-in for AppKit: look at its layout on the Mac.
+- The Activity window was drawn with the Mac's AppKit and made-up data, off screen, and its layout is fine in light
+  mode. Not tried: dark mode, and the window open in the running app.
 - Plan #16's second half, background work that prepares things, is not built.
 - The app installed on the owner's Mac is still FRIDAY 0.14.0. Moving to 0.15 is the owner's decision;
   the steps are in the README under "Upgrading from FRIDAY".
