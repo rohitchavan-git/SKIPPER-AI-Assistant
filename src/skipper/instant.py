@@ -100,6 +100,10 @@ _FIND = re.compile(rf"^(?:find|locate|search for|look for|where(?:'s| is| are)) 
                    r"(?:dhundo|dhoondo|dhundh do|dhoondh do|dhundho|kahan hai|ढूंढो|ढूँढो|ढूंढ दो|ढूँढ दो|कहाँ है|शोध|शोधा|कुठे आहे)$")
 
 
+_CLEAR_LAST = re.compile(r"^(?:remove|clear|delete|take away|undo|erase) (?:the |your |that )?(?:last|latest|newest) "
+                         r"(?:drawing|mark|circle|arrow|note|one)$|^(?:aakhri|akhri|last) (?:wala|wali|mark|drawing|"
+                         r"nishan) (?:hatao|hata do|mitao)$|^आख़िरी (?:निशान|वाला|ड्रॉइंग) (?:हटाओ|हटा दो|मिटाओ)$|"
+                         r"^आखिरी (?:निशान|वाला|ड्रॉइंग) (?:हटाओ|हटा दो|मिटाओ)$|^शेवटची (?:खूण|ड्रॉइंग) (?:काढ|पुस)$")
 _CLEAR = re.compile(r"^(?:clear|wipe|clean)(?: up)? (?:my |the )?(?:screen|drawings?|marks?|circles?|arrows?|notes on "
                     r"(?:my |the )?screen)$|^(?:take|get) (?:the |your |those )?(?:drawings?|marks?|circles?) "
                     r"(?:off|away)$|^(?:screen|स्क्रीन) (?:saaf|साफ़|साफ) (?:karo|kar do|करो|कर दो|कर)$|"
@@ -127,6 +131,8 @@ def basics(t: str, lang: str = "en") -> Instant | None:
         word = next(g for g in m.group("a", "b", "c", "d", "e") if g)
         state = "off" if word in {"off", "disable", "stop", "end", "band", "बंद", "ऑफ"} else "on"
         return Instant("", [f"focus {state}"])
+    if _CLEAR_LAST.match(t):  # only his newest drawing (Q15)
+        return Instant("", ["clear last"])
     if _CLEAR.match(t):  # his drawings (Q15)
         return Instant("", ["clear"])
     if m := _SWITCH.match(t):

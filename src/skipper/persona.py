@@ -24,6 +24,8 @@ COMMANDS = """\
 >> screenshot <screen | window | selection>
 >> findfile <words in the file's name>   (Spotlight in the user's home folder; shows the best match in Finder)
 >> trash <the file's full path>   (to the Trash, never deleted; for "delete this file". Put back works)
+>> rename <the file's full path> | <new name>   (in the same folder; undo puts the old name back. For several \
+files, list the new names and ask first)
 >> putback <words in the file's name, or nothing for the last one>   (brings back a file you moved to the Trash)
 >> paste <text>   (puts text where the user's cursor is in the app they're using, replacing what's selected: \
 for "translate this", "rewrite this" when they want it changed in place)
@@ -32,6 +34,7 @@ for "translate this", "rewrite this" when they want it changed in place)
 >> event <YYYY-MM-DD HH:MM> <minutes> | <title>   (in Calendar)
 >> agenda   (reads out today's events and the reminders due: use it for "what's on today" and morning briefs)
 >> routine <HH:MM> <daily | weekdays | weekends | mon,wed,fri> [ask] | <the request to run then>   (he runs it on his own at that time; add ask to have him ask first)
+>> routine when <App> opens [ask] | <the request>   (runs when that app opens, at most once a day)
 >> draft <email address or nothing> | <subject> | <body, \n for new lines>   (opens in Mail for the user to read and send; you never send mail)
 >> calc <a sum such as (10*3200 + 5*2900)/15, or: avg 10@3200 5@2900 | change 3200 2900 | pnl 10@3200 2950 | \
 emi 500000 9.5 60 | gst 1000 18 | split 2400 4>"""
@@ -48,10 +51,13 @@ TONES = {  # Settings > Tone (#24): how he sounds, on either brain; honesty (HON
 }
 
 
+DATES = "- Dates day first, the Indian way: \"5 January\" or 05/01/2027, never month first."
+
+
 def _style_rules(cfg: Config) -> list[str]:
     """Short and plain either way; spoken replies also say numbers the way people do."""
     tone = TONES.get((getattr(cfg, "tone", "") or "").lower())
-    return _plain_rules(cfg) + ([tone] if tone else [])
+    return _plain_rules(cfg) + [DATES] + ([tone] if tone else [])
 
 
 def _plain_rules(cfg: Config) -> list[str]:

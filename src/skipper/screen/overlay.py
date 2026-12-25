@@ -53,14 +53,15 @@ class Overlay:
         if proc is not None:
             self.drawings.append(proc)
 
-    def clear_drawings(self) -> int:
-        """Take every drawing away ("clear my screen"). Returns how many there were."""
-        n = sum(p.poll() is None for p in self.drawings)
-        for p in self.drawings:
-            if p.poll() is None:
-                p.terminate()
-        self.drawings.clear()
-        return n
+    def clear_drawings(self, last: bool = False) -> int:
+        """Take every drawing away ("clear my screen"), or only the newest ("remove the last one"). Returns how
+        many went."""
+        self.drawings = [p for p in self.drawings if p.poll() is None]  # ones that ended by themselves
+        gone = self.drawings[-1:] if last else list(self.drawings)
+        for p in gone:
+            p.terminate()
+        self.drawings = self.drawings[:-1] if last else []
+        return len(gone)
 
     def _shapes(self, shapes: list[dict], seconds: float):
         argv = [sys.executable, "-m", "skipper.screen.overlay", "--shapes", json.dumps(shapes, ensure_ascii=False),
@@ -222,7 +223,7 @@ class NoOverlay:
     def draw(self, shapes: list[dict]) -> None:
         pass
 
-    def clear_drawings(self) -> int:
+    def clear_drawings(self, last: bool = False) -> int:
         return 0
 
 

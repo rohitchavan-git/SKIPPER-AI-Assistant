@@ -10,6 +10,7 @@
   skipper instructions ["..."]  show or set your standing instructions (--clear to remove)
   skipper memory [reset|export] show what he remembers (and who asked), forget it all, or export it
   skipper routines [add|remove|resume]   requests he runs on his own at a time you choose (#25)
+  skipper key [set|remove] <vendor>      keep an API key in your login Keychain, not a file (#18)
   skipper journal [--days N]    what he did today, step by step (--clear starts a new journal)
   skipper undo [N]              take back his last step, or step N of the journal
   skipper say "text"            hear his voice
@@ -23,6 +24,8 @@
 from __future__ import annotations
 
 import argparse
+import os
+import subprocess
 import sys
 
 from . import __version__
@@ -94,11 +97,15 @@ def build_parser() -> argparse.ArgumentParser:
     ins = sub.add_parser("instructions", parents=[opts], help="show or set your standing instructions")
     ins.add_argument("text", nargs="*")
     ins.add_argument("--clear", action="store_true", help="remove them")
+    ky = sub.add_parser("key", parents=[opts], help="keep an API key in your login Keychain instead of a file")
+    ky.add_argument("action", nargs="?", choices=["list", "set", "remove"], default="list")
+    ky.add_argument("vendor", nargs="?", default="", help="openai, anthropic, groq, openrouter, gemini, elevenlabs")
     rt = sub.add_parser("routines", parents=[opts], help="requests he runs on his own at a time you choose")
     rt.add_argument("action", nargs="?", choices=["list", "add", "remove", "resume"], default="list")
     rt.add_argument("rest", nargs="*", help="add: HH:MM \"request\"; remove / resume: its number")
     rt.add_argument("--days", default="daily", help="daily, weekdays, weekends, or mon,wed,fri")
     rt.add_argument("--ask", action="store_true", help="ask first each time")
+    rt.add_argument("--app", default="", help="run when this app opens (once a day) instead of at a time")
     mem = sub.add_parser("memory", parents=[opts], help="show what he remembers, or reset it")
     mem.add_argument("action", nargs="?", choices=["show", "reset", "export"], default="show")
     jr = sub.add_parser("journal", parents=[opts], help="what he did today, step by step, and what can be taken back")
@@ -200,12 +207,50 @@ def cmd_instructions(cfg: Config, args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_routines(cfg: Config, action: str, rest: list[str], days: str = "daily", ask: bool = False) -> int:
+def cmd_key(action: str, vendor: str, run=subprocess.run) -> int:
+    """API keys in your login Keychain (#18). The key is typed into `security`'s own prompt, never shown."""
+    from .config import KEY_ENV, keychain_key, keychain_remove, keychain_set_command
+
+    vendors = sorted(v for v, env in KEY_ENV.items() if env)
+    if action == "list":
+        for v in vendors:
+            env = KEY_ENV[v]
+            where = "environment or .env" if os.environ.get(env) else "Keychain" if keychain_key(env) else "-"
+            print(f"  {v:<11} {env:<20} {where}")
+        print(dim("Add one: skipper key set openai   (macOS asks for the key; it's never shown or kept in a file)"))
+        return 0
+    if vendor not in vendors:
+        print(f"Which key? One of: {', '.join(vendors)}")
+        return 2
+    env = KEY_ENV[vendor]
+    if action == "remove":
+        print(f"Removed {env} from your Keychain." if keychain_remove(env) else f"No {env} in your Keychain.")
+        return 0
+    if sys.platform != "darwin":
+        print("The Keychain is on the Mac. Put the key in ~/.skipper/.env instead.")
+        return 1
+    print(f"Paste your {vendor} key when macOS asks for it (twice). It isn't shown as you type.")
+    code = run(keychain_set_command(env)).returncode
+    print(f"Saved {env} in your login Keychain." if code == 0 else "Nothing was saved.")
+    if code == 0 and os.environ.get(env):
+        print(dim(f"{env} is also set in your environment or .env, and that one is used first: remove it there."))
+    return code
+
+
+def cmd_routines(cfg: Config, action: str, rest: list[str], days: str = "daily", ask: bool = False,
+                 app: str = "") -> int:
     """Routines (#25): list them, add one, remove or resume one by its number."""
     from .routines import RoutineError, Routines
 
     routines = Routines(cfg.home)
     try:
+        if action == "add" and app:
+            if not rest:
+                print("Usage: skipper routines add --app Zoom \"turn on Do Not Disturb\" [--ask]")
+                return 2
+            r = routines.add("", "daily", " ".join(rest), ask, app)
+            print(f"Added: {r.describe()}")
+            return 0
         if action == "add":
             if len(rest) < 2:
                 print("Usage: skipper routines add 08:00 \"give me my morning brief\" [--days weekdays] [--ask]")
@@ -555,8 +600,10 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_screen(cfg, args.text, out, look=command == "look")
         if command == "instructions":
             return cmd_instructions(cfg, args)
+        if command == "key":
+            return cmd_key(args.action, args.vendor)
         if command == "routines":
-            return cmd_routines(cfg, args.action, args.rest, args.days, args.ask)
+            return cmd_routines(cfg, args.action, args.rest, args.days, args.ask, args.app)
         if command == "memory":
             return cmd_memory(cfg, args.action)
         if command == "journal":

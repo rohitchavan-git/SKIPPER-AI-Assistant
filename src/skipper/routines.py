@@ -1,6 +1,8 @@
 """Routines (#25), and the morning brief they make possible (#17): a request he runs on his own at a time you
 choose, on the days you choose, asking first if you want. Kept in ~/.skipper/routines.json, on this Mac.
 
+A routine can also start when an app opens ("when Zoom opens, turn on Do Not Disturb"), at most once a day.
+
 A routine you keep saying "Not now" to pauses itself after three times in a row; a routine missed by more than
 half an hour (the Mac was asleep) waits for its next day rather than running late.
 """
@@ -38,11 +40,14 @@ class Routine:
     last: str = ""  # the day it last ran or was passed, YYYY-MM-DD
     skipped: int = 0  # "Not now" in a row
     paused: bool = False
+    app: str = ""  # set: it runs when this app opens (once a day), not at a time
 
     def describe(self) -> str:
+        state = " (paused)" if self.paused else " (asks first)" if self.ask else ""
+        if self.app:
+            return f"when {self.app} opens: {self.request}{state}"
         days = {"daily": "every day", "weekdays": "on weekdays", "weekends": "at weekends"}.get(
             self.days, "on " + ", ".join(d.title() for d in self.days.split(",")))
-        state = " (paused)" if self.paused else " (asks first)" if self.ask else ""
         return f"{self.at} {days}: {self.request}{state}"
 
 
@@ -98,14 +103,19 @@ class Routines:
                        encoding="utf-8")
         tmp.replace(self.path)
 
-    def add(self, at: str, days: str, request: str, ask: bool = False) -> Routine:
+    def add(self, at: str, days: str, request: str, ask: bool = False, app: str = "") -> Routine:
+        """At a time on some days; or, with `app`, when that app opens (at and days are then left out)."""
         request = " ".join((request or "").split())[:300]
         if not request:
             raise RoutineError("a routine needs something to do")
         routines = self.all()
         if len(routines) >= MAX_ROUTINES:
             raise RoutineError(f"you have {MAX_ROUTINES} routines already: remove one first")
-        r = Routine(uuid.uuid4().hex[:8], clean_time(at), clean_days(days), request, ask)
+        app = " ".join((app or "").split())[:60]
+        if app:
+            r = Routine(uuid.uuid4().hex[:8], "", "daily", request, ask, app=app)
+        else:
+            r = Routine(uuid.uuid4().hex[:8], clean_time(at), clean_days(days), request, ask)
         self._save(routines + [r])
         return r
 
@@ -139,11 +149,18 @@ class Routines:
         today, minutes = now.strftime("%Y-%m-%d"), now.hour * 60 + now.minute
         out = []
         for r in self.all():
+            if r.app or not r.at:
+                continue  # those start when their app opens (opened)
             h, m = (int(x) for x in r.at.split(":"))
             late = minutes - (h * 60 + m)
             if not r.paused and r.last != today and on_day(r.days, now) and 0 <= late <= LATE_MIN:
                 out.append(r)
         return out
+
+    def opened(self, app: str, now: datetime) -> list[Routine]:
+        """The routines to run because `app` just opened: not paused, not already today."""
+        name, today = (app or "").strip().lower(), now.strftime("%Y-%m-%d")
+        return [r for r in self.all() if r.app and r.app.lower() == name and not r.paused and r.last != today]
 
     def ran(self, rid: str, now: datetime) -> None:
         self._update(rid, last=now.strftime("%Y-%m-%d"), skipped=0)
@@ -162,12 +179,19 @@ class Routines:
         return self._update(r.id, paused=False, skipped=0) if r is not None else None
 
 
-def split_routine(arg: str) -> tuple[str, str, str, bool]:
-    """"08:00 weekdays ask | brief me" -> ("08:00", "weekdays", "brief me", True). Days default to daily."""
+_ON_APP = re.compile(r"^when (.+?) (?:opens|open|starts|launches)(?: (ask(?:-?first)?))?$", re.I)
+
+
+def split_routine(arg: str) -> tuple[str, str, str, bool, str]:
+    """"08:00 weekdays ask | brief me" -> ("08:00", "weekdays", "brief me", True, ""). Days default to daily.
+    "when Zoom opens | turn on Do Not Disturb" -> ("", "daily", "turn on Do Not Disturb", False, "Zoom")."""
     head, _, request = arg.partition("|")
     words = head.split()
     if not words or not request.strip():
         raise RoutineError("a routine needs a time and a request, like 08:00 weekdays | brief me")
+    on_app = _ON_APP.match(" ".join(words))
+    if on_app:
+        return "", "daily", request.strip(), bool(on_app.group(2)), on_app.group(1).strip()
     ask = any(w.lower() in {"ask", "ask-first", "askfirst"} for w in words)
     days = " ".join(w for w in words[1:] if w.lower() not in {"ask", "ask-first", "askfirst"}) or "daily"
-    return clean_time(words[0]), clean_days(days), request.strip(), ask
+    return clean_time(words[0]), clean_days(days), request.strip(), ask, ""

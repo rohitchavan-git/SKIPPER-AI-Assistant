@@ -33,7 +33,7 @@ from .memory import Memory
 
 VERBS = {"open_app", "open_url", "search", "youtube", "volume", "timer", "battery", "note", "remember", "forget",
          "calc", "brightness", "focus", "screenshot", "findfile", "trash", "putback", "paste", "toggle", "clear",
-         "reminder", "event", "draft", "agenda", "routine"}
+         "reminder", "event", "draft", "agenda", "routine", "rename"}
 ALIASES = {
     "open": "open_app", "launch": "open_app", "app": "open_app", "openapp": "open_app",
     "url": "open_url", "browse": "open_url", "openurl": "open_url", "web": "search", "google": "search",
@@ -43,7 +43,7 @@ ALIASES = {
     "find_file": "findfile", "locate": "findfile", "bright": "brightness",
     "delete": "trash", "remove": "trash", "bin": "trash", "rm": "trash", "put_back": "putback", "restore": "putback",
     "untrash": "putback", "reminders": "reminder", "add_reminder": "reminder", "calendar": "event",
-    "add_event": "event", "today": "agenda", "brief": "agenda", "schedule": "routine", "routines": "routine",
+    "add_event": "event", "mv": "rename", "rename_file": "rename", "today": "agenda", "brief": "agenda", "schedule": "routine", "routines": "routine",
     "maildraft": "draft", "mail_draft": "draft", "email": "draft", "mail": "draft",
     "clear_screen": "clear", "cleardrawings": "clear", "clear_drawings": "clear",
 }
@@ -117,10 +117,18 @@ def check(a: Action) -> Action:
         if not path.startswith(("/", "~")) or len(path) > 500 or "\n" in path or "/../" in f"{path}/":
             raise ActionRefused("trash needs the file's full path")
         return Action("trash", path)
+    if a.verb == "rename":  # "<full path> | <new name>": in the same folder, never over another file (#15)
+        path, _, name = arg.partition("|")
+        path, name = path.strip().strip("\"'"), name.strip().strip("\"'")
+        if not path.startswith(("/", "~")) or len(path) > 500 or "\n" in path or "/../" in f"{path}/":
+            raise ActionRefused("rename needs the file's full path, then | and the new name")
+        if not name or "/" in name or name in {".", ".."} or name.startswith(".") or len(name) > 255:
+            raise ActionRefused("the new name must be a plain file name, without folders")
+        return Action("rename", f"{path}|{name}")
     if a.verb == "putback" and not arg:
         return Action("putback", "")
-    if a.verb == "clear":  # his drawings on screen (Q15): nothing else is cleared
-        return Action("clear", "")
+    if a.verb == "clear":  # his drawings on screen (Q15): nothing else is cleared; "last": only the newest
+        return Action("clear", "last" if arg.strip().lower() in {"last", "latest", "newest"} else "")
     if a.verb == "agenda":  # today's events and reminders, read only (#17)
         return Action("agenda", "")
     if a.verb == "toggle":
@@ -420,15 +428,7 @@ class Actions:
     def _run_trash(self, a: Action) -> str | None:
         """To the Trash, never deleted, and on his list so "undo that" or "put back …" brings it back (#7)."""
         path = Path(a.arg).expanduser()
-        home = self.home.resolve()
-        try:
-            real = path.resolve()
-            inside = real.is_relative_to(home) and real != home
-        except (OSError, ValueError):
-            inside = False
-        top = real.relative_to(home).parts[0] if inside else ""
-        if not inside or (len(real.relative_to(home).parts) == 1 and top in KEEP_OUT) or top in {"Library", ".skipper",
-                                                                                                   ".Trash"}:
+        if not self._inside_home(path):
             self._record = False
             return phrase("trash_refused", self.lang, name=path.name or str(path))
         if not path.exists():
@@ -440,6 +440,44 @@ class Actions:
             return phrase("trash_failed", self.lang, name=path.name)
         self._undo = undo
         return phrase("trashed", self.lang, name=path.name)
+
+    def _inside_home(self, path: Path) -> bool:
+        """A file of yours he may move or rename: inside your home folder, not one of its own folders, not
+        Library, his folder or the Trash."""
+        home = self.home.resolve()
+        try:
+            real = path.resolve()
+            inside = real.is_relative_to(home) and real != home
+        except (OSError, ValueError):
+            return False
+        if not inside:
+            return False
+        parts = real.relative_to(home).parts
+        return not ((len(parts) == 1 and parts[0] in KEEP_OUT) or parts[0] in {"Library", ".skipper", ".Trash"})
+
+    def _run_rename(self, a: Action) -> str | None:
+        """A file renamed in its folder, never over another one, with undo (#15)."""
+        old, name = a.arg.split("|", 1)
+        path = Path(old).expanduser()
+        if not self._inside_home(path):
+            self._record = False
+            return phrase("rename_refused", self.lang, name=path.name or str(path))
+        if not path.exists():
+            self._record = False
+            return phrase("trash_missing", self.lang, name=path.name)
+        if not Path(name).suffix and path.suffix and path.is_file():
+            name += path.suffix  # "rename it to Budget 2027": the .xlsx stays
+        new = path.with_name(name)
+        if new.exists():
+            self._record = False
+            return phrase("rename_taken", self.lang, name=name)
+        try:
+            path.rename(new)
+        except OSError:
+            self._record = False
+            return phrase("rename_failed", self.lang, name=path.name)
+        self._undo = {"kind": "rename", "now": str(new), "was": str(path)}
+        return phrase("renamed", self.lang, old=path.name, new=new.name)
 
     def _run_putback(self, a: Action) -> str | None:
         keep = self._keeper()
@@ -547,8 +585,8 @@ class Actions:
         from .routines import RoutineError, Routines, split_routine
 
         try:
-            at, days, request, ask = split_routine(a.arg)
-            r = Routines(self.memory.home).add(at, days, request, ask)
+            at, days, request, ask, app = split_routine(a.arg)
+            r = Routines(self.memory.home).add(at, days, request, ask, app)
         except (RoutineError, OSError) as e:
             self._record = False
             return phrase("routine_failed", self.lang, why=str(e))
@@ -558,7 +596,7 @@ class Actions:
     def _run_clear(self, a: Action) -> str | None:
         """Take his drawings off the screen ("clear my screen", Q15). Nothing to undo: he can draw them again."""
         self._record = False
-        n = self.clear_drawings() if self.clear_drawings is not None else 0
+        n = self.clear_drawings(last=a.arg == "last") if self.clear_drawings is not None else 0
         return phrase("cleared" if n else "cleared_none", self.lang, n=n)
 
     def _run_toggle(self, a: Action) -> str | None:
@@ -639,6 +677,11 @@ class Actions:
                 if why == "taken":
                     return False, "taken"
                 ok = not why
+            elif kind == "rename":  # back to its old name, unless something else took that name since
+                now, was = Path(str(u.get("now", ""))), Path(str(u.get("was", "")))
+                ok = now.exists() and not was.exists()
+                if ok:
+                    now.rename(was)
             elif kind == "routine":
                 from .routines import Routines
 

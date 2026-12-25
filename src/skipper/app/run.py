@@ -208,6 +208,17 @@ def run_app(cfg: Config, out: Console) -> int:  # pragma: no cover - needs a Mac
 
     NSRunLoop.mainRunLoop().addTimer_forMode_(clock_timer, NSRunLoopCommonModes)
 
+    from AppKit import NSWorkspace, NSWorkspaceDidLaunchApplicationNotification
+    from Foundation import NSOperationQueue
+
+    def app_launched(note) -> None:  # "when Zoom opens …" routines
+        launched = note.userInfo().get("NSWorkspaceApplicationKey") if note.userInfo() else None
+        if launched is not None and launched.localizedName():
+            routine_clock.app_opened(str(launched.localizedName()))
+
+    ui.launch_observer = NSWorkspace.sharedWorkspace().notificationCenter().addObserverForName_object_queue_usingBlock_(
+        NSWorkspaceDidLaunchApplicationNotification, None, NSOperationQueue.mainQueue(), app_launched)
+
     def control_changed(control: str) -> None:  # asked for the first time he's allowed to act, not before
         if permissions.missing(control):
             show_permissions()

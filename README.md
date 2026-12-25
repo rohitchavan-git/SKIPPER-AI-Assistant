@@ -93,9 +93,11 @@ He then sends each request and screenshot to Claude (`claude-opus-5-5`; another:
 **Or an OpenAI API key** (faster, billed per token):
 
 ```bash
-export OPENAI_API_KEY=...     # or put it in a .env file
+export OPENAI_API_KEY=...     # or put it in a .env file, or in your Keychain: skipper key set openai
 skipper --model openai chat    # gpt-6.3-astra; another: --model openai:<model>
 ```
+
+With `skipper key set openai`, macOS asks for the key itself, so it's never shown, typed into SKIPPER or kept in a file; a key in your environment or `.env` is used first. `skipper key` lists which keys are set and where, and `skipper key remove openai` takes one out (#18).
 
 ### Let him see and use the screen
 
@@ -330,9 +332,9 @@ A task ends when it's done, when he needs your OK and you say no, when you stop 
 
 **While the panel is hidden** (Q13, Q18): a one-line pill under the notch says what he's doing, with Stop, or Continue, Stop and Show me when it's your turn. When he needs you or finishes, the pill comes up in whatever app you're in; it never has a button that pays or approves (those are answered in the panel, with its Yes). The menu bar icon gets a mark: … working, ! needs you, ✓ done until you open the panel. Nothing shows while a meeting app is sharing your screen. Four short macOS sounds match what's on screen: listening, heard you, needs you, done (Settings > Sounds). If the brain hasn't started answering after a second, the panel says "On it…".
 
-**Drawings that stay** (Q15): he can circle something, point an arrow at it, or leave a note beside it ("circle the support line", "mark the field I still have to fill"), in every mode, guide and look included. They stay on screen across apps until you say "clear my screen" ("screen saaf karo", "स्क्रीन साफ़ करो", "स्क्रीन साफ कर"). They're left out of his screenshots, so he never mistakes them for the page. Each mark has a dark backing under its blue line so it reads on any background, and the lines get bolder with Increase Contrast (Q16).
+**Drawings that stay** (Q15): he can circle something, point an arrow at it, or leave a note beside it ("circle the support line", "mark the field I still have to fill"), in every mode, guide and look included. They stay on screen across apps until you say "clear my screen" ("screen saaf karo", "स्क्रीन साफ़ करो", "स्क्रीन साफ कर"), or "remove the last drawing" ("aakhri wala hatao", "आख़िरी निशान हटाओ", "शेवटची खूण काढ") for just the newest. They're left out of his screenshots, so he never mistakes them for the page. Each mark has a dark backing under its blue line so it reads on any background, and the lines get bolder with Increase Contrast (Q16).
 
-**Readable for everyone** (Q16): with Reduce Transparency on, the panel's glass turns solid. With VoiceOver on, he reads out his questions and, when he's done, his answer.
+**Readable for everyone** (Q16): with Reduce Transparency on, the panel's glass turns solid. With Reduce Motion on, the pointer jumps to each control instead of gliding. With VoiceOver on, he reads out his questions and, when he's done, his answer.
 
 **"This one"** (Q17): when you start talking or typing in the panel, he notes the control under your pointer. If you then say "what does this do?", "click that one", "ye kya hai", "इसे खोलो" or "हे काय आहे", the brain is told what your pointer was on ('the "Add alert" button in Safari'). It's read once, as you start, and only goes with requests that say "this", "that" or "here".
 
@@ -438,12 +440,13 @@ On it, Boss. Pulling that up.
 | `reminder <YYYY-MM-DD HH:MM> \| <what>` | Adds it to Reminders, with or without a time ("remind me to call the bank tomorrow at 9"); undo deletes it (#15) |
 | `event <YYYY-MM-DD HH:MM> <minutes> \| <title>` | Adds it to your first calendar you can write to; undo deletes it (#15) |
 | `agenda` | Reads out today's events (all your calendars) and the reminders due: "what's on today?", and the heart of a morning brief (#17). Read only |
-| `routine <HH:MM> <days> [ask] \| <request>` | A request he runs on his own at that time: "every weekday at 8, brief me", "har roz raat 10 baje kal ka plan batao" (#25). `ask` makes him ask first, in the pill, with Run and Not now; three Not nows in a row pause it. Missed by more than half an hour (the Mac was asleep), it waits for the next day. They run while SKIPPER.app is open; `skipper routines` lists, adds, removes and resumes them. Undo removes one |
+| `routine <HH:MM> <days> [ask] \| <request>` | A request he runs on his own at that time: "every weekday at 8, brief me", "har roz raat 10 baje kal ka plan batao" (#25). `ask` makes him ask first, in the pill, with Run and Not now; three Not nows in a row pause it. Missed by more than half an hour (the Mac was asleep), it waits for the next day. Or on an app opening: "when Zoom opens, turn on Do Not Disturb" (`routine when Zoom opens \| …`), at most once a day. They run while SKIPPER.app is open; `skipper routines` lists, adds, removes and resumes them. Undo removes one |
 | `draft <address> \| <subject> \| <body>` | Writes a mail and opens it in Mail for you to read and send. He never sends mail; a copy goes in `~/.skipper/drafts.md` (#15) |
 | `calc <sum>` | Works it out exactly and says it with the working, in your reply language: a sum such as `(10*3200 + 5*2900)/15` or `18% of 1250` (numbers may be written 3,200, ३२००, ₹1.5 lakh or 2 crore), or `avg 10@3200 5@2900` (average price after buying more), `change 3200 2900`, `pnl 10@3200 2950`, `emi 500000 9.5 60`, `gst 1000 18`, `split 2400 4`. Amounts use Indian grouping (₹6,30,055.84). Nothing is run as code |
 | `brightness <0-100\|up\|down>` | Display brightness, without the model: "brightness 60", "screen brighter", "चमक कम करो", "brightness kam karo" (undo puts it back) |
 | `focus <on\|off>` | Do Not Disturb through your own Focus shortcut (a Shortcuts shortcut named like "Do Not Disturb On" / "DND off"); without one he does it on screen, in Control Centre |
 | `screenshot <screen\|window\|selection>` | Saves a screenshot where macOS saves yours (Desktop unless you changed it), named like macOS's own; "selection" lets you drag the part. Undo moves it to the Trash |
+| `rename <full path> \| <new name>` | Renames a file in its folder, keeping its extension, never over another file and never one of your main folders or system files. Undo puts the old name back (#15) |
 | `trash <full path>` / `putback <name>` | Moves a file to the Trash on his own list, never deleting it; `putback` brings it back to where it was (#7) |
 | `paste <text>` | Puts text where your cursor is in the app you're using, replacing what you selected, in one ⌘V; your clipboard is put back as it was (#4) |
 | `toggle <dark mode\|wifi> <on\|off>` | Dark mode (one line of AppleScript; macOS asks once to let SKIPPER control System Events) or Wi-Fi (networksetup), with undo: "dark mode on", "wifi band karo", "डार्क मोड चालू करो", "वायफाय बंद करा" |

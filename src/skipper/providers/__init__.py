@@ -20,6 +20,8 @@ OpenAI-compatible models that read images, and with demo.
 
 from __future__ import annotations
 
+import os
+
 from ..config import Config, split_spec
 from .base import Provider, ProviderError
 
@@ -41,6 +43,10 @@ def create_provider(cfg: Config) -> Provider:
         return ClaudeCodeProvider(model, home=cfg.home, effort="low" if cfg.speed == "fastest" else "")
     if vendor in {"anthropic", "claude"}:
         from .anthropic_provider import AnthropicProvider
+
+        key = cfg.api_key("anthropic")  # a key in the Keychain (#18): the SDK reads it from the environment
+        if key and not os.environ.get("ANTHROPIC_API_KEY"):
+            os.environ["ANTHROPIC_API_KEY"] = key
 
         return AnthropicProvider(model or "claude-opus-5-5", effort=cfg.effort)
     if vendor in {"demo", "fake"}:

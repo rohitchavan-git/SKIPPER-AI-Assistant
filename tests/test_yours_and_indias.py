@@ -157,7 +157,7 @@ def test_the_brain_adds_one_and_undo_removes_it(tmp_path):
     assert said.startswith("Done: 08:00 on weekdays: give me my morning brief")
     assert a.undo(a.journal.last()) == (True, "")
     assert Routines(tmp_path).all() == []
-    assert split_routine("07:30 ask | water the plants") == ("07:30", "daily", "water the plants", True)
+    assert split_routine("07:30 ask | water the plants") == ("07:30", "daily", "water the plants", True, "")
 
 
 def test_the_routines_cli(tmp_path, capsys):

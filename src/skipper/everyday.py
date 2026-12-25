@@ -15,6 +15,7 @@ from typing import Callable
 Run = Callable[..., subprocess.CompletedProcess]
 
 _WHEN = re.compile(r"^\s*(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?\s*$")
+_DAY_FIRST = re.compile(r"^\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:[ T](\d{1,2}):(\d{2}))?\s*$")  # 26/12/2026
 _EMAIL = re.compile(r"^[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 MAX_TITLE, MAX_BODY = 200, 5000
 
@@ -132,11 +133,15 @@ class EverydayError(ValueError):
 
 
 def parse_when(text: str) -> datetime | None:
-    """"2026-12-26 09:30" or "2026-12-26" (9 in the morning) -> datetime; None if it isn't one."""
+    """"2026-12-26 09:30", "2026-12-26" (9 in the morning) or day first, "26/12/2026 09:30" -> datetime;
+    None if it isn't one."""
     m = _WHEN.match(text or "")
-    if not m:
+    if m:
+        y, mo, d, h, mi = m.groups()
+    elif (m := _DAY_FIRST.match(text or "")):  # the Indian way, day first: 05/01/2027 is 5 January
+        d, mo, y, h, mi = m.groups()
+    else:
         return None
-    y, mo, d, h, mi = m.groups()
     try:
         return datetime(int(y), int(mo), int(d), int(h or 9), int(mi or 0))
     except ValueError:

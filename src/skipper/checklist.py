@@ -71,6 +71,8 @@ def action_line(verb: str, arg: str = "") -> str:
         "reminder": f"Added a reminder: \u201c{short(arg.rsplit('|', 1)[-1].strip())}\u201d",
         "event": f"Added to your calendar: \u201c{short(arg.rsplit('|', 1)[-1].strip())}\u201d",
         "agenda": "Read out today's events and reminders",
+        "rename": (lambda old, _, new: f"Renamed {short(old.rstrip('/').rsplit('/', 1)[-1])} to {short(new)}")(
+            *arg.partition("|")),
         "routine": f"Added a routine: {short(arg)}",
         "draft": "Wrote a mail for you to send" + (f" to {arg.split('|', 1)[0].strip()}"
                                                    if arg.split('|', 1)[0].strip() else ""),

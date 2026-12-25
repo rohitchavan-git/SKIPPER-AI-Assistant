@@ -90,11 +90,12 @@ class Assistant:
         """Settings > Private (#12): he remembers nothing new, and what he already remembers isn't sent."""
         return (getattr(self.cfg, "private", "off") or "off").lower() == "on"
 
-    def _clear_drawings(self) -> int:
-        """His circles, arrows and notes that stay on screen (Q15): take them away. How many there were."""
+    def _clear_drawings(self, last: bool = False) -> int:
+        """His circles, arrows and notes that stay on screen (Q15): take them all away, or only the newest. How
+        many went."""
         overlay = getattr(self._agent, "overlay", None) if self._agent is not None else None
         clear = getattr(overlay, "clear_drawings", None)
-        return clear() if clear is not None else 0
+        return clear(last=last) if clear is not None else 0
 
     def screen_agent(self):
         if self._agent is None:

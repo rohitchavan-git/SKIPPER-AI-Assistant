@@ -12,3 +12,10 @@ def own_skipper_folder(tmp_path_factory, monkeypatch):
         if name.startswith(("SKIPPER_", "FRIDAY_")):
             monkeypatch.delenv(name)
     monkeypatch.setenv("SKIPPER_HOME", str(tmp_path_factory.mktemp("skipper-home")))
+    import subprocess
+
+    from skipper import config
+
+    # your login Keychain is never read or written: every lookup finds nothing (#18)
+    monkeypatch.setattr(config, "_security", lambda argv, **kw: subprocess.CompletedProcess(argv, 44, "", ""))
+    config._keychain.clear()

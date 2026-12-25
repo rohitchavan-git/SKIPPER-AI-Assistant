@@ -125,9 +125,10 @@ def test_clear_my_screen():
 
 def test_clearing_takes_his_drawings_away(tmp_path):
     actions = Actions(Memory(tmp_path), say=print, log=lambda _l: None)
-    actions.clear_drawings = lambda: 3
+    actions.clear_drawings = lambda last=False: 1 if last else 3
     assert actions.run("clear") == "Cleared 3 drawing(s) off your screen."
-    actions.clear_drawings = lambda: 0
+    assert actions.run("clear last") == "Cleared 1 drawing(s) off your screen."
+    actions.clear_drawings = lambda last=False: 0
     assert actions.run("clear") == "There's nothing of mine on your screen."
 
 

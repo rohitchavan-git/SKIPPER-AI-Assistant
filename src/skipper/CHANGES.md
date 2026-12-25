@@ -17,7 +17,8 @@ SKIPPER reads this after an update to tell you what's new (menu bar icon > Check
 - Circles, arrows and notes that stay on screen until you say "clear my screen".
 - "This one": the control under your pointer when you start talking.
 - Memory you can see and delete, Private mode, and secrets never remembered.
-- Reminders, calendar events, mail drafts you send yourself, today's agenda, and routines that run on their own.
+- Reminders, calendar events, mail drafts you send yourself, today's agenda, file renames with undo, and routines that run at a time or when an app opens.
 - Password fields and card, Aadhaar and PAN numbers painted out of screenshots before they leave your Mac.
 - Scam protection: no UPI PIN to receive money, no AnyDesk because a message said so, and the usual scripts named.
 - Settings > Tone: default, warm, brief or formal, honest in every one.
+- API keys in your Keychain (`skipper key set openai`), dates day first, and the pointer jumps with Reduce Motion on.

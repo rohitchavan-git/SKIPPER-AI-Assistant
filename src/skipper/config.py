@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import os
 import platform
+import subprocess
+import sys
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 
@@ -179,8 +181,47 @@ class Config:
 
     @staticmethod
     def api_key(vendor: str) -> str | None:
+        """The environment (or a .env file) first, then your login Keychain (`skipper key set <vendor>`, #18)."""
         env = KEY_ENV.get(vendor)
-        return os.environ.get(env) if env else None
+        if not env:
+            return None
+        return os.environ.get(env) or keychain_key(env)
+
+
+# API keys kept in your login Keychain (#18): typed by you into `security`'s own prompt, never in a file
+KEYCHAIN_SERVICE = "SKIPPER"
+SECURITY = "/usr/bin/security"
+_security = subprocess.run  # swapped out in tests: they never touch your Keychain
+_keychain: dict[str, str | None] = {}
+
+
+def keychain_key(env: str) -> str | None:
+    """The key saved under `env` (OPENAI_API_KEY, ...), read once per run; None if there isn't one."""
+    if sys.platform != "darwin":
+        return None
+    if env not in _keychain:
+        try:
+            r = _security([SECURITY, "find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", env, "-w"],
+                          capture_output=True, text=True, timeout=5)
+            _keychain[env] = (r.stdout.strip() or None) if r.returncode == 0 else None
+        except (OSError, subprocess.SubprocessError):
+            _keychain[env] = None
+    return _keychain[env]
+
+
+def keychain_set_command(env: str) -> list[str]:
+    """`security` asks for the key itself, in your Terminal (-w last), so it never passes through SKIPPER."""
+    return [SECURITY, "add-generic-password", "-U", "-s", KEYCHAIN_SERVICE, "-a", env, "-l", f"SKIPPER {env}", "-w"]
+
+
+def keychain_remove(env: str) -> bool:
+    _keychain.pop(env, None)
+    try:
+        r = _security([SECURITY, "delete-generic-password", "-s", KEYCHAIN_SERVICE, "-a", env],
+                      capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.returncode == 0
 
 
 def _coerce(name: str, raw: str, current):

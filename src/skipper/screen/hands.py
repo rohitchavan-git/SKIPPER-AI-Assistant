@@ -348,13 +348,14 @@ class MacHands:
 
     def _glide(self, x: float, y: float, kind: int, button: int = 0) -> None:
         x0, y0 = self.mac.cursor()
-        steps = max(1, int(self.glide_s / 0.012))
+        steps = glide_steps(self.glide_s, reduce_motion())
         for i in range(1, steps + 1):
             t = _ease(i / steps)
             px, py = x0 + (x - x0) * t, y0 + (y - y0) * t
             self.mac.post(self.mac.mouse_event(kind, px, py, button))
             self.last = (px, py)
-            time.sleep(self.glide_s / steps)
+            if steps > 1:
+                time.sleep(self.glide_s / steps)
 
     def move(self, x: float, y: float) -> None:
         self.busy = True
@@ -564,6 +565,21 @@ class RecordingHands:
 
     def paste_text(self, text):
         self.calls.append(("paste", text))
+
+
+def glide_steps(glide_s: float, reduce: bool) -> int:
+    """How many moves a glide takes: one jump with Reduce Motion on (Q16), else about one every 12 ms."""
+    return 1 if reduce else max(1, int(glide_s / 0.012))
+
+
+def reduce_motion() -> bool:
+    """System Settings > Accessibility > Display > Reduce motion."""
+    try:
+        from AppKit import NSWorkspace
+
+        return bool(NSWorkspace.sharedWorkspace().accessibilityDisplayShouldReduceMotion())
+    except Exception:
+        return False
 
 
 def create_hands(mouse_speed: str = "fast", pointer: str = "keep"):

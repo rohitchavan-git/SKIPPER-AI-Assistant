@@ -347,6 +347,30 @@ PHRASES: dict[str, dict[str, str]] = {
         "mr": "हे रूटीन जोडता आलं नाही: {why}.",
         "hinglish": "Ye routine add nahi ho paya: {why}.",
     },
+    "renamed": {
+        "en": "Renamed {old} to {new}.",
+        "hi": "{old} का नाम बदलकर {new} कर दिया।",
+        "mr": "{old} चं नाव बदलून {new} केलं.",
+        "hinglish": "{old} ka naam badal ke {new} kar diya.",
+    },
+    "rename_taken": {
+        "en": "There's already a file called {name} there, so I left both as they are.",
+        "hi": "वहाँ {name} नाम की फ़ाइल पहले से है, इसलिए मैंने दोनों को वैसे ही छोड़ दिया।",
+        "mr": "तिथे {name} नावाची फाइल आधीच आहे, म्हणून मी दोन्ही तशाच ठेवल्या.",
+        "hinglish": "Wahan {name} naam ki file pehle se hai, isliye maine dono ko waise hi chhod diya.",
+    },
+    "rename_refused": {
+        "en": "I don't rename {name}: I only rename your own files, not your main folders or system files.",
+        "hi": "मैं {name} का नाम नहीं बदलता: सिर्फ़ आपकी अपनी फ़ाइलें, मुख्य फ़ोल्डर या सिस्टम फ़ाइलें नहीं।",
+        "mr": "मी {name} चं नाव बदलत नाही: फक्त तुमच्या स्वतःच्या फाइल्स, मुख्य फोल्डर किंवा सिस्टम फाइल्स नाही.",
+        "hinglish": "Main {name} ka naam nahi badalta: sirf aapki apni files, main folders ya system files nahi.",
+    },
+    "rename_failed": {
+        "en": "I couldn't rename {name}.",
+        "hi": "{name} का नाम नहीं बदल पाया।",
+        "mr": "{name} चं नाव बदलता आलं नाही.",
+        "hinglish": "{name} ka naam nahi badal paya.",
+    },
     "on_it": {  # the brain is taking more than a moment (Q18)
         "en": "On it…",
         "hi": "कर रहा हूँ…",

@@ -35,6 +35,21 @@ class RoutineClock:
         self._go(r)
         return r.id
 
+    def app_opened(self, app: str) -> str:
+        """An app just opened: start (or ask about) the first routine waiting for it. Its id, or ""."""
+        if self.asking is not None or self.busy():
+            return ""  # another question is up, or he's working: it waits for the next time the app opens
+        waiting = self.routines.opened(app, self.now())
+        if not waiting:
+            return ""
+        r = waiting[0]
+        if r.ask:
+            self.asking, self.asked_at = r, self.now()
+            self.ask(r, lambda: self._go(r), lambda: self._pass(r))
+        else:
+            self._go(r)
+        return r.id
+
     def _go(self, r) -> None:
         self.asking = self.asked_at = None
         self.routines.ran(r.id, self.now())
