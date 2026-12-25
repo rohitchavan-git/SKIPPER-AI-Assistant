@@ -103,6 +103,16 @@ HABITS = (
 )
 
 
+SUGGEST_RULE = (  # help at the right moment (#16); SKIPPER shows it as a card once the whole task is over
+    "When you finish a task for them and one next step would clearly help (a reminder for the bill you just "
+    "downloaded, filing what you saved), end the reply with one line: >> suggest <one word: reminder, event, file, "
+    "note, draft, read or other> | <the request, as they would say it, in their language, under 12 words>. "
+    "At most one, and none for small talk, questions or when nothing obvious comes next. Never suggest paying, "
+    "buying, sending, posting, deleting, installing or anything with a password or code. Don't mention it in your "
+    "reply: SKIPPER shows it as a card they can take or leave."
+)
+
+
 def build_system_prompt(cfg: Config, facts: list[str], now: float | None = None, instructions: str = "",
                         heard: str = "", shown: bool = False) -> str:
     """`heard` is the language speech-to-text says they just spoke (an ISO code), if any. `shown`: he reads out
@@ -165,6 +175,8 @@ def build_system_prompt(cfg: Config, facts: list[str], now: float | None = None,
                      "SKIPPER says the exact result with its working. Don't write the number yourself.")
         parts.append("For shares, funds or crypto give facts and exact numbers, never advice on what to buy or "
                      "sell: you are not a financial adviser.")
+        if (getattr(cfg, "suggest", "some") or "some").lower() != "off":
+            parts.append(SUGGEST_RULE)
         parts.append("Use only these commands, one per line. Never claim you did something no command can do.")
     else:
         parts.append("You cannot act on the computer in this session; you can only talk.")

@@ -162,6 +162,7 @@ class Config:
     pauses: str = "wait"  # wait | answer: pause mid-sentence and he waits for the rest, or answers what he has (#14)
     spoken_replies: str = "short"  # short | all: with a voice, the panel shows the whole reply and he reads out
     #                                the first sentences, or everything (#14)
+    suggest: str = "some"  # off | some | often: a next step when a task ends, never while you're idle (#16)
     ring: str = "on"  # on | off: before each click, a ring on the control with what he'll do, for a moment (Q14)
     journal: str = "on"  # on | off: keep journal.jsonl in his folder, every step he takes, so you can ask
     #                      "what did you do today?" and "undo that" (journal.py). Never leaves your computer.

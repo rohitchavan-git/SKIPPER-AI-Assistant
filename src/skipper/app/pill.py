@@ -58,15 +58,19 @@ class Pill(NSObject):  # pragma: no cover - draws on screen; the logic is app/st
 
     @objc.python_method
     def show(self, line: str, buttons: tuple[str, ...], once: dict | None = None) -> None:
-        """`once`: actions for these buttons only, this time (a routine's Run and Not now)."""
+        """`once`: actions for these buttons only, this time (a routine's Run and Not now, a next step's Do it).
+        A card with them stays until it's answered or taken away: "Done" fading doesn't take it."""
         self.once = once or {}
+        if self.once and self._done_timer is not None:
+            self._done_timer.invalidate()
+            self._done_timer = None
         if not line:
             self.hide()
             return
         self.text = line
         text = label(line, 12, (235, 240, 255, 1.0))
         text.sizeToFit()
-        tw = min(420, text.frame().size.width)
+        tw = min(520, text.frame().size.width)  # a next step's whole request fits (suggest.MAX_LEN)
         bw = [max(64, 12 + 7 * len(b)) for b in buttons]
         width = 18 + tw + 10 + sum(bw) + 6 * len(buttons) + 10
         view = _Capsule.alloc().initWithFrame_(NSMakeRect(0, 0, width, H))

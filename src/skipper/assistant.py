@@ -42,6 +42,7 @@ from .reply import ReplyParser
 from .speech.tts import Speaker
 
 
+FINISHED = {"done", "ready for you"}  # a screen task that got there (a form filled in for you counts)
 ON_IT_S = 1.2  # no word from the brain after this long: "On it…" on screen (Q18)
 # Reading out only the start of a long reply (#14): two sentences, more if they're tiny ("On it, Boss."), fewer if
 # they're long. One short sentence left over is simply said: "the rest is in the panel" would take as long.
@@ -86,6 +87,8 @@ class Assistant:
         self.screen_mode = ""  # of the screen task starting now (guide, look, live, full...), for the panel
         self._agent = None
         self.last_request = ""  # what "do it again" repeats (#12)
+        self.next_step: tuple[str, str] | None = None  # the brain's ">> suggest" for this request (#16)
+        self._unfinished = False  # a screen task in this request didn't finish: no suggestion after it
         self.keyboard = None  # the panel's bar, when there is one (see screen/hands.py)
         self.panel = False  # the panel shows his replies, so a long one needn't all be read out (#14)
         self._aloud: list[str] | None = None  # sentences of this reply read out so far; None: read out everything
@@ -296,6 +299,7 @@ class Assistant:
         text = text.strip()
         if not text:
             return True
+        self.next_step, self._unfinished = None, False
         if instant.asks_again(text, self.cfg.wake_word):  # "do it again": the last request, once more (#12)
             lang = self.reply_lang(text, language)
             if not self.last_request:
@@ -340,6 +344,8 @@ class Assistant:
         finally:
             self.request_lang = ""
             self._said_now = None
+            if self._unfinished:
+                self.next_step = None  # it was offered for a task that didn't get done
 
     def reply_lang(self, text: str, language: str = "") -> str:
         """The language of his own sentences about this request: Settings > Reply language (English unless
@@ -521,10 +527,17 @@ class Assistant:
 
     def _run_line(self, line: str) -> str | None:
         verb, _, arg = " ".join(line.strip().removeprefix(">>").split()).partition(" ")
+        if verb.lower() == "suggest":  # kept for the card once the whole task is over (#16); never run here
+            if self.next_step is None:
+                from .suggest import parse
+
+                self.next_step = parse(arg)
+            return None
         if verb.lower() in {"look", "screen"}:
             if not self.cfg.actions:
                 return None
-            self.on_screen(arg, look=verb.lower() == "look")
+            if self.on_screen(arg, look=verb.lower() == "look") not in FINISHED:
+                self._unfinished = True
             return None
         result = self.actions.run(line)
         task, self.actions.needs_screen = self.actions.needs_screen, ""
@@ -532,7 +545,8 @@ class Assistant:
             # macOS has no command for it (Do Not Disturb without your shortcut): he does it on screen (#5)
             if result:
                 self.say(result)
-            self.on_screen(task)
+            if self.on_screen(task) not in FINISHED:
+                self._unfinished = True
             return None
         return result
 

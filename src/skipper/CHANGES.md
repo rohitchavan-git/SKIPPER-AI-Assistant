@@ -24,3 +24,4 @@ SKIPPER reads this after an update to tell you what's new (menu bar icon > Check
 - API keys in your Keychain (`skipper key set openai`), dates day first, and the pointer jumps with Reduce Motion on.
 - A patient voice: pause in the middle of a sentence and he waits for the rest (Settings > Your pauses). With spoken replies he says the answer, the panel shows the rest, and "read the rest" reads it out (Settings > Long replies aloud).
 - "Do it again", an end-of-day recap and tomorrow's agenda, routines when a file lands in a folder, Settings > Narration and Text size, and Aadhaar numbers kept masked.
+- A next step when a task ends, on a card with Do it, Not now and Never for this, never while you're idle; Settings > Suggestions from Quiet to Chatty.
