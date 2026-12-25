@@ -8,12 +8,12 @@ import textwrap
 import httpx
 import pytest
 
-from friday.config import Config
-from friday.providers import create_provider
-from friday.providers.base import ProviderError, parse_json_object
-from friday.providers.chatgpt import ChatGPTProvider, codex_signed_in, render_conversation
-from friday.providers.openai_compat import DEFAULT_OPENAI_MODEL, OpenAICompatProvider
-from friday.screen.agent import STEP_SCHEMA
+from skipper.config import Config
+from skipper.providers import create_provider
+from skipper.providers.base import ProviderError, parse_json_object
+from skipper.providers.chatgpt import ChatGPTProvider, codex_signed_in, render_conversation
+from skipper.providers.openai_compat import DEFAULT_OPENAI_MODEL, OpenAICompatProvider
+from skipper.screen.agent import STEP_SCHEMA
 
 FAKE_CODEX = textwrap.dedent('''\
     """Stands in for the Codex CLI: records how it was called, answers like `codex exec --json`."""
@@ -23,6 +23,13 @@ FAKE_CODEX = textwrap.dedent('''\
     mode = os.environ.get("FAKE_CODEX_MODE", "ok")
     if args[:2] == ["login", "status"]:
         sys.exit(0 if mode != "signed-out" else 1)
+    if args == ["exec", "--help"]:  # what this Codex supports ("old": none of the lockdown)
+        print("" if mode == "old" else "--ignore-user-config  --ignore-rules  --no-subagents  --disable <FEATURE>")
+        sys.exit(0)
+    if args == ["features", "list"]:
+        print("" if mode == "old" else "shell_tool  stable  true\\nunified_exec  stable  true\\nview_image  stable  true\\n"
+              "browser_use  stable  true\\nplugins  stable  true\\napply_patch_freeform  removed  false")
+        sys.exit(0)
     prompt = sys.stdin.read()
     image = next((a.split("=", 1)[1] for a in args if a.startswith("--image=")), None)
     with open(log, "w") as f:
@@ -59,7 +66,7 @@ def codex(tmp_path, monkeypatch):
     exe.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n')
     exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
     log = tmp_path / "codex-call.json"
-    monkeypatch.setenv("FRIDAY_CODEX", str(exe))
+    monkeypatch.setenv("SKIPPER_CODEX", str(exe))
     monkeypatch.setenv("FAKE_CODEX_LOG", str(log))
     monkeypatch.setenv("OPENAI_API_KEY", "sk-should-not-reach-codex")
 
@@ -71,7 +78,7 @@ def codex(tmp_path, monkeypatch):
 
 def test_chat_goes_through_codex_on_the_chatgpt_plan(tmp_path, codex):
     p = ChatGPTProvider(home=tmp_path)
-    reply = "".join(p.stream("You are Friday.", [{"role": "user", "content": "open safari"}]))
+    reply = "".join(p.stream("You are Rohit.", [{"role": "user", "content": "open safari"}]))
     assert reply == "Good evening, Boss. Opening Safari.\n>> open_app Safari"
     call = codex()
     assert call["args"][:2] == ["exec", "--json"]
@@ -81,7 +88,27 @@ def test_chat_goes_through_codex_on_the_chatgpt_plan(tmp_path, codex):
     assert not call["openai_key_seen"]  # always the plan sign-in, never an API key
     assert os.path.realpath(call["cwd"]) == os.path.realpath(tmp_path / "codex-work")
     assert call["args"][call["args"].index("-C") + 1] == str(tmp_path / "codex-work")
-    assert "You are Friday." in call["prompt"] and "User: open safari" in call["prompt"]
+    assert "You are Rohit." in call["prompt"] and "User: open safari" in call["prompt"]
+
+
+def test_chatgpt_can_only_answer(tmp_path, codex):
+    """F9: no config or rules of yours (so no MCP servers or plugins), no shell, browser, plugins or image files."""
+    p = ChatGPTProvider(home=tmp_path)
+    "".join(p.stream("s", [{"role": "user", "content": "hi"}]))
+    args = codex()["args"]
+    assert {"--ignore-user-config", "--ignore-rules", "--no-subagents"} <= set(args)
+    off = [args[i + 1] for i, a in enumerate(args) if a == "--disable"]
+    assert off == ["shell_tool", "unified_exec", "plugins", "browser_use", "view_image"]  # the ones this Codex has
+    assert "read-only" in args
+
+
+def test_an_old_codex_still_works_and_the_doctor_says_so(tmp_path, codex, monkeypatch):
+    from skipper.providers.chatgpt import find_codex, locked_down, lockdown_args
+
+    monkeypatch.setenv("FAKE_CODEX_MODE", "old")
+    p = ChatGPTProvider(home=tmp_path)
+    assert "".join(p.stream("s", [{"role": "user", "content": "hi"}])).startswith("Good evening")
+    assert "--disable" not in codex()["args"] and not locked_down(lockdown_args(find_codex()))
 
 
 def test_a_screen_step_attaches_the_screenshot_and_the_schema(tmp_path, codex):
@@ -112,7 +139,7 @@ def test_signed_in(codex):
 
 
 def test_missing_codex_says_how_to_install(tmp_path, monkeypatch):
-    monkeypatch.setenv("FRIDAY_CODEX", str(tmp_path / "no-such-codex"))
+    monkeypatch.setenv("SKIPPER_CODEX", str(tmp_path / "no-such-codex"))
     with pytest.raises(ProviderError, match="codex login"):
         ChatGPTProvider(home=tmp_path)
 
@@ -179,7 +206,7 @@ def test_parse_json_object_tolerates_fences_and_rejects_junk():
 
 
 def test_demo_brain_only_ever_points():
-    from friday.providers.demo import DemoProvider
+    from skipper.providers.demo import DemoProvider
 
     out = DemoProvider().step("s", "The attached screenshot is 1229x768 pixels.", b"", "image/jpeg", STEP_SCHEMA)
     assert [a["do"] for a in out["actions"]] == ["point"] and out["status"] == "done"

@@ -2,13 +2,13 @@ import time
 
 import pytest
 
-from friday.instant import match
+from skipper.instant import match
 
 NOON = time.mktime((2026, 12, 22, 12, 5, 0, 0, 0, -1))
 
 
 def test_time_and_date_without_a_model():
-    assert match("Friday, what time is it?", now=NOON).reply == "It's 12:05 PM, Boss."
+    assert match("Rohit, what time is it?", now=NOON).reply == "It's 12:05 PM, Boss."
     assert match("what's the date", now=NOON).reply == "It's Tuesday, the 22nd of December."
 
 
@@ -16,7 +16,7 @@ def test_time_and_date_without_a_model():
     "text,action",
     [
         ("open safari", "open_app Safari"),
-        ("Hey Friday, launch the spotify app please", "open_app Spotify"),
+        ("Hey Rohit, launch the spotify app please", "open_app Spotify"),
         ("open youtube.com", "open_app youtube.com"),
         ("volume 40", "volume 40"),
         ("set the volume to 75 percent", "volume 75"),
@@ -57,5 +57,5 @@ def test_complex_requests_go_to_the_model(text):
 
 def test_stop_and_exit():
     assert match("stop").stop
-    assert match("Friday, never mind").stop
+    assert match("Rohit, never mind").stop
     assert match("goodbye").exit

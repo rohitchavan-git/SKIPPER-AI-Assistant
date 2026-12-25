@@ -1,6 +1,6 @@
 # Check of the triage of the 23 Dec 2026 review
 
-From the "FRIDAY review" session. I checked against commit 2f407de: `docs/reviews/2026-12-23/TRIAGE.md`, `docs/DEVELOPMENT_PLAN.md` (the wave version), the rebuilt packet, the code, and probes run from Python.
+From the "SKIPPER review" session. I checked against commit 2f407de: `docs/reviews/2026-12-23/TRIAGE.md`, `docs/DEVELOPMENT_PLAN.md` (the wave version), the rebuilt packet, the code, and probes run from Python.
 
 - **Tests:** 551 pass.
 - **Marks:** seen (code), seen (test), seen (packet) (the plan, the README or a picture) or guess.
@@ -40,7 +40,7 @@ From the "FRIDAY review" session. I checked against commit 2f407de: `docs/review
 | R12 | #16a | yes | | seen (packet) |
 | R13 | F3 | yes | | seen (code) |
 | R14 | outdated | yes | The build-order sentence puts #18 before anything that runs in the background, and #8 has the never-capture list. Nit: Wave 2's table lists #16 and #17 before #18. Number them in build order. | seen (packet) |
-| C1 | fixed | yes | "Where FRIDAY stands" now says six items were re-run and ChatGPT's three money rows were not. | seen (packet) |
+| C1 | fixed | yes | "Where SKIPPER stands" now says six items were re-run and ChatGPT's three money rows were not. | seen (packet) |
 | C2 | F10 | yes | | seen (packet) |
 | C3 | outdated | yes | 0.12.0 is committed. | seen (code) |
 | C4 | outdated → F1 | yes | The signed app is #6 in Wave 1. | seen (packet) |

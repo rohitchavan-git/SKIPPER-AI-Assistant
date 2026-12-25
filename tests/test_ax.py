@@ -5,8 +5,8 @@ import pytest
 from test_agent import act, make, step
 from test_full_access import full
 
-from friday.screen.ax import Element, find_target
-from friday.screen.safety import button_risk
+from skipper.screen.ax import Element, find_target
+from skipper.screen.safety import button_risk
 
 
 class FakeAX:
@@ -46,7 +46,7 @@ def test_a_row_in_a_list_isnt_pressed_but_its_label_is_known():
     assert target is text and not target.pressable and target.describe() == 'the "Inbox" text'
 
 
-def test_fridays_own_panel_and_empty_space_are_nothing():
+def test_skippers_own_panel_and_empty_space_are_nothing():
     assert find_target(FakeAX({(1, 1): el("AXButton", "Stop", pid=7)}), 1, 1, own_pid=7) is None
     assert find_target(FakeAX({}), 1, 1, own_pid=7) is None
 
@@ -60,11 +60,11 @@ def test_fields_are_described_but_never_read():
 
 
 @pytest.mark.parametrize("label,what", [
-    ("Send", ("send or post it", True)), ("Reply All", ("send or post it", True)), ("Post", ("send or post it", True)),
+    ("Send", ("send or post it", False)), ("Reply All", ("send or post it", False)), ("Post", ("send or post it", False)),
     ("Move to Trash", ("delete or remove it", True)), ("Delete", ("delete or remove it", True)),
     ("Delete Immediately", ("delete it for good", False)), ("Empty Trash", ("delete it for good", False)),
-    ("Shut Down", ("end everything you have open", False)), ("भेजें", ("send or post it", True)),
-    ("पाठवा", ("send or post it", True)), ("हटाएँ", ("delete or remove it", True)),
+    ("Shut Down", ("end everything you have open", False)), ("भेजें", ("send or post it", False)),
+    ("पाठवा", ("send or post it", False)), ("हटाएँ", ("delete or remove it", True)),
     ("Save", None), ("Open", None), ("Sending options", None), ("", None),
 ])
 def test_button_risk(label, what):
@@ -88,7 +88,7 @@ def test_a_click_on_a_button_is_a_press_and_the_pointer_stays(tmp_path):
     board(agent, {(100, 100): el("AXButton", "Open")})
     assert agent.run("open it") == "done"
     assert agent.hands.calls == [("press", "Open")] and agent.hands.position() == (10, 10)  # where it started
-    assert any('on the "Open" button (without moving your pointer)' in line for line in logged)
+    assert "✓ Clicked “Open”" in logged  # a plain checklist line, not "click at 100,100 on …"
     assert 'the "Open" button (pressed it through Accessibility)' in brain.calls[1]["prompt"]
     assert [p[2] for p in agent.overlay.points] == ["flash"]  # a ring shows where, since the pointer didn't move
 
@@ -114,7 +114,7 @@ def test_send_asks_first_when_the_model_forgot(tmp_path):
                                                control="live", answers=[False])
     board(agent, {(9, 9): el("AXButton", "Send")})
     assert agent.run("send it") == "declined"
-    assert asked == ['Clicking "Send" will send or post it. Go ahead?']
+    assert asked == ['Clicking "Send" will send or post it. Go ahead? That can\'t be taken back.']
     assert agent.hands.calls == []  # not the click, and not the rest of the step
 
 
@@ -123,18 +123,27 @@ def test_an_approved_step_doesnt_ask_twice(tmp_path):
                                           step("", status="done")], control="live", answers=[True])
     board(agent, {(9, 9): el("AXButton", "Send")})
     agent.run("send it")
-    assert asked == ["Send it to Mom?"] and agent.hands.calls == [("press", "Send")]
+    # the brain's own question says it can't be taken back, so only the Yes button answers it (#1)
+    assert asked == ["Send it to Mom? That can't be taken back."] and agent.hands.calls == [("press", "Send")]
 
 
-def test_full_access_sends_without_asking_but_asks_to_pay_and_to_delete_for_good(tmp_path):
-    agent, brain, said, logged, asked, _ = full(tmp_path, [step("", [act("click", 1, 1)]), step("", status="done")])
-    agent.hands.front = "Notes"  # nothing someone else wrote has been on screen
+def test_full_access_asks_before_sending_paying_and_deleting_for_good(tmp_path):
+    # #1: sending can't be taken back, so Full access asks even when he has read nothing someone else wrote
+    agent, brain, said, logged, asked, _ = full(tmp_path, [step("", [act("click", 1, 1)]), step("", status="done")],
+                                                answers=[True])
+    agent.hands.front = "Notes"
     board(agent, {(1, 1): el("AXButton", "Send")})
     agent.run("send it")
-    assert asked == [] and agent.hands.calls == [("press", "Send")]
-    assert any('Full access: clicking the "Send" button without asking' in line for line in logged)
+    assert asked == ['Clicking "Send" will send or post it. Go ahead? That can\'t be taken back.']
+    assert agent.hands.calls == [("press", "Send")]
+    assert any("Full access still asks before this" in line for line in logged)
+    agent, *_, asked, _ = full(tmp_path, [step("", [act("click", 1, 1)]), step("", status="done")])
+    board(agent, {(1, 1): el("AXButton", "Move to Trash")})
+    agent.run("trash it")
+    assert asked == [] and agent.hands.calls == [("press", "Move to Trash")]  # the Trash gives it back
     for label, question in [("Place order", 'Click "Place order"? It spends money.'),
-                            ("Empty Trash", 'Clicking "Empty Trash" will delete it for good. Go ahead?')]:
+                            ("Empty Trash", 'Clicking "Empty Trash" will delete it for good. Go ahead? '
+                                            "That can't be taken back.")]:
         agent, *_, asked, _ = full(tmp_path, [step("", [act("click", 1, 1)])], answers=[False])
         board(agent, {(1, 1): el("AXButton", label)})
         assert agent.run("do it") == "declined"
@@ -143,9 +152,10 @@ def test_full_access_sends_without_asking_but_asks_to_pay_and_to_delete_for_good
 
 def test_the_question_is_in_her_language(tmp_path):
     agent, *_, asked, _ = make(tmp_path, [step("", [act("click", 1, 1)])], control="live", answers=[False])
+    agent.cfg.reply_language = "same"  # Reply language: same as you speak
     board(agent, {(1, 1): el("AXButton", "Send")})
     agent.run("Mom ko email bhej do")
-    assert asked == ['"Send" pe click karun? (send or post it)']
+    assert asked == ['"Send" pe click karun? (yeh send ya post ho jayega) Yeh wapas nahi ho sakta.']  # no English
 
 
 def test_a_real_click_doesnt_flash(tmp_path):
@@ -155,7 +165,7 @@ def test_a_real_click_doesnt_flash(tmp_path):
 
 
 def test_front_pid_reads_lsappinfo(monkeypatch):
-    from friday.screen import macos
+    from skipper.screen import macos
 
     out = {("lsappinfo", "front"): "ASN:0x0-0x55d55d:\n",
            ("lsappinfo", "info", "-only", "pid", "ASN:0x0-0x55d55d:"):

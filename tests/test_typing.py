@@ -1,5 +1,5 @@
-"""Typing to her while she works: your keyboard stays in her bar, her keys go straight to the app she
-works in, and what you type stops her, answers her, redirects her or joins her task."""
+"""Typing to him while he works: your keyboard stays in his bar, his keys go straight to the app he
+works in, and what you type stops him, answers him, redirects him or joins his task."""
 
 import io
 import os
@@ -10,14 +10,14 @@ import pytest
 from test_agent import act, make, step
 from test_app import FakeSpeaker, FakeView
 
-from friday.app.controller import Controller
-from friday.assistant import Assistant
-from friday.config import Config
-from friday.console import Console
-from friday.memory import Memory
-from friday.screen.hands import MacHands, RecordingHands, system_shortcut
+from skipper.app.controller import Controller
+from skipper.assistant import Assistant
+from skipper.config import Config
+from skipper.console import Console
+from skipper.memory import Memory
+from skipper.screen.hands import MacHands, RecordingHands, system_shortcut
 
-# ---- her hands: where her keys go ------------------------------------------------------------------
+# ---- his hands: where his keys go ------------------------------------------------------------------
 
 
 class FakeMac:
@@ -100,7 +100,7 @@ def test_a_shortcut_only_macos_answers_gives_the_keyboard_back_first():
     assert bar.calls == ["give back"] and where(h) == {"all"}
 
 
-def test_never_to_friday_itself():
+def test_never_to_skipper_itself():
     h = hands(Bar(), front=os.getpid())
     h.type_text("a")
     assert where(h) == {"all"}
@@ -129,10 +129,10 @@ def test_which_shortcuts_only_macos_answers(combo, system):
     assert system_shortcut(combo) is system
 
 
-# ---- the agent: what you typed joins her task ------------------------------------------------------------
+# ---- the agent: what you typed joins his task ------------------------------------------------------------
 
 def typing_at(agent, brain, call, text):
-    """You type `text` while she thinks about step `call`."""
+    """You type `text` while he thinks about step `call`."""
     plain = brain.step
 
     def thinking(*a):
@@ -174,14 +174,14 @@ def test_typing_when_shes_not_working_is_turned_down(tmp_path):
 
 def test_the_assistant_hands_her_the_bar(tmp_path):
     a = Assistant(Config(home=tmp_path, dry_run=True, control="live"), None, FakeSpeaker(), Memory(tmp_path),
-                  Console("Friday", stream=io.StringIO()))
+                  Console("Skipper", stream=io.StringIO()))
     bar = Bar()
     a.keyboard = bar
     assert isinstance(a.screen_agent().hands, RecordingHands) and a.screen_agent().hands.keyboard is bar
     assert not a.tell_screen("hello")  # not working on screen now
 
 
-# ---- the panel: what you type while she works ---------------------------------------------------------------
+# ---- the panel: what you type while he works ---------------------------------------------------------------
 
 class WorkingAssistant:
     """"screen ..." works on screen until `gate`; "screen ask ..." asks first; else answers at once."""
@@ -217,6 +217,20 @@ class WorkingAssistant:
     def stop_screen(self, reason="", quietly=False):
         self.stopped.append(quietly)
         self.gate.set()
+
+    def pause_screen(self, reason="you asked me to wait"):
+        if not self.acting:
+            return False
+        self.paused = getattr(self, "paused", 0) + 1
+        self.on_turn("yours", 0)
+        return True
+
+    def carry_on_screen(self):
+        if not self.acting:
+            return False
+        self.carried = getattr(self, "carried", 0) + 1
+        self.on_turn("back", 0)
+        return True
 
 
 class BarView(FakeView):
@@ -264,6 +278,7 @@ def test_what_you_type_joins_the_task_she_is_doing(tmp_path):
 
 def test_in_hinglish_she_answers_in_hinglish(tmp_path):
     c, view, made, gate = working(tmp_path)
+    c.cfg.reply_language = "same"  # Reply language: same as you speak
     c.submit("screen make a grocery note")
     until(lambda: c.state == "acting")
     c.submit("butter bhi add karo")
@@ -286,7 +301,7 @@ def test_typing_her_name_and_a_task_is_a_new_task_instead(tmp_path):
     c, view, made, gate = working(tmp_path)
     c.submit("screen make a grocery note")
     until(lambda: c.state == "acting")
-    c.submit("Friday, open Safari instead")
+    c.submit("Rohit, open Safari instead")
     c.wait(2)
     assert made[0].stopped == [True]  # stopped quietly: the new task follows
     assert [h[0] for h in made[0].handled] == ["screen make a grocery note", "open Safari instead"]
@@ -312,14 +327,47 @@ def test_typing_yes_doesnt_spend_money(tmp_path):
     assert made[0].answers == [False]
 
 
-def test_something_else_while_she_asks_is_a_no_and_comes_next(tmp_path):
+def test_something_else_while_she_asks_is_a_no_and_joins_the_task(tmp_path):
+    """"No, the red one": a no to this click, and he reads what to do instead before his next step (F8)."""
     c, view, made, gate = working(tmp_path)
+    c.submit("screen ask Click the blue one?")
+    until(lambda: view.asked.is_set())
+    c.submit("no, the red one")
+    c.wait(2)
+    assert made[0].answers == [False] and made[0].told == ["no, the red one"]
+    assert [h[0] for h in made[0].handled] == ["screen ask Click the blue one?"]  # not a new request
+    assert ("note", "Added to what I'm doing: no, the red one") in view.calls
+
+
+def test_something_else_while_she_asks_outside_screen_work_comes_next(tmp_path):
+    c, view, made, gate = working(tmp_path)
+    made_assistant = c.assistant()
+    made_assistant.tell_screen = lambda text: False  # a question that isn't about screen work
     c.submit("screen ask Send the email?")
     until(lambda: view.asked.is_set())
     c.submit("change the subject to Hello first")
     c.wait(2)
     assert made[0].answers == [False]
     assert [h[0] for h in made[0].handled][-1] == "change the subject to Hello first"
+
+
+def test_a_plain_no_is_only_a_no(tmp_path):
+    c, view, made, gate = working(tmp_path)
+    c.submit("screen ask Click the blue one?")
+    until(lambda: view.asked.is_set())
+    c.submit("no thanks")
+    c.wait(2)
+    assert made[0].answers == [False] and made[0].told == []
+
+
+def test_esc_while_she_asks_is_no_and_only_then(tmp_path):
+    c, view, made, gate = working(tmp_path)
+    c.esc_while_asking()  # nothing asked: nothing answered
+    c.submit("screen ask Delete the file?")
+    until(lambda: view.asked.is_set())
+    c.esc_while_asking()
+    c.wait(2)
+    assert made[0].answers == [False]
 
 
 def test_what_she_had_no_time_to_read_comes_next(tmp_path):
@@ -349,3 +397,37 @@ def test_the_panel_hands_her_its_bar(tmp_path):
     c2.submit("hello")
     c2.wait(2)
     assert made2[0].keyboard is None
+
+
+def test_typing_wait_pauses_him_and_carry_on_or_return_goes_on(tmp_path):
+    """F7 / review N1: "wait" pauses (Your turn); "carry on", or Return on an empty field, carries on."""
+    c, view, made, gate = working(tmp_path)
+    c.submit("screen make a grocery note")
+    until(lambda: c.state == "acting")
+    c.submit("ruko")
+    assert made[0].paused == 1 and c.state == "paused" and made[0].stopped == []
+    c.submit("aage karo")
+    assert made[0].carried == 1 and c.state == "acting"
+    c.submit("wait")
+    assert c.typed_while_busy("") and made[0].carried == 2  # Return on an empty field
+    c.submit("hold on")
+    c.submit("use the second account")  # what to change: he reads it, and goes on
+    assert made[0].told == ["use the second account"] and made[0].carried == 3
+    c.submit("stop")
+    gate.set()
+    c.wait(2)
+    assert ("note", "Stopped.") in view.calls  # "stop" still ends the task
+
+
+def test_the_countdown_shows_in_the_panel(tmp_path):
+    c, view, made, gate = working(tmp_path)
+    c.submit("screen make a grocery note")
+    until(lambda: c.state == "acting")
+    c._on_turn("waiting")
+    assert c.state == "paused"
+    c._on_turn("counting", 3)
+    assert ("progress", "⏱ Carrying on in 3… move the mouse to keep the computer") in view.calls
+    c._on_turn("back")
+    assert c.state == "acting" and ("progress", "") in view.calls
+    gate.set()
+    c.wait(2)

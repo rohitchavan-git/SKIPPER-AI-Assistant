@@ -11,14 +11,14 @@ import pytest
 from test_app import FakeView
 from test_assistant import RecordingSpeaker, ScriptedProvider
 
-from friday.app.controller import Controller
-from friday.assistant import Assistant
-from friday.config import Config
-from friday.console import Console
-from friday.memory import Memory
-from friday.opening import find_opening
-from friday.speech.live import LiveTranscriber
-from friday.speech.vad import EnergyVAD
+from skipper.app.controller import Controller
+from skipper.assistant import Assistant
+from skipper.config import Config
+from skipper.console import Console
+from skipper.memory import Memory
+from skipper.opening import find_opening
+from skipper.speech.live import LiveTranscriber
+from skipper.speech.vad import EnergyVAD
 
 RATE = 16000
 FRAME = 480  # 30 ms
@@ -146,22 +146,22 @@ APPS = {"notes": "Notes", "safari": "Safari", "googlechrome": "Google Chrome", "
 
 
 @pytest.mark.parametrize("text,complete,app,rest", [
-    ("Friday, open Notes, and start a new note called Groceries with Milk, Eggs and Bread.", True,
+    ("Rohit, open Notes, and start a new note called Groceries with Milk, Eggs and Bread.", True,
      "Notes", "start a new note called Groceries with Milk, Eggs and Bread"),
-    ("Friday, open Notes, and start.", False, "Notes", "start"),
+    ("Rohit, open Notes, and start.", False, "Notes", "start"),
     ("open Notes", True, "Notes", ""),
     ("Open the Notes app and type hello", True, "Notes", "type hello"),
     ("please open up Safari, then search for flights", True, "Safari", "search for flights"),
     ("Open Google Chrome and go to youtube", True, "Google Chrome", "go to youtube"),
     ("open chrome", True, "Google Chrome", ""),
     ("open settings and turn on dark mode", True, "System Settings", "turn on dark mode"),
-    ("Friday, Notes, खोलो, और grocery नाम का नया note बनाओ.", True, "Notes", "grocery नाम का नया note बनाओ"),
+    ("Rohit, Notes, खोलो, और grocery नाम का नया note बनाओ.", True, "Notes", "grocery नाम का नया note बनाओ"),
     ("नोट्स खोलो और नया नोट बनाओ", True, "Notes", "नया नोट बनाओ"),
-    ("Friday, Notes, खोलो,", False, "Notes", ""),  # the verb came after the name: it's whole
+    ("Rohit, Notes, खोलो,", False, "Notes", ""),  # the verb came after the name: it's whole
     ("Safari खोलो और गोवा की फ्लाइट्स ढूंढो।", True, "Safari", "गोवा की फ्लाइट्स ढूंढो"),
     ("WhatsApp kholo aur Mom ko message bhejo", True, "WhatsApp", "Mom ko message bhejo"),
     ("Calculator kholo.", True, "Calculator", ""),
-    ("Friday, Safari, खूलो.", True, "Safari", ""),  # how Whisper wrote "Safari kholo" said by an Indian voice
+    ("Rohit, Safari, खूलो.", True, "Safari", ""),  # how Whisper wrote "Safari kholo" said by an Indian voice
     ("Notes उघडा आणि नवीन नोट बनवा", True, "Notes", "नवीन नोट बनवा"),
     ("Notes उघडून नवीन नोट बनव", True, "Notes", "नवीन नोट बनव"),
     ("WhatsApp khol ke Mom ko call karo", True, "WhatsApp", "Mom ko call karo"),
@@ -192,7 +192,7 @@ def assistant(tmp_path, reply="Sure.", **cfg):
     provider = ScriptedProvider(reply)
     buf = io.StringIO()
     a = Assistant(Config(home=tmp_path, dry_run=True, **cfg), provider, RecordingSpeaker(), Memory(tmp_path),
-                  Console("Friday", stream=buf))
+                  Console("Skipper", stream=buf))
     a.buf = buf
     a.apps = APPS
     a.screen_tasks = []
@@ -206,12 +206,12 @@ def printed(a):
 
 def test_open_and_more_goes_straight_to_the_screen(tmp_path):
     a, provider = assistant(tmp_path, control="live")
-    assert a.handle("Friday, open Notes and start a new note called Groceries")
+    assert a.handle("Rohit, open Notes and start a new note called Groceries")
     assert provider.calls == []  # no model call just to decide
-    assert a.screen_tasks == ["Friday, open Notes and start a new note called Groceries"]
+    assert a.screen_tasks == ["Rohit, open Notes and start a new note called Groceries"]
     assert a.speaker.said == ["Opening Notes."]
     assert "would run: open_app Notes" in printed(a)
-    assert a.history[-1]["content"].endswith(">> screen Friday, open Notes and start a new note called Groceries")
+    assert a.history[-1]["content"].endswith(">> screen Rohit, open Notes and start a new note called Groceries")
 
 
 def test_an_app_opened_while_you_talked_isnt_opened_again(tmp_path):
@@ -221,16 +221,16 @@ def test_an_app_opened_while_you_talked_isnt_opened_again(tmp_path):
 
 
 def test_just_opening_needs_no_model_and_no_screen(tmp_path):
-    a, provider = assistant(tmp_path, control="live")
+    a, provider = assistant(tmp_path, control="live", reply_language="same")
     a.handle("Notes उघडा", language="mr")
     assert provider.calls == [] and a.screen_tasks == []
     assert a.speaker.said == ["Notes उघडत आहे."]
 
 
 def test_her_answer_is_in_your_language(tmp_path):
-    a, _ = assistant(tmp_path, control="live")
+    a, _ = assistant(tmp_path, control="live", reply_language="same")
     a.handle("WhatsApp kholo aur Mom ko message bhejo", language="hinglish")
-    assert a.speaker.said == ["WhatsApp khol rahi hoon."] and len(a.screen_tasks) == 1
+    assert a.speaker.said == ["WhatsApp khol raha hoon."] and len(a.screen_tasks) == 1
 
 
 def test_without_the_screen_the_model_decides_the_rest(tmp_path):
@@ -279,7 +279,7 @@ class TalkingMic:
             return None
         self._said = True
         if self.on_so_far is not None:
-            self.on_so_far(b"\x00\x00" * RATE * 2, 1500.0, True)  # "Friday, open Notes," then a pause
+            self.on_so_far(b"\x00\x00" * RATE * 2, 1500.0, True)  # "Rohit, open Notes," then a pause
             time.sleep(0.3)  # you go on talking
         return b"\x00\x00" * RATE * 4  # the whole sentence
 
@@ -294,7 +294,7 @@ class ScriptSTT:
     def transcribe(self, pcm, rate):
         s = len(pcm) / 2 / rate
         self.read.append(s)
-        return "Friday, open Notes," if s < 3 else "Friday, open Notes and start a new note called Groceries."
+        return "Rohit, open Notes," if s < 3 else "Rohit, open Notes and start a new note called Groceries."
 
 
 class HearingView(FakeView):
@@ -325,7 +325,7 @@ def test_the_app_opens_while_you_are_still_talking(tmp_path):
     c, view, made, stt, logged = panel(tmp_path)
     assert c.listen()
     c.wait(3)
-    assert ("hearing", "open Notes") in view.calls  # your words, as you spoke (her name taken off)
+    assert ("hearing", "open Notes") in view.calls  # your words, as you spoke (his name taken off)
     assert any(line.startswith("opening Notes while you talk") for line in logged)
     assert ("note", "Opened Notes while you were talking") in view.calls
     a = made[0]

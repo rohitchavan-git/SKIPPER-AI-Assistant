@@ -1,0 +1,465 @@
+"""One request, start to finish: instant answer or model, spoken as it streams.
+
+    text ──► "open <app> and ..." ──► open it, then straight to the screen agent (no model call to decide)
+               │ no
+               ▼
+             "undo that", "what did you do today?" ──► the journal (journal.py), when it can answer
+               │ no
+               ▼
+             instant grammar ──match──► reply + commands (no model, ~1 ms)
+               │ no match
+               ▼
+             model stream ──► ReplyParser ──► "say" sentences ──► Speaker (voice starts after sentence one)
+                                         └──► "act" lines ──► gate ──► run ──► (result is spoken)
+                                                   └── look / screen ──► screen agent (see screen/agent.py)
+"""
+
+from __future__ import annotations
+
+import random
+import threading
+import time
+from typing import Callable
+
+from . import instant
+from .actions import Actions
+from .config import Config
+from .console import Console
+from .selection import (
+    for_the_brain,
+    pointer_for_the_brain,
+    read_selection,
+    refers_to_pointer,
+    refers_to_selection,
+)
+from .journal import Journal, journal_on, screen_why
+from .languages import answer_language, fit_title, guess_language, phrase
+from .memory import Memory
+from .persona import build_system_prompt
+from .providers import Provider, ProviderError
+from .reply import ReplyParser
+from .speech.tts import Speaker
+
+
+ON_IT_S = 1.2  # no word from the brain after this long: "On it…" on screen (Q18)
+_CANT = {"cant_undo_app", "cant_undo_web", "cant_undo_nothing", "cant_undo_gone", "cant_undo_failed", "cant_undo_taken",
+         "cant_undo_draft"}
+
+
+class Assistant:
+    def __init__(self, cfg: Config, provider: Provider, speaker: Speaker, memory: Memory, out: Console) -> None:
+        self.cfg = cfg
+        self.provider = provider
+        self.speaker = speaker
+        self.memory = memory
+        self.out = out
+        self.actions = Actions(
+            memory,
+            say=self._say_later,
+            log=out.act,
+            title=cfg.title,
+            enabled=cfg.actions,
+            dry_run=cfg.dry_run,
+        )
+        # Every step he takes, and how to take it back (journal.py); Settings: SKIPPER_JOURNAL=off
+        self.journal = Journal(cfg.home) if journal_on(cfg) else None
+        self.actions.journal = self.journal
+        from .keep import Keep
+
+        self.keep = Keep(cfg.home)  # what he moved to the Trash, copies before changes, drafts (#7)
+        self.actions.keep = self.keep
+        self.actions.clear_drawings = self._clear_drawings  # "clear my screen" (Q15)
+        self.actions.private_mode = self.private  # Settings > Private (#12)
+        self.history: list[dict] = []
+        # Asked before risky screen actions; the command line replaces it. Default: no.
+        self.confirm: Callable[[str], bool] = lambda question: False
+        # The panel's Yes or No, for a click on the card at the button (Q11); None in a terminal.
+        self.answer: Callable[[bool], None] | None = None
+        # Told when the screen agent starts (True) and ends (False): the panel steps out of the way.
+        self.on_screen_change: Callable[[bool], None] | None = None
+        self.on_turn: Callable[[str, int], None] | None = None  # you took over: whose turn it is (the panel)
+        self.screen_mode = ""  # of the screen task starting now (guide, look, live, full...), for the panel
+        self._agent = None
+        self.keyboard = None  # the panel's bar, when there is one (see screen/hands.py)
+        self.apps: dict[str, str] | None = None  # installed apps, for "open <app>" (None: look on this Mac)
+        self.app_wait_s = 3.0  # after opening an app, how long to wait for it to come to the front
+
+    # ---- the screen -------------------------------------------------------
+
+    def private(self) -> bool:
+        """Settings > Private (#12): he remembers nothing new, and what he already remembers isn't sent."""
+        return (getattr(self.cfg, "private", "off") or "off").lower() == "on"
+
+    def _clear_drawings(self) -> int:
+        """His circles, arrows and notes that stay on screen (Q15): take them away. How many there were."""
+        overlay = getattr(self._agent, "overlay", None) if self._agent is not None else None
+        clear = getattr(overlay, "clear_drawings", None)
+        return clear() if clear is not None else 0
+
+    def screen_agent(self):
+        if self._agent is None:
+            from .screen.agent import build_agent
+
+            self._agent = build_agent(self.cfg, self.provider, say=self.say, log=self._screen_log,
+                                      confirm=self._confirm, run_command=self.actions.run,
+                                      instructions=self.memory.instructions())
+            if self.answer is not None and hasattr(self._agent, "answer_card"):
+                self._agent.answer_card = lambda yes: self.answer(yes) if self.answer else None
+            if hasattr(self._agent, "on_kept"):  # files he trashes, copies he keeps: on the journal, with undo (#7)
+                self._agent.keep, self._agent.on_kept = self.keep, self._kept_step
+            hands = getattr(self._agent, "hands", None)
+            if self.keyboard is not None and hasattr(hands, "keyboard"):
+                hands.keyboard = self.keyboard  # the panel's bar: you can type to him while he works
+        return self._agent
+
+    def _screen_log(self, text: str) -> None:
+        """A line from the screen agent: shown, and a step done ("✓ Typed …") goes into the journal."""
+        self.out.act(text)
+        if self.journal is not None and text.startswith("\u2713") and not self.cfg.dry_run:
+            self.journal.add(text, why=screen_why(text))
+
+    def _kept_step(self, line: str, undo: dict | None) -> None:
+        """A screen step he can take back (a file to the Trash, a copy before a change): shown, and journaled
+        with how to take it back."""
+        self.out.act(line)
+        if self.journal is not None and not self.cfg.dry_run:
+            self.journal.add(line, undo=undo, why="" if undo else "nothing")
+
+    def tell_screen(self, text: str) -> bool:
+        """Something you typed while he works on screen: he reads it before his next step.
+        False when he isn't working on screen right now."""
+        agent = self._agent
+        return bool(agent is not None and agent.tell(text))
+
+    def pause_screen(self, reason: str = "you asked me to wait") -> bool:
+        """You said "wait" (or "ruko", "थांबा"): he lets go until you say carry on. False if he isn't working."""
+        agent = self._agent
+        return bool(agent is not None and agent.pause_by(reason))
+
+    def carry_on_screen(self) -> bool:
+        """Carry on, after a pause. False if he isn't working on screen."""
+        agent = self._agent
+        return bool(agent is not None and agent.resume())
+
+    def stop_screen(self, reason: str = "", quietly: bool = False) -> None:
+        """Stop what he is doing on screen, from another thread (a spoken "stop", a new task)."""
+        agent = self._agent
+        if agent is not None:
+            agent.stop_by(reason, quietly)
+
+    def screen_agent_mode(self, look: bool = False) -> str:
+        from .screen.agent import control_mode
+
+        return control_mode(self.cfg, look)
+
+    def _confirm(self, question: str) -> bool:
+        self.out.end()
+        self.say(question)
+        self.out.end()
+        self.speaker.wait()
+        return bool(self.confirm(question))
+
+    def on_screen(self, task: str, look: bool = False, outside: str = "", language: str = "", mode: str = "") -> str:
+        """Hand a task (or a question about the screen) to the screen agent. `outside`: the program that
+        sent it over the bridge (Claude Code): he treats the task as something he read, not your words.
+        `language`: yours, for his sentences (by default the request's this came from)."""
+        from .screen.capture import ScreenUnavailable
+
+        task = task.strip() or ("What's on my screen?" if look else "")
+        if not task:
+            return "empty"
+        self.out.end()
+        try:
+            agent = self.screen_agent()
+        except (ScreenUnavailable, RuntimeError, OSError) as e:
+            self.say(str(e))
+            self.out.end()
+            return "unavailable"
+        self.screen_mode = mode or self.screen_agent_mode(look)
+        if self.on_screen_change:
+            self.on_screen_change(True)
+        agent.outside = outside
+        if self.journal is not None:
+            self.journal.by = outside  # his steps for this task were asked for by Claude Code, not you
+        agent.on_turn = self.on_turn
+        agent.heard = "" if outside else " ".join(getattr(self, "_said_now", None) or [])[-300:]
+        try:
+            lang = language or ("" if outside else getattr(self, "request_lang", ""))
+            result = agent.run(task, look=look, language=lang, **({"mode": mode} if mode else {}))
+            if look and result == "needs hands" and self.screen_agent_mode(False) not in {"look", "off"}:
+                # The answer takes a click or a scroll first: do it as a task, at your control level
+                self.screen_mode = self.screen_agent_mode(False)
+                result = agent.run(task, look=False, language=lang)
+        finally:
+            agent.outside = agent.heard = ""
+            if self.journal is not None:
+                self.journal.by = ""
+            if self.on_screen_change:
+                self.on_screen_change(False)
+        self.out.end()
+        if outside:  # so "Rohit, undo that" knows what "that" was
+            self._remember_turn(f"({outside} asked you) {task}", f">> {'look' if look else 'screen'} {task}\n({result})")
+        return result
+
+    # ---- speaking ---------------------------------------------------------
+
+    def say(self, text: str) -> None:
+        # What he calls you: बॉस in a Devanagari sentence, and only the first time in a request
+        said = getattr(self, "_said_now", None)  # None between requests (a greeting, "Yes, Boss?")
+        text, named = fit_title(text, self.cfg.title, said is not None and getattr(self, "_named_you", False))
+        if not text.strip():
+            return
+        if said is not None:
+            self._named_you = named
+            said.append(text)
+        self.out.her(text)
+        self.speaker.say(text)
+
+    def _say_later(self, text: str) -> None:
+        """For things that finish later (timers): a line of its own."""
+        self.out.end()
+        self.say(text)
+        self.out.end()
+
+    def greeting(self) -> str:
+        """In the language you chose (English when it's on auto: he doesn't know yet)."""
+        hour = time.localtime().tm_hour
+        part = "morning" if 5 <= hour < 12 else "afternoon" if 12 <= hour < 17 else "evening"
+        lang = answer_language(self.cfg.reply_language, self.cfg.language) or "en"
+        return phrase(random.choice(["greet_1", "greet_2", "greet_3"]), lang, hello=phrase(f"hello_{part}", lang),
+                      title=self.cfg.title, name=self.cfg.name)
+
+    # ---- one request -----------------------------------------------------
+
+    def handle(self, text: str, language: str = "", opened: str = "") -> bool:
+        """Answer one request (on screen or aloud). Returns False when the session should end.
+
+        `language` is what speech-to-text heard (mr, hi ...), so the reply comes back in it.
+        `opened`: the app he already opened while you were still talking."""
+        text = text.strip()
+        if not text:
+            return True
+        # Your language, for the screen work this request leads to: the brain's ">> screen" line is often
+        # its own English rewording of what you said.
+        self.request_lang = language or guess_language(text)
+        self.actions.lang = self.reply_lang(text, language) or "en"  # a sum's working, in your reply language
+        self._named_you = False  # a new request: he may call you Boss once again
+        self._said_now = []  # what he says about this request (the screen agent won't say it again)
+        try:
+            start = self.opening(text)
+            if start is not None:
+                return self._handle_opening(text, start, language, opened)
+            if instant.asks_never(text, self.cfg.wake_word):
+                reply = phrase("never_do", self.reply_lang(text, language))
+                self.say(reply)
+                self.out.end()
+                self._remember_turn(text, reply)
+                return True
+            if self.journal is not None:
+                answered = self._handle_journal(text, language)
+                if answered is not None:
+                    return answered
+            quick = instant.match(text, self.cfg.title, self.cfg.wake_word, lang=self.reply_lang(text, language))
+            if quick is not None:
+                return self._handle_instant(text, quick)
+            return self._handle_model(text, language)
+        finally:
+            self.request_lang = ""
+            self._said_now = None
+
+    def reply_lang(self, text: str, language: str = "") -> str:
+        """The language of his own sentences about this request: Settings > Reply language (English unless
+        you change it), or with "Same as you speak", yours."""
+        return answer_language(self.cfg.reply_language, language or self.cfg.language, text)
+
+    def opening(self, text: str, complete: bool = True):
+        """The installed app `text` starts by asking him to open (opening.Opening), or None."""
+        if not self.cfg.actions:
+            return None
+        from .opening import find_opening
+
+        try:
+            return find_opening(text, self.cfg.wake_word, complete=complete, apps=self.apps)
+        except Exception:  # never let this get in the way of an ordinary request
+            return None
+
+    def _handle_opening(self, text: str, start, language: str, opened: str) -> bool:
+        """ "open Notes and start a note called Groceries": open Notes (unless that happened while
+        you talked) and go straight to the screen work. The model isn't asked what to do first:
+        that saves a whole round trip (about 4 s with ChatGPT)."""
+        reply = phrase("opening", self.reply_lang(text, language), app=start.app)
+        self.say(reply)
+        if opened != start.app:
+            problem = self.actions.run(f"open_app {start.app}")
+            if problem:  # it couldn't be opened: say so, and do nothing else
+                self.say(problem)
+                self.out.end()
+                self._remember_turn(text, f"{reply} {problem}")
+                return True
+        self.out.end()
+        if not start.rest:
+            self._remember_turn(text, f"{reply}\n>> open_app {start.app}")
+            return True
+        if self.screen_agent_mode() == "off":  # he can't use the screen: the model decides the rest
+            return self._handle_model(text, language)
+        self._wait_for_app(start.app)
+        self.on_screen(text)
+        self._remember_turn(text, f"{reply}\n>> screen {text}")
+        return True
+
+    def _wait_for_app(self, app: str) -> None:
+        """Until the app just opened is in front, so his first look shows it (at most app_wait_s)."""
+        if not self.app_wait_s or self.cfg.dry_run:
+            return
+        try:
+            from .screen import macos
+            from .screen.agent import same_app
+
+            if not macos.IS_MAC:
+                return
+            deadline = time.monotonic() + self.app_wait_s
+            while time.monotonic() < deadline and not same_app(macos.front_app(), app):
+                time.sleep(0.1)
+        except Exception:
+            return
+
+    def _handle_instant(self, text: str, quick: instant.Instant) -> bool:
+        if quick.stop:
+            self.speaker.stop()
+            return True
+        if quick.reply:
+            self.say(quick.reply)
+        for line in quick.actions:
+            result = self._run_line(line)
+            if result:
+                self.say(result)
+                quick.reply = f"{quick.reply} {result}".strip()
+        self.out.end()
+        reply = quick.reply + "".join(f"\n>> {a}" for a in quick.actions)
+        self._remember_turn(text, reply or "(done)")
+        return not quick.exit
+
+    def _handle_journal(self, text: str, language: str = "") -> bool | None:
+        """ "Undo that" and "what did you do today?" from the journal. None: not one of those, or one the
+        model should answer (the last step was on your screen: it may know how to reverse it, ⌘Z and all)."""
+        wake = self.cfg.wake_word
+        undo = instant.asks_undo(text, wake)
+        if not undo and not instant.asks_what_done(text, wake):
+            return None
+        lang = self.reply_lang(text, language)
+        if undo:
+            step = self.journal.last()
+            if step is not None and step.why == "screen":
+                return None
+            if step is None:
+                reply = phrase("nothing_to_undo", lang, title=self.cfg.title)
+            else:
+                ok, why = self.actions.undo(step)
+                reply = phrase("undid" if ok else f"cant_undo_{why}" if f"cant_undo_{why}" in _CANT else
+                               "cant_undo_other", lang, what=step.what)
+        else:
+            done = [s for s in self.journal.today() if not s.undid]
+            if not done:
+                reply = phrase("did_none", lang)
+            else:
+                last = "; ".join(s.what for s in done[-3:][::-1])
+                reply = phrase("did_today" if len(done) > 1 else "did_one", lang, n=len(done), last=last)
+        self.say(reply)
+        self.out.end()
+        self._remember_turn(text, reply)
+        return True
+
+    def _selection_for(self, text: str) -> str:
+        """"Translate this", "इसे छोटा करो": the text you've selected in the app you're using, as content for the
+        brain (#4). "" when the request isn't about a selection, or nothing is selected."""
+        if not self.cfg.actions or not refers_to_selection(text):
+            return ""
+        app, selected = read_selection()
+        if not selected:
+            return ""
+        self.out.act(f"\u2713 Read the text you selected in {app or 'the app in front'} ({len(selected)} characters)")
+        return for_the_brain(app, selected)
+
+    def _pointer_for(self, text: str) -> str:
+        """What your pointer was on when you started talking or typing, when "this" may mean it (Q17). Taken
+        once per request (the panel sets `pointed` as you start); "" when nothing with a label was under it."""
+        pointed, self.pointed = getattr(self, "pointed", None), None
+        if pointed is None or not refers_to_pointer(text) or refers_to_selection(text):
+            return ""  # None: no panel took it as you started (a terminal, a test): never read it later
+        app, what = pointed
+        if what:
+            self.out.act(f"\u2713 Your pointer was on {what}" + (f" in {app}" if app else ""))
+        return pointer_for_the_brain(app, what)
+
+    def _handle_model(self, text: str, language: str = "") -> bool:
+        facts = [] if self.private() else self.memory.facts()  # Private: what he remembers stays on the Mac
+        system = build_system_prompt(self.cfg, facts, instructions=self.memory.instructions(),
+                                     heard=language)
+        messages = self.history + [{"role": "user", "content": text + self._selection_for(text)
+                                    + self._pointer_for(text)}]
+        parser = ReplyParser()
+        raw: list[str] = []
+        on_it = threading.Timer(ON_IT_S, self._on_it, (raw, self.reply_lang(text, language)))
+        on_it.daemon = True
+        on_it.start()  # the brain takes more than a moment: say so on screen (Q18)
+        try:
+            for delta in self.provider.stream(system, messages):
+                raw.append(delta)
+                self._dispatch(parser.feed(delta))
+            self._dispatch(parser.flush())
+        except ProviderError as e:
+            self.out.end()
+            self.out.error(str(e))
+            self.say(phrase("no_brain", self.reply_lang(text, language), title=self.cfg.title))
+            self.out.end()
+            return True
+        except KeyboardInterrupt:
+            self.speaker.stop()
+            self.out.end()
+            self.out.info("(interrupted)")
+            raw.append(" [interrupted]")
+        finally:
+            on_it.cancel()
+        self.out.end()
+        reply = "".join(raw).strip()
+        if reply:
+            self._remember_turn(text, reply)
+        return True
+
+    def _on_it(self, raw: list[str], lang: str) -> None:
+        """A quick "On it…" on screen when the brain hasn't started answering after ON_IT_S (Q18). Not spoken:
+        the "heard you" sound already told a voice request it was heard."""
+        if not raw:
+            self.out.info(phrase("on_it", lang))
+
+    def _dispatch(self, items: list[tuple[str, str]]) -> None:
+        for kind, value in items:
+            if kind == "say":
+                self.say(value)
+            else:
+                result = self._run_line(value)
+                if result:
+                    self.say(result)
+
+    def _run_line(self, line: str) -> str | None:
+        verb, _, arg = " ".join(line.strip().removeprefix(">>").split()).partition(" ")
+        if verb.lower() in {"look", "screen"}:
+            if not self.cfg.actions:
+                return None
+            self.on_screen(arg, look=verb.lower() == "look")
+            return None
+        result = self.actions.run(line)
+        task, self.actions.needs_screen = self.actions.needs_screen, ""
+        if task and self.screen_agent_mode() not in {"off", "look", "guide"}:
+            # macOS has no command for it (Do Not Disturb without your shortcut): he does it on screen (#5)
+            if result:
+                self.say(result)
+            self.on_screen(task)
+            return None
+        return result
+
+    def _remember_turn(self, user: str, assistant: str) -> None:
+        self.history += [{"role": "user", "content": user}, {"role": "assistant", "content": assistant}]
+        keep = max(1, self.cfg.history_turns) * 2
+        if len(self.history) > keep:
+            self.history = self.history[-keep:]

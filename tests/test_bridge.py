@@ -1,5 +1,5 @@
-"""The bridge (bridge.py): Claude Code hands the panel a task. Only you answer her questions, she treats
-the task as something she read, it needs Live or Full access, and it is off until you turn it on."""
+"""The bridge (bridge.py): Claude Code hands the panel a task. Only you answer his questions, he treats
+the task as something he read, it needs Live or Full access, and it is off until you turn it on."""
 
 import shutil
 import stat
@@ -12,12 +12,12 @@ import pytest
 from test_agent import act, make, step
 from test_app import FakeSpeaker, FakeView
 
-from friday.app.controller import Controller
-from friday.app.settings import BRIDGE, SETTINGS
-from friday.assistant import Assistant
-from friday.bridge import BridgeServer, call, clean_from, parse_request, socket_path
-from friday.config import Config
-from friday.screen.agent import outside_rule
+from skipper.app.controller import Controller
+from skipper.app.settings import BRIDGE, SETTINGS
+from skipper.assistant import Assistant
+from skipper.bridge import BridgeServer, call, clean_from, parse_request, socket_path
+from skipper.config import Config
+from skipper.screen.agent import outside_rule
 
 
 @pytest.fixture
@@ -172,7 +172,7 @@ def test_a_task_runs_in_the_panel_and_reports_back(tmp_path):
                     lambda line: progress.append(line) or True)
     assert last == {"result": "done", "said": ["Opening Notes.", "Done."], "did": ["open_app Notes"]}
     assert progress == ["Opening Notes.", "(open_app Notes)", "Done."]
-    assert made[0].screen_calls == [("open Notes", False, "Claude Code")]  # she knows who sent it
+    assert made[0].screen_calls == [("open Notes", False, "Claude Code")]  # he knows who sent it
     assert ("you", "Claude Code: open Notes") in view.calls  # you see who sent it
     assert c.state == "idle" and made[0].out.tap is None
 
@@ -235,7 +235,7 @@ def test_stop_stops_the_task_it_sent(tmp_path):
     assert c.bridge({"op": "stop", "from": "Claude Code"}) == {"result": "stopped"}
     t.join(2)
     assert last["result"] == "stopped"
-    assert ("note", "Claude Code stopped her.") in view.calls
+    assert ("note", "Claude Code stopped him.") in view.calls
 
 
 def test_when_the_program_goes_away_she_stops(tmp_path):
@@ -253,7 +253,7 @@ class FakeAgent:
         self.outside_seen = []
         self.outside = ""
 
-    def run(self, task, look=False):
+    def run(self, task, look=False, language=""):
         self.outside_seen.append(self.outside)
         return "done"
 
@@ -276,18 +276,21 @@ def test_the_assistant_passes_the_sender_on_and_remembers_the_task(tmp_path):
 def test_a_task_from_claude_code_asks_before_sending_even_with_full_access(tmp_path):
     steps = [step("Sending it.", [act("keys", text="cmd+shift+d")])]
     agent, brain, said, logged, asked, _ = make(tmp_path, steps, control="full", consent=False, answers=[False])
-    agent.hands.front = "Notes"  # nothing she has read: your own task would send without asking
+    agent.hands.front = "Notes"
     agent.outside = "Claude Code"
     assert agent.run("send the draft") == "declined"
-    assert asked == ["Pressing cmd+shift+d will send the email. Go ahead?"]
+    # the question says it can't be taken back, and who asked for the task (#1)
+    assert asked == ["Pressing cmd+shift+d will send the email. Go ahead? That can't be taken back. "
+                     "Claude Code asked for this, not you."]
     assert agent.hands.calls == []
     assert outside_rule("Claude Code") in brain.calls[0]["system"]
     assert any("Claude Code sent this task" in line for line in logged)
 
 
-def test_your_own_task_is_unchanged(tmp_path):
+def test_your_own_task_says_nothing_about_who_asked(tmp_path):
     steps = [step("Sending it.", [act("keys", text="cmd+shift+d")])]
     agent, brain, said, logged, asked, _ = make(tmp_path, steps, control="full", consent=False)
     agent.hands.front = "Notes"
     agent.run("send the draft")
-    assert asked == [] and "sent by" not in brain.calls[0]["system"]
+    assert asked == ["Pressing cmd+shift+d will send the email. Go ahead? That can't be taken back."]
+    assert "sent by" not in brain.calls[0]["system"]

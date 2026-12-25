@@ -1,19 +1,19 @@
-# FRIDAY's outside reviewer
+# SKIPPER's outside reviewer
 
-FRIDAY gets a second pair of eyes, the way the owner's game gets one from a ChatGPT Dot: a reviewer
+SKIPPER gets a second pair of eyes, the way the owner's game gets one from a ChatGPT Dot: a reviewer
 that reads a weekly packet about the app and answers with what must be fixed, what should change, and
-what to build next. It never changes the app's code. The FRIDAY session writes the reviewer's prompts,
+what to build next. It never changes the app's code. The SKIPPER session writes the reviewer's prompts,
 checks every finding before anything in the app changes, and brings every review into git.
 
 ## Where the reviewer lives
 
-**A Claude Code session of its own, "FRIDAY review".** ChatGPT gives an account one Dot (seen in the
+**A Claude Code session of its own, "SKIPPER review".** ChatGPT gives an account one Dot (seen in the
 ChatGPT app on 23 Dec 2026: the profile has Activity, Files and Customize, and nowhere to add a second
-one), and that Dot reviews the game. So FRIDAY's reviewer is a separate Claude Code session started from
-the FRIDAY session. It reads the packet, may read the source and the tests, may research the leading
+one), and that Dot reviews the game. So SKIPPER's reviewer is a separate Claude Code session started from
+the SKIPPER session. It reads the packet, may read the source and the tests, may research the leading
 assistants on the web (their methods, never their assets), writes its review next to the packet as
-`REVIEW.md`, and hands the result back to the FRIDAY session. It makes no code changes, commits nothing
-and never runs FRIDAY on the screen.
+`REVIEW.md`, and hands the result back to the SKIPPER session. It makes no code changes, commits nothing
+and never runs SKIPPER on the screen.
 
 If ChatGPT later allows a second Dot, the same brief works there: start a chat with it, paste the brief
 below, and upload the packet's zip.
@@ -21,17 +21,17 @@ below, and upload the packet's zip.
 ## The weekly loop
 
 1. **Build the packet:** `python -m evals.packet` writes `build/review_packets/<date>/` and
-   `build/review_packets/FRIDAY-review-<date>.zip` (`build/` is not in git). Run the real-task check
-   first (`python -m evals.run`) when the week changed how she works, so the packet has fresh numbers.
-2. **Start the reviewer** on the new packet. The FRIDAY session writes the prompt and sends it to the
-   "FRIDAY review" session, or starts a new one. With a Dot instead, the owner uploads the zip with the
+   `build/review_packets/SKIPPER-review-<date>.zip` (`build/` is not in git). Run the real-task check
+   first (`python -m evals.run`) when the week changed how he works, so the packet has fresh numbers.
+2. **Start the reviewer** on the new packet. The SKIPPER session writes the prompt and sends it to the
+   "SKIPPER review" session, or starts a new one. With a Dot instead, the owner uploads the zip with the
    + button; Claude never uploads without the owner's go-ahead.
 3. **The reviewer answers** in the fixed format below, in `REVIEW.md` beside the packet. It may run
    read-only probes and, when asked, a test on the Mac; it never edits the app.
 4. **Claude triages each finding:** *confirmed* (reproduced, in the code, a test or the check),
    *not reproduced* (with what was tried), or *opinion* (a taste call for the owner). Findings marked
    "guess" are never acted on until confirmed. The triage goes in `TRIAGE.md`.
-5. **Into git:** the FRIDAY session copies the review, without names or local paths, and its triage
+5. **Into git:** the SKIPPER session copies the review, without names or local paths, and its triage
    to `docs/reviews/<date>/` and commits them with the fixes. A fix the reviewer re-checks is noted in
    both files. Nothing from a review stays only in `build/`.
 6. **Nothing changes in the app unchecked.** A confirmed bug gets a fix and a test; a confirmed
@@ -46,16 +46,16 @@ brain with every miss, the known limits, the README and the development plan), `
 as it opens, after a task, working and asking for a yes; a caption with Marathi and English; the pointer
 and guide steps) and `reports/` (the full real-task reports).
 
-Never: `~/.friday/.env`, keys or tokens, her memory or custom instructions, anything from the owner's own
+Never: `~/.skipper/.env`, keys or tokens, his memory or custom instructions, anything from the owner's own
 notes, mail or files, or git author names and emails. The real-task check runs on test data (a local test
 site, a test folder, fictional names such as Asha Patil), so its reports hold nothing personal.
 
 ## The brief (paste once, to start the reviewer)
 
-> You are FRIDAY's outside reviewer. FRIDAY is a free, open-source personal assistant for the Mac: you
-> talk or type to her in English, Hindi, Marathi or Hinglish, and she answers and does the work on the
-> screen with the mouse and keyboard, using ChatGPT or Claude on the user's own plan as her brain. Her
-> panel and controls follow OpenAI's Skydive. The goal is that she feels like a partner who does your
+> You are SKIPPER's outside reviewer. SKIPPER is a free, open-source personal assistant for the Mac: you
+> talk or type to him in English, Hindi, Marathi or Hinglish, and he answers and does the work on the
+> screen with the mouse and keyboard, using ChatGPT or Claude on the user's own plan as his brain. Him
+> panel and controls follow OpenAI's Skydive. The goal is that he feels like a partner who does your
 > work (notes, documents, mail, calendar, files, forms, job applications that stop before Submit), not a
 > bot.
 >

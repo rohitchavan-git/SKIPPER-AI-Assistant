@@ -1,6 +1,6 @@
 # Triage of the 23 Dec 2026 review
 
-The review is [REVIEW.md](REVIEW.md), from the "FRIDAY review" Claude Code session. The FRIDAY session
+The review is [REVIEW.md](REVIEW.md), from the "SKIPPER review" Claude Code session. The SKIPPER session
 checked every finding against the code, a probe or the packet on 23 Dec, after the switch to Skydive's
 look and before the next real-task check.
 
@@ -104,7 +104,7 @@ look and before the next real-task check.
 
 ## The reviewer's check of this triage
 
-The reviewer checked this triage against commit 2f407de: [TRIAGE-CHECK.md](TRIAGE-CHECK.md). The FRIDAY
+The reviewer checked this triage against commit 2f407de: [TRIAGE-CHECK.md](TRIAGE-CHECK.md). The SKIPPER
 session checked each of its points in the code before acting on it.
 
 - **Agreed:** L6 (her pause line isn't a stop) and the six rows marked outdated, R14, C3, C4, C5, C6

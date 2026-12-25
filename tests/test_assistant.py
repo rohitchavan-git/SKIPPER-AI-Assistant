@@ -1,12 +1,12 @@
 import io
 
-from friday.assistant import Assistant
-from friday.config import Config
-from friday.console import Console
-from friday.memory import Memory
-from friday.persona import build_system_prompt
-from friday.providers import ProviderError
-from friday.providers.demo import DemoProvider
+from skipper.assistant import Assistant
+from skipper.config import Config
+from skipper.console import Console
+from skipper.memory import Memory
+from skipper.persona import build_system_prompt
+from skipper.providers import ProviderError
+from skipper.providers.demo import DemoProvider
 
 
 class RecordingSpeaker:
@@ -51,7 +51,7 @@ def make(tmp_path, provider, **cfg):
     config = Config(home=tmp_path, dry_run=True, **cfg)
     speaker = RecordingSpeaker()
     out = io.StringIO()
-    return Assistant(config, provider, speaker, Memory(tmp_path), Console("Friday", stream=out)), speaker, out
+    return Assistant(config, provider, speaker, Memory(tmp_path), Console("Skipper", stream=out)), speaker, out
 
 
 def test_model_reply_is_spoken_sentence_by_sentence_and_commands_run(tmp_path):
@@ -66,7 +66,7 @@ def test_model_reply_is_spoken_sentence_by_sentence_and_commands_run(tmp_path):
 def test_instant_answer_skips_the_model(tmp_path):
     provider = ScriptedProvider("should not be called")
     a, speaker, _ = make(tmp_path, provider)
-    assert a.handle("Friday, open Spotify")
+    assert a.handle("Rohit, open Spotify")
     assert provider.calls == []
     assert speaker.said[0] in {"Opening Spotify.", "Spotify, coming up.", "On it."}
 
@@ -100,7 +100,7 @@ def test_demo_provider_end_to_end(tmp_path):
 
 
 def test_system_prompt(tmp_path):
-    cfg = Config(home=tmp_path, language="hi")
+    cfg = Config(home=tmp_path, language="hi", reply_language="same")
     prompt = build_system_prompt(cfg, ["Rohit likes chai"], now=0)
     assert "caption" in prompt and ">> open_app" in prompt  # on-screen text is the default
     assert "read aloud" in build_system_prompt(Config(home=tmp_path, tts="system"), [], now=0)
@@ -114,7 +114,7 @@ class LookThenTask:
     def __init__(self):
         self.runs = []
 
-    def run(self, task, look=False):
+    def run(self, task, look=False, language=""):
         self.runs.append(look)
         return "needs hands" if look else "done"
 
@@ -131,4 +131,4 @@ def test_in_guide_mode_a_question_that_needs_a_click_shows_the_steps(tmp_path):
     a, *_ = make(tmp_path, ScriptedProvider(""), control="guide")
     a._agent = LookThenTask()
     a.on_screen("what does the bank email say?", look=True)
-    assert a._agent.runs == [True, False] and a.screen_mode == "guide"  # she shows you where to click
+    assert a._agent.runs == [True, False] and a.screen_mode == "guide"  # he shows you where to click

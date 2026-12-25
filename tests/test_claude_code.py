@@ -7,10 +7,10 @@ import sys
 
 import pytest
 
-from friday.config import Config
-from friday.providers import create_provider
-from friday.providers.base import ProviderError
-from friday.providers.claude_code import (
+from skipper.config import Config
+from skipper.providers import create_provider
+from skipper.providers.base import ProviderError
+from skipper.providers.claude_code import (
     DEFAULT_MODEL,
     NOT_SIGNED_IN,
     ClaudeCodeProvider,
@@ -87,7 +87,7 @@ def test_claude_code_is_only_a_brain_here_no_tools_no_mcp_no_settings(fake):
     assert argv[argv.index("--setting-sources") + 1] == ""
     assert "--no-session-persistence" in argv and "--disable-slash-commands" in argv
     assert seen["cwd"].endswith("claude-work")  # a private empty folder, never yours
-    assert seen["env"] == []  # no API key, and nothing from the Claude session FRIDAY may run inside
+    assert seen["env"] == []  # no API key, and nothing from the Claude session SKIPPER may run inside
 
 
 def test_an_answer_in_a_code_fence_still_works(fake):
@@ -120,11 +120,11 @@ def test_the_newest_claude_code_is_used(tmp_path, monkeypatch):
         p.write_text("#!/bin/sh\n")
         p.chmod(0o755)
     monkeypatch.setenv("PATH", f"{old.parent}{os.pathsep}{new.parent}")
-    monkeypatch.delenv("FRIDAY_CLAUDE", raising=False)
-    monkeypatch.setattr("friday.providers.claude_code._PLACES", ())
+    monkeypatch.delenv("SKIPPER_CLAUDE", raising=False)
+    monkeypatch.setattr("skipper.providers.claude_code._PLACES", ())
     versions = {str(old): (2, 0, 14), str(new): (2, 1, 328)}
     assert find_claude(version=lambda p: versions[p]) == str(new)  # not the first one on PATH
-    monkeypatch.setenv("FRIDAY_CLAUDE", str(old))
+    monkeypatch.setenv("SKIPPER_CLAUDE", str(old))
     assert find_claude(version=lambda p: versions[p]) == str(old)
 
 
@@ -139,7 +139,7 @@ def test_child_env_keeps_the_rest(monkeypatch):
 
 
 def test_choosing_claude_as_the_brain(tmp_path, monkeypatch):
-    monkeypatch.setattr("friday.providers.claude_code.find_claude", lambda: "/bin/echo")
+    monkeypatch.setattr("skipper.providers.claude_code.find_claude", lambda: "/bin/echo")
     brain = create_provider(Config(home=tmp_path, model="claude-code"))
     assert isinstance(brain, ClaudeCodeProvider) and brain.name == f"claude-code:{DEFAULT_MODEL}" and not brain.effort
     fast = create_provider(Config(home=tmp_path, model="claude-code:sonnet", speed="fastest"))
@@ -147,7 +147,7 @@ def test_choosing_claude_as_the_brain(tmp_path, monkeypatch):
 
 
 def test_the_settings_window_offers_both_brains():
-    from friday.app.settings import BRAIN, SETTINGS
+    from skipper.app.settings import BRAIN, SETTINGS
 
     assert BRAIN in SETTINGS and [v for _, v in BRAIN.choices] == ["chatgpt", "claude-code"]
-    assert BRAIN.env == "FRIDAY_MODEL"
+    assert BRAIN.env == "SKIPPER_MODEL"

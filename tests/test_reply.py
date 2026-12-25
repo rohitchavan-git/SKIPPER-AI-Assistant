@@ -1,4 +1,4 @@
-from friday.reply import ReplyParser, clean_for_speech, split_sentences
+from skipper.reply import ReplyParser, clean_for_speech, split_sentences
 
 
 def run(chunks):

@@ -1,9 +1,9 @@
-"""Pictures of FRIDAY's panel, captions, pointer and guide steps, drawn by her own code off screen
+"""Pictures of SKIPPER's panel, captions, pointer and guide steps, drawn by his own code off screen
 (nothing appears on your display). macOS only.
 
     python -m evals.previews <folder>
 
-Used by the review packet (evals/packet.py) and handy when changing how she looks.
+Used by the review packet (evals/packet.py) and handy when changing how he looks.
 """
 
 from __future__ import annotations
@@ -24,9 +24,9 @@ def draw(out: Path) -> list[Path]:
     from AppKit import NSApplication
 
     NSApplication.sharedApplication()
-    from friday.app import ui
-    from friday.screen import caption, drawing, overlay
-    from friday.screen.guide import GuideStep, render_png
+    from skipper.app import ui
+    from skipper.screen import caption, drawing, overlay
+    from skipper.screen.guide import GuideStep, render_png
 
     out.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
@@ -48,8 +48,8 @@ def draw(out: Path) -> list[Path]:
         path = out / f"panel{suffix}.png"
         _save_view(panel.panel.contentView(), path)
         written.append(path)
-    png, _, _ = drawing.caption_png("बॉस, पाच मिनिटांचा टाइमर लावते. Your table for two in Pune is reserved "
-                                    "for 8 pm.", "Friday", 600, 5, caption.ACCENT)
+    png, _, _ = drawing.caption_png("बॉस, पाच मिनिटांचा टाइमर लावतो. Your table for two in Pune is reserved "
+                                    "for 8 pm.", "Skipper", 600, 5, caption.ACCENT)
     written.append(out / "caption.png")
     written[-1].write_bytes(png)
     label, *_ = drawing.label_png("Click Reserve a table", 30, overlay.ACCENT)

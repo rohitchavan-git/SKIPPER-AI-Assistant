@@ -2,8 +2,8 @@
 every mode, Full access included:
 
 F4a  never type secrets: no PAN, Aadhaar or bank account details, nothing into password, OTP, PIN or CVV fields
-F4b  Submit and Apply are hers to fill in and yours to press; once she has read something you didn't write,
-     Send, Post and Share ask, Full access too (Return in a chat app is a Send)
+F4b  Submit and Apply are his to fill in and yours to press; Send, Post and Share ask, Full access too
+     (Return in a chat app is a Send); since #1 always, not only once he has read something (test_ask_first.py)
 F3   money words that fit India, on buttons, links and menu items, not on a mail's subject
 F2   money questions at the paying click, naming the button and the amount; a yes covers what it names
 """
@@ -13,10 +13,10 @@ from test_agent import act, make, step
 from test_ax import FakeAX, board, el
 from test_full_access import full
 
-from friday.languages import phrase
-from friday.screen.agent import build_system
-from friday.screen.ax import Element, find_target
-from friday.screen.safety import (
+from skipper.languages import phrase
+from skipper.screen.agent import build_system
+from skipper.screen.ax import Element, find_target
+from skipper.screen.safety import (
     button_risk,
     chat_app,
     field_risk,
@@ -116,7 +116,7 @@ def test_a_sentence_isnt_a_code(tmp_path):
     assert agent.hands.calls == [("type", "The OTP never came, please resend it")]
 
 
-# ---- F4b: Submit and Apply are yours; sending after reading asks -------------------------------
+# ---- F4b: Submit and Apply are yours; sending asks ---------------------------------------------
 
 
 @pytest.mark.parametrize("label", ["Submit", "Submit application", "Easy Apply", "Apply now", "Send application",
@@ -152,7 +152,8 @@ def test_a_button_that_only_says_apply_asks_with_full_access_too(tmp_path):
     agent, *_, asked, _ = full(tmp_path, [step("", [act("click", 9, 9)])], answers=[False])
     agent.hands.front = "Notes"
     board(agent, {(9, 9): el("AXButton", "Apply")})
-    assert agent.run("apply") == "declined" and asked == ['Clicking "Apply" will submit it. Go ahead?']
+    assert agent.run("apply") == "declined"
+    assert asked == ['Clicking "Apply" will submit it. Go ahead? That can\'t be taken back.']
     assert button_risk("Apply filters") is None
 
 
@@ -163,19 +164,20 @@ def test_apps_that_show_other_peoples_words(app, reads):
     assert reads_others(app) is reads
 
 
-def test_after_a_web_page_full_access_asks_before_send(tmp_path):
+def test_after_a_web_page_the_question_says_where_he_read_it(tmp_path):
     agent, brain, said, logged, asked, _ = full(tmp_path, [step("", [act("click", 1, 1)])], answers=[False])
     agent.hands.front = "Safari"
     board(agent, {(1, 1): el("AXButton", "Send")})
     assert agent.run("send it") == "declined"
-    assert asked == ['Clicking "Send" will send or post it. Go ahead?']
-    assert any("read something you didn't write" in line for line in logged)
+    assert asked == ['Clicking "Send" will send or post it. Go ahead? That can\'t be taken back. '
+                     "During this task I've read words you didn't write, in Safari."]
+    assert any("Full access still asks" in line for line in logged)
 
 
 def test_opening_a_web_page_counts_as_reading_it(tmp_path):
     agent, *_, asked, _ = full(tmp_path, [step("", [act("open_url", text="https://example.com")]),
                                           step("", [act("click", 1, 1)])], answers=[False])
-    agent.hands.front = "Notes"  # she opened the page; the front app reading doesn't catch up in a test
+    agent.hands.front = "Notes"  # he opened the page; the front app reading doesn't catch up in a test
     board(agent, {(1, 1): el("AXButton", "Share")})
     assert agent.run("share it") == "declined" and len(asked) == 1
 
@@ -185,7 +187,10 @@ def test_return_in_a_chat_app_is_a_send(tmp_path):
                                answers=[False])
     agent.hands.front = "WhatsApp"
     assert agent.run("tell Mom I'm late") == "declined"
-    assert asked == ["Pressing return will send the message. Go ahead?"] and agent.hands.calls == []
+    assert asked == ["Pressing return will send the message. Go ahead? That can't be taken back. "
+                     "It sends: \u201cRunning late\u201d. During this task I've read words you didn't write, "
+                     "in WhatsApp."]
+    assert agent.hands.calls == []
     agent, *_, asked, _ = full(tmp_path, [step("", [act("keys", text="return")])], answers=[False])
     agent.hands.front = "Messages"
     assert agent.run("send it") == "declined" and len(asked) == 1
@@ -201,13 +206,15 @@ def test_return_in_notes_is_just_a_new_line(tmp_path):
 
 
 def test_the_brain_is_told_too(tmp_path):
-    from friday.config import Config
+    from skipper.config import Config
 
     for mode in ("live", "full"):
         system = build_system(Config(home=tmp_path, control=mode), mode)
         assert "Never click Submit or Apply" in system and "name the button you will click" in system
         assert "PAN, Aadhaar" in system
-    assert "also ask before sending" in build_system(Config(home=tmp_path, control="full"), "full")
+    full_rules = build_system(Config(home=tmp_path, control="full"), "full")
+    assert "before sending, posting or sharing" in full_rules and "accepting terms" in full_rules
+    assert "security or account setting" in full_rules
 
 
 # ---- F3: money words that fit India ---------------------------------------------------------------
@@ -240,7 +247,8 @@ def test_nouns_in_what_she_says_dont_ask(text):
 
 
 @pytest.mark.parametrize("text", ["Recharging your Jio number", "रिचार्ज कर रही हूँ", "Booking your train tickets",
-                                  "Payment kar rahi hoon", "Adding money to the wallet", "बिल का भुगतान करती हूँ"])
+                                  "Payment kar rahi hoon", "Adding money to the wallet", "बिल का भुगतान करती हूँ",
+                                  "Payment kar raha hoon", "बिल का भुगतान करता हूँ"])
 def test_actions_in_what_she_says_do(text):
     assert money_risk(text)
 
@@ -273,6 +281,7 @@ def test_the_question_names_the_button_and_the_amount(tmp_path):
 def test_the_question_is_in_her_language(tmp_path):
     agent, *_, asked, _ = full(tmp_path, [step("", [act("click", 9, 9)])], answers=[False])
     board(agent, {(9, 9): el("AXButton", "रिचार्ज करें")})
+    agent.cfg.reply_language = "same"  # Reply language: same as you speak
     agent.run("मेरा फ़ोन रिचार्ज करो")
     assert asked == ['"रिचार्ज करें" पर क्लिक करूँ? इसमें पैसे ख़र्च होंगे।']
 

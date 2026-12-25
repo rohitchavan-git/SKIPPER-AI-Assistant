@@ -1,6 +1,6 @@
 """What the checks need from the Mac: reading the note on screen, closing test windows, system facts.
 
-Notes and TextEdit are read and closed through Accessibility (the permission FRIDAY already uses), so
+Notes and TextEdit are read and closed through Accessibility (the permission SKIPPER already uses), so
 the check needs no extra permission to control those apps. Only what the tasks themselves made is
 closed or deleted. Test notes are deleted by their exact titles at the end of a run, by Notes itself
 (macOS asks you once to let the terminal control Notes).
@@ -139,6 +139,19 @@ def dark_mode() -> bool:
 
 
 def screen_size() -> tuple[float, float]:
-    from friday.screen.macos import display_size
+    from skipper.screen.macos import display_size
 
     return display_size()
+
+
+def nudge_mouse(dx: float = 80.0) -> None:
+    """Move the pointer once, as you would to take over (the takeover tasks). A real mouse-moved event,
+    so his watch sees both the pointer and the input."""
+    from Quartz import (CGEventCreate, CGEventCreateMouseEvent, CGEventGetLocation, CGEventPost,
+                        kCGEventMouseMoved, kCGHIDEventTap, kCGMouseButtonLeft)
+
+    here = CGEventGetLocation(CGEventCreate(None))
+    for step in range(1, 5):  # a short glide, not a jump
+        ev = CGEventCreateMouseEvent(None, kCGEventMouseMoved, (here.x + dx * step / 4, here.y), kCGMouseButtonLeft)
+        CGEventPost(kCGHIDEventTap, ev)
+        time.sleep(0.02)

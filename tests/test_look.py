@@ -1,5 +1,5 @@
 """Skydive's look: the panel is a blue glass capsule until something has been said. And nothing
-FRIDAY draws on screen ends up in the screenshots her brain reads."""
+SKIPPER draws on screen ends up in the screenshots his brain reads."""
 
 import sys
 
@@ -13,7 +13,7 @@ def panel():
     from AppKit import NSApplication
 
     NSApplication.sharedApplication()
-    from friday.app import ui
+    from skipper.app import ui
 
     p = ui.PanelUI.alloc().init()
     yield p
@@ -21,7 +21,7 @@ def panel():
 
 
 def test_a_fresh_panel_is_just_the_talk_or_type_capsule(panel):
-    from friday.app import ui
+    from skipper.app import ui
 
     panel.set_state("idle")
     assert panel.box.compact and panel.panel.frame().size.height == ui.INPUT_H + 10
@@ -50,11 +50,47 @@ def test_a_money_question_says_to_click_yes(panel):
     assert panel.state_label.stringValue() == "Click Yes to pay, or say no"
 
 
-def test_captions_pointer_and_steps_are_drawn_in_glass():
-    from friday.screen import caption, drawing, overlay
-    from friday.screen.guide import GuideStep, render_png
+def test_while_she_asks_you_can_still_type_and_return_never_says_yes(panel):
+    """F8 / review S6: the field stays ("no, the red one"), Yes and No sit above it, no key presses Yes."""
+    answers = []
+    panel.controller = type("C", (), {"answer": lambda self, yes: answers.append(yes), "busy": True})()
+    panel.set_state("acting")
+    panel.you("send the mail")
+    panel.set_state("asking")
+    panel.ask("Send it to Mom?")
+    assert not panel.box.isHidden() and not panel.field.isHidden() and panel.field.isEditable()
+    assert not panel.yes_button.isHidden() and not panel.no_button.isHidden()
+    assert panel.yes_button.frame().origin.y < panel.box.frame().origin.y  # above the field (flipped view)
+    assert panel.yes_button.keyEquivalent() == "" and panel.no_button.keyEquivalent() == ""
+    assert "no, the red one" in panel.field.placeholderAttributedString().string()
+    assert not panel.stop_button.isHidden()  # Stop still ends the whole task
+    panel.field.setStringValue_("half typed")
+    panel.escape()
+    assert answers == [False] and panel.field.stringValue() == ""  # Esc is No
 
-    png, w, h = drawing.caption_png("बॉस, टाइमर लावते.", "Friday", 600, 5, caption.ACCENT)
+
+def test_your_turn_shows_carry_on_and_return_carries_on(panel):
+    """F7 / review S1: "Your turn · Carry on (Return) or Stop"; the panel takes clicks again."""
+    went = []
+    panel.controller = type("C", (), {"carry_on": lambda self: went.append(1) or True, "busy": True,
+                                      "submit": lambda self, text: False})()
+    panel.set_state("acting")
+    panel.you("make a grocery note")
+    panel.set_state("paused")
+    assert "Your turn" in panel.state_label.stringValue()
+    assert not panel.carry_on_button.isHidden() and panel.carry_on_button.keyEquivalent() == "\r"
+    assert panel.yes_button.isHidden() and not panel.stop_button.isHidden()
+    assert not panel.panel.ignoresMouseEvents()  # you can click Carry on or Stop
+    panel.field.setStringValue_("")
+    panel.submit_(None)
+    assert went == [1]
+
+
+def test_captions_pointer_and_steps_are_drawn_in_glass():
+    from skipper.screen import caption, drawing, overlay
+    from skipper.screen.guide import GuideStep, render_png
+
+    png, w, h = drawing.caption_png("बॉस, टाइमर लावतो.", "Skipper", 600, 5, caption.ACCENT)
     assert png.startswith(b"\x89PNG") and w > 100 and h > 40
     label, *_ = drawing.label_png("Click Reserve a table", 30, overlay.ACCENT)
     assert label.startswith(b"\x89PNG")
@@ -77,19 +113,19 @@ class _Panel:
 
 
 def test_the_brain_never_sees_her_own_caption_or_rings(monkeypatch):
-    """Review M8: the caption was in the screenshot she was given, over what she had to read."""
+    """Review M8: the caption was in the screenshot he was given, over what he had to read."""
     import inspect
 
-    from friday.screen import appkit, caption, overlay
+    from skipper.screen import appkit, caption, overlay
 
     real = appkit.FloatingPanel  # before the stand-in replaces it
     assert inspect.signature(real.__init__).parameters["hidden_from_screenshots"].default is True  # any new one too
     _Panel.made = []
     monkeypatch.setattr(appkit, "FloatingPanel", _Panel)
     monkeypatch.setattr(caption, "serve", lambda panel, fd, name, where=None: None)
-    caption.main(["caption", "Friday"], 0)
+    caption.main(["caption", "Skipper"], 0)
     overlay._show_mac(100, 100, "Click File", 0)  # pointing at something
-    overlay._show_mac(100, 100, "", 0)  # the quick ring where she pressed
+    overlay._show_mac(100, 100, "", 0)  # the quick ring where he pressed
     assert _Panel.made == [True, True, True]
 
 
@@ -97,8 +133,37 @@ def test_the_brain_never_sees_her_own_guide_steps():
     from AppKit import NSApplication
     from Foundation import NSMakeRect
 
-    from friday.screen import guide
+    from skipper.screen import guide
 
     NSApplication.sharedApplication()
     panel = guide.make_panel(NSMakeRect(0, 0, 400, 300))
     assert panel.sharingType() == 0 and panel.ignoresMouseEvents()
+
+
+def test_settings_fit_on_a_small_screen_and_show_every_note_in_full(panel):
+    """The settings window was 960 points tall on a 900-point screen, and three notes were cut off."""
+    from Foundation import NSMakeRect
+
+    from skipper.app import ui
+    from skipper.app.settings import SETTINGS
+
+    panel.settings_window = panel._build_settings()
+    free = NSMakeRect(0, 70, 1280, 600)  # a small display's room between the Dock and the menu bar
+    panel._place_settings(free)
+    f = panel.settings_window.frame()
+    assert free.origin.y <= f.origin.y and f.origin.y + f.size.height <= free.origin.y + free.size.height
+    assert 0 <= f.origin.x and f.origin.x + f.size.width <= 1280
+    scroll = panel.settings_window.contentView()
+    assert scroll.documentView().frame().size.height > scroll.contentSize().height  # the rest scrolls
+
+    fields = {v.stringValue(): v for v in scroll.documentView().subviews() if hasattr(v, "stringValue")}
+    pops = [panel.popups[s.field][0] for s in SETTINGS]
+    for s, next_pop in zip(SETTINGS, pops[1:] + [None]):
+        name = fields[s.label]  # "Keep the keyboard in SKIPPER" was cut to "Keep the keyboard"
+        assert name.frame().size.height >= ui.text_height(name, name.frame().size.width)
+        if not s.note:
+            continue
+        note = fields[s.note].frame()
+        assert note.size.height >= ui.text_height(fields[s.note], ui.SETTINGS_NOTE_W)  # every line shows
+        if next_pop is not None:
+            assert next_pop.frame().origin.y >= note.origin.y + note.size.height  # and nothing sits on it

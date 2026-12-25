@@ -2,9 +2,9 @@ import json
 
 import pytest
 
-from friday.config import Config
-from friday.providers.base import ProviderError
-from friday.screen.agent import (
+from skipper.config import Config
+from skipper.providers.base import ProviderError
+from skipper.screen.agent import (
     STEP_SCHEMA,
     BadStep,
     ScreenAgent,
@@ -14,8 +14,8 @@ from friday.screen.agent import (
     parse_step,
     same_app,
 )
-from friday.screen.capture import FakeScreen, Shot
-from friday.screen.hands import RecordingHands
+from skipper.screen.capture import FakeScreen, Shot
+from skipper.screen.hands import RecordingHands
 
 SHOT = Shot(b"", "image/jpeg", 1229, 768, 1440, 900)
 
@@ -123,7 +123,7 @@ def test_schema_is_strict_everywhere():
 
 
 def test_prompts_name_the_mode_size_and_history():
-    cfg = Config(name="Friday", title="Boss")
+    cfg = Config(name="Skipper", title="Boss")
     assert "GUIDE MODE" in build_system(cfg, "guide")
     assert "LOOK MODE" in build_system(cfg, "look")
     assert "Always answer in Hindi" in build_system(cfg, "live", "Always answer in Hindi")
@@ -306,7 +306,7 @@ class MovingBrain(ScriptedBrain):
 
 
 def live_agent(tmp_path, steps, move_on):
-    from friday.screen.watch import Watchdog
+    from skipper.screen.watch import Watchdog
 
     hands = RecordingHands((10, 10))
     agent, brain, said, logged, *_ = make(tmp_path, [], hands=hands,
@@ -321,7 +321,7 @@ def test_moving_the_mouse_while_she_thinks_means_a_fresh_look(tmp_path):
                                                 step("Done.", status="done")], move_on=[1])
     assert agent.run("click it") == "done"
     assert [c[0] for c in agent.hands.calls] == ["click"]  # the first step was dropped, the second done
-    assert "Clicking." not in said  # she never announces a step she dropped
+    assert "Clicking." not in said  # he never announces a step he dropped
     assert any("fresh look" in line for line in logged)
     assert "moved the mouse while you were thinking" in agent.provider.calls[1]["prompt"]
 
@@ -348,11 +348,11 @@ class GrabbedOnce(RecordingHands):
         super().click(*a, **k)
         if not getattr(self, "grabbed", False):
             self.grabbed = True
-            self._pos = (900, 900)  # you grab the mouse right after her first click
+            self._pos = (900, 900)  # you grab the mouse right after his first click
 
 
 def grabbed_agent(tmp_path, takeover):
-    from friday.screen.watch import Watchdog
+    from skipper.screen.watch import Watchdog
 
     agent, brain, said, logged, *_ = make(
         tmp_path, [step("", [act("click", 1, 1), act("wait", amount=1), act("click", 2, 2)]),
@@ -367,20 +367,21 @@ def test_moving_it_while_she_acts_stops_her_when_set_to_stop(tmp_path):
     agent, _, said, _ = grabbed_agent(tmp_path, "stop")
     assert agent.run("click twice") == "stopped"
     assert [c[0] for c in agent.hands.calls] == ["click"]
-    assert "moved the mouse" in said[-1]
+    assert "moved the mouse" in said[-2]
+    assert said[-1].startswith("I did 1 step(s) before that. Say “undo”")  # what's done, and undo (Q12)
 
 
 def test_moving_it_while_she_acts_makes_her_let_go_then_carry_on_with_a_fresh_look(tmp_path):
     agent, brain, said, logged = grabbed_agent(tmp_path, "wait")
     assert agent.run("click twice") == "done"
     clicks = [c for c in agent.hands.calls if c[0] == "click"]
-    assert len(clicks) == 2  # her first click, then (after a fresh look) the next step's: the rest was dropped
+    assert len(clicks) == 2  # his first click, then (after a fresh look) the next step's: the rest was dropped
     assert said.count("Go ahead. I'll carry on when you're done.") == 1 and "Carrying on." in said
     assert len(brain.calls) == 2 and "this is a fresh look" in brain.calls[1]["prompt"]
 
 
 def test_while_she_waits_esc_twice_stops_her_and_a_long_takeover_hands_it_back(tmp_path):
-    from friday.screen.watch import ESC_TWICE, Watchdog
+    from skipper.screen.watch import ESC_TWICE, Watchdog
 
     agent, *_ = make(tmp_path, [])
     agent.poll_s = 0.001
@@ -400,19 +401,19 @@ def test_while_she_waits_esc_twice_stops_her_and_a_long_takeover_hands_it_back(t
 def test_typing_in_another_app_is_a_takeover_but_her_own_keys_and_typing_to_her_are_not():
     import threading
 
-    from friday.screen.watch import TYPED, Watchdog
+    from skipper.screen.watch import TYPED, Watchdog
 
     hands = RecordingHands((10, 10))
     idle = {"s": 0.0}
     dog = Watchdog(threading.Event(), hands, keys_idle=lambda: idle["s"])
-    hands.keyed_at = 99.95  # she pressed a key a moment ago
+    hands.keyed_at = 99.95  # he pressed a key a moment ago
     dog.check_once(now=100.0)
     assert not dog.stop.is_set()
-    idle["s"] = None  # your keyboard is in her bar: you're typing to her
+    idle["s"] = None  # your keyboard is in his bar: you're typing to him
     hands.keyed_at = float("-inf")
     dog.check_once(now=200.0)
     assert not dog.stop.is_set()
-    dog.disarm()  # she's thinking: keys don't count
+    dog.disarm()  # he's thinking: keys don't count
     idle["s"] = 0.0
     dog.check_once(now=300.0)
     assert not dog.stop.is_set()
@@ -440,7 +441,7 @@ def test_the_prompt_says_which_app_is_in_front():
 
 def test_she_wont_type_into_the_app_she_was_started_from(tmp_path):
     hands = RecordingHands((10, 10))
-    hands.host = hands.front = "Terminal"  # Notes never came forward: keys would land in her own terminal
+    hands.host = hands.front = "Terminal"  # Notes never came forward: keys would land in his own terminal
     agent, brain, said, logged, *_ = make(tmp_path, [
         step("New note.", [act("keys", text="cmd+n"), act("type", text="Groceries")]),
         step("Done.", status="done"),
@@ -478,7 +479,7 @@ def test_open_app_waits_for_the_app_to_come_forward(tmp_path):
     assert agent.run("new note") == "done"
     assert commands == ["open_app Notes"] and hands.calls == [("keys", "cmd+n")]  # typed only once it was in front
     assert "did not come to the front" not in brain.calls[1]["prompt"]
-    assert "open_app Notes" not in logged  # the command runner logs it, so she doesn't log it again
+    assert "open_app Notes" not in logged  # the command runner logs it, so he doesn't log it again
 
 
 def test_open_app_says_so_when_the_app_never_comes_forward(tmp_path):

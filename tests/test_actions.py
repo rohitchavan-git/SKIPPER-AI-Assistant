@@ -1,8 +1,8 @@
 import pytest
 
-from friday.actions import ActionRefused, Actions, parse
-from friday.durations import parse_duration, say_duration
-from friday.memory import Memory
+from skipper.actions import ActionRefused, Actions, parse
+from skipper.durations import parse_duration, say_duration
+from skipper.memory import Memory
 
 
 @pytest.mark.parametrize(

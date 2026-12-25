@@ -1,4 +1,4 @@
-"""Her ears while she works: spoken yes/no, "stop", and "Friday, ..." for a new task, in four languages."""
+"""His ears while he works: spoken yes/no, "stop", and "Rohit, ..." for a new task, in four languages."""
 
 import queue
 import threading
@@ -9,10 +9,10 @@ from test_agent import act, step
 from test_app import FakeView
 from test_full_access import full
 
-from friday.app.controller import Controller
-from friday.config import Config
-from friday.languages import is_stop, yes_or_no
-from friday.speech.ears import Ears
+from skipper.app.controller import Controller
+from skipper.config import Config
+from skipper.languages import is_stop, yes_or_no
+from skipper.speech.ears import Ears
 
 
 @pytest.mark.parametrize("text,answer", [
@@ -38,14 +38,14 @@ def test_is_stop(text, stop):
 class Ear:
     def __init__(self):
         self.events = []
-        self.ears = Ears(None, None, "friday", on_stop=lambda: self.events.append("stop"),
+        self.ears = Ears(None, None, "rohit", on_stop=lambda: self.events.append("stop"),
                          on_redirect=lambda text, lang: self.events.append(("redirect", text, lang)),
                          on_answer=lambda yes: self.events.append(("answer", yes)),
                          on_refused_yes=lambda: self.events.append("refused"))
 
 
 def test_stop_in_any_language_or_just_her_name():
-    for said in ["Stop", "Friday, stop", "ruko", "थांबा", "Friday!", "अरे फ्राइडे"]:
+    for said in ["Stop", "Rohit, stop", "ruko", "थांबा", "Rohit!", "अरे रोहित"]:
         e = Ear()
         assert e.ears.hear(said) == "stop", said
         assert e.events == ["stop"]
@@ -53,13 +53,13 @@ def test_stop_in_any_language_or_just_her_name():
 
 def test_a_new_task_needs_her_name():
     e = Ear()
-    assert e.ears.hear("Friday, open Safari instead", "en") == "redirect"
+    assert e.ears.hear("Rohit, open Safari instead", "en") == "redirect"
     assert e.events == [("redirect", "open Safari instead", "en")]
     e = Ear()
-    assert e.ears.hear("Friday, Notes kholo aur naya note banao", "en") == "redirect"
+    assert e.ears.hear("Rohit, Notes kholo aur naya note banao", "en") == "redirect"
     assert e.events[0][2] == "hinglish"
     e = Ear()
-    assert e.ears.hear("let's order pizza tonight") == "ignored"  # people talking near her
+    assert e.ears.hear("let's order pizza tonight") == "ignored"  # people talking near him
     assert e.events == []
 
 
@@ -72,7 +72,7 @@ def test_answers_while_she_asks():
     e = Ear()
     e.ears.expect(True)
     assert e.ears.hear("the weather is nice") == "ignored"
-    assert e.ears.hear("Friday, nako") == "answer"
+    assert e.ears.hear("Rohit, nako") == "answer"
     assert e.events == [("answer", False)]
 
 
@@ -89,7 +89,7 @@ def test_a_spoken_yes_cant_spend_money_but_no_can_refuse():
 def test_a_new_task_while_she_asks_is_a_no_and_the_new_task():
     e = Ear()
     e.ears.expect(True)
-    assert e.ears.hear("Friday, open Music instead", "en") == "redirect"
+    assert e.ears.hear("Rohit, open Music instead", "en") == "redirect"
     assert e.events == [("answer", False), ("redirect", "open Music instead", "en")]
 
 
@@ -138,11 +138,11 @@ def test_the_ears_listen_until_closed_and_not_to_her_own_voice():
     mic, stt = ScriptedMic(), ScriptedSTT("stop")
     talking = [True]
     stops = []
-    ears = Ears(mic, stt, "friday", on_stop=lambda: stops.append(1), on_redirect=lambda *a: None,
+    ears = Ears(mic, stt, "rohit", on_stop=lambda: stops.append(1), on_redirect=lambda *a: None,
                 quiet=lambda: talking[0])
     ears.start()
     assert not mic.muted
-    mic.say()  # heard while her own voice plays: dropped
+    mic.say()  # heard while his own voice plays: dropped
     time.sleep(0.3)
     assert stops == [] and stt.texts == ["stop"]
     talking[0] = False
@@ -179,7 +179,13 @@ class FakeAgent:
     def __init__(self):
         self.stop = threading.Event()
         self.reason = None
+        self.paused = None
         self.lang = "hi"
+
+    def pause_by(self, reason="you asked me to wait"):
+        self.paused = reason
+        self.stop.set()  # (the real one waits for carry on; enough here to end the test's task)
+        return True
 
     def stop_by(self, reason="", quietly=False):
         self.reason = (reason, quietly)
@@ -205,6 +211,9 @@ class WorkingAssistant:
 
     def stop_screen(self, reason="", quietly=False):
         self._agent.stop_by(reason, quietly)
+
+    def pause_screen(self, reason="you asked me to wait"):
+        return self._agent.pause_by(reason)
 
     def handle(self, text, language=""):
         self.log.append((text, language))
@@ -245,9 +254,9 @@ def wait_for(cond, s=3.0):
     return cond()
 
 
-def test_in_the_panel_saying_friday_and_a_task_redirects_her(tmp_path, monkeypatch):
-    monkeypatch.delenv("FRIDAY_APP_BUNDLE", raising=False)
-    mic, stt = ScriptedMic(), ScriptedSTT("Friday, open Safari instead")
+def test_in_the_panel_saying_skipper_and_a_task_redirects_her(tmp_path, monkeypatch):
+    monkeypatch.delenv("SKIPPER_APP_BUNDLE", raising=False)
+    mic, stt = ScriptedMic(), ScriptedSTT("Rohit, open Safari instead")
     c, view, log, made = panel(tmp_path, stt, mic)
     c.submit("work")
     assert wait_for(lambda: c.state == "acting")
@@ -261,19 +270,31 @@ def test_in_the_panel_saying_friday_and_a_task_redirects_her(tmp_path, monkeypat
 
 
 def test_in_the_panel_saying_stop_stops_her(tmp_path, monkeypatch):
-    monkeypatch.delenv("FRIDAY_APP_BUNDLE", raising=False)
+    monkeypatch.delenv("SKIPPER_APP_BUNDLE", raising=False)
+    mic, stt = ScriptedMic(), ScriptedSTT("बस", language="hi")
+    c, view, log, made = panel(tmp_path, stt, mic)
+    c.submit("work")
+    assert wait_for(lambda: c.state == "acting")
+    mic.say()
+    c.wait(5)
+    assert made[0]._agent.reason == ("you said stop", False) and made[0]._agent.paused is None
+    assert log == [("work", "")]
+
+
+def test_in_the_panel_saying_ruko_pauses_him_instead(tmp_path, monkeypatch):
+    """Review N1: "wait", "ruko", "थांबा" pause him until you say carry on; "stop" and "bas" end the task."""
+    monkeypatch.delenv("SKIPPER_APP_BUNDLE", raising=False)
     mic, stt = ScriptedMic(), ScriptedSTT("रुको", language="hi")
     c, view, log, made = panel(tmp_path, stt, mic)
     c.submit("work")
     assert wait_for(lambda: c.state == "acting")
     mic.say()
     c.wait(5)
-    assert made[0]._agent.reason == ("you said stop", False)
-    assert log == [("work", "")]
+    assert made[0]._agent.paused == "you asked me to wait" and made[0]._agent.reason is None
 
 
 def test_in_the_panel_money_needs_the_button_not_a_spoken_yes(tmp_path, monkeypatch):
-    monkeypatch.delenv("FRIDAY_APP_BUNDLE", raising=False)
+    monkeypatch.delenv("SKIPPER_APP_BUNDLE", raising=False)
     mic, stt = ScriptedMic(), ScriptedSTT("haan", "yes")
     c, view, log, made = panel(tmp_path, stt, mic)
     c.submit("pay")
@@ -289,7 +310,7 @@ def test_in_the_panel_money_needs_the_button_not_a_spoken_yes(tmp_path, monkeypa
 
 
 def test_in_the_panel_a_spoken_no_answers(tmp_path, monkeypatch):
-    monkeypatch.delenv("FRIDAY_APP_BUNDLE", raising=False)
+    monkeypatch.delenv("SKIPPER_APP_BUNDLE", raising=False)
     mic, stt = ScriptedMic(), ScriptedSTT("नाही")
     c, view, log, made = panel(tmp_path, stt, mic)
     c.submit("pay")
@@ -300,7 +321,7 @@ def test_in_the_panel_a_spoken_no_answers(tmp_path, monkeypatch):
 
 
 def test_no_ears_until_the_microphone_has_worked_here(tmp_path, monkeypatch):
-    monkeypatch.delenv("FRIDAY_APP_BUNDLE", raising=False)
+    monkeypatch.delenv("SKIPPER_APP_BUNDLE", raising=False)
     mic, stt = ScriptedMic(), ScriptedSTT("stop")
     c, view, log, made = panel(tmp_path, stt, mic, voice=False)
     c.submit("work")
@@ -311,7 +332,7 @@ def test_no_ears_until_the_microphone_has_worked_here(tmp_path, monkeypatch):
 
 
 def test_ears_can_be_turned_off(tmp_path, monkeypatch):
-    monkeypatch.delenv("FRIDAY_APP_BUNDLE", raising=False)
+    monkeypatch.delenv("SKIPPER_APP_BUNDLE", raising=False)
     mic, stt = ScriptedMic(), ScriptedSTT("stop")
     c, view, log, made = panel(tmp_path, stt, mic)
     c.cfg.listen_while_working = "off"
@@ -322,7 +343,7 @@ def test_ears_can_be_turned_off(tmp_path, monkeypatch):
     c.wait(5)
 
 
-# ---- hands-free mode (`friday`) -------------------------------------------------------------------
+# ---- hands-free mode (`skipper`) -------------------------------------------------------------------
 
 
 class VoiceAssistant:
@@ -352,9 +373,9 @@ class Out:
 
 
 def test_hands_free_a_new_task_waits_for_the_current_one(tmp_path):
-    from friday.listen import _give_ears
+    from skipper.listen import _give_ears
 
-    mic, stt = ScriptedMic(), ScriptedSTT("Friday, open Music instead")
+    mic, stt = ScriptedMic(), ScriptedSTT("Rohit, open Music instead")
     a, pending = VoiceAssistant(), []
     _give_ears(a, VoiceSpeaker(), stt, Config(home=tmp_path), Out(), mic, pending)
     a.on_screen_change(True)
@@ -365,7 +386,7 @@ def test_hands_free_a_new_task_waits_for_the_current_one(tmp_path):
 
 
 def test_hands_free_answer_by_voice(tmp_path, capsys):
-    from friday.listen import _give_ears
+    from skipper.listen import _give_ears
 
     mic, stt = ScriptedMic(), ScriptedSTT("होय")
     a = VoiceAssistant()
@@ -378,14 +399,14 @@ def test_hands_free_answer_by_voice(tmp_path, capsys):
 
 
 def test_hands_free_money_needs_a_typed_y(tmp_path):
-    from friday.listen import answer_by_voice_or_typing
+    from skipper.listen import answer_by_voice_or_typing
 
     q = queue.Queue()
     assert answer_by_voice_or_typing(q, timeout=0.3) is False  # silence is no
     q.put(False)
     assert answer_by_voice_or_typing(q, timeout=2) is False
     out = Out()
-    from friday.listen import _give_ears
+    from skipper.listen import _give_ears
 
     mic, stt = ScriptedMic(), ScriptedSTT("yes")
     a = VoiceAssistant()
@@ -398,7 +419,7 @@ def test_hands_free_money_needs_a_typed_y(tmp_path):
     t.start()
     assert wait_for(lambda: any("type y" in line for line in out.lines))
     assert not result and time.monotonic() - started < 3  # a spoken yes didn't answer it
-    a.on_screen_change(False)  # her task ended: the question counts as no
+    a.on_screen_change(False)  # his task ended: the question counts as no
     t.join(2)
     assert result == [False]
 
@@ -424,7 +445,7 @@ def test_the_second_reading_of_a_short_word_counts_only_for_answers_and_stop():
     e = Ear()
     assert e.ears.hear_any([("Look.", "en", -0.6), ("बस।", "hi", -0.1)]) == "stop"
     e = Ear()  # a primed reading can't start a new task
-    assert e.ears.hear_any([("Notes, Callow.", "en", -0.3), ("Friday, Notes kholo", "en", -0.1)]) == "ignored"
+    assert e.ears.hear_any([("Notes, Callow.", "en", -0.3), ("Rohit, Notes kholo", "en", -0.1)]) == "ignored"
     assert e.events == []
     e = Ear()  # the plain reading wins when it already means something
     e.ears.expect(True)
@@ -439,7 +460,7 @@ def test_ears_use_the_two_readings_from_whisper(tmp_path):
             return [("Bye.", "en", -1.0), ("नको.", "mr", -0.06)]
 
     mic, answers = ScriptedMic(), []
-    ears = Ears(mic, TwoReadings(), "friday", on_stop=lambda: None, on_redirect=lambda *a: None,
+    ears = Ears(mic, TwoReadings(), "rohit", on_stop=lambda: None, on_redirect=lambda *a: None,
                 on_answer=answers.append, languages=("en", "hi", "mr"))
     ears.start()
     ears.expect(True)
@@ -450,7 +471,7 @@ def test_ears_use_the_two_readings_from_whisper(tmp_path):
 
 
 def test_ears_languages():
-    from friday.speech.ears import ears_languages
+    from skipper.speech.ears import ears_languages
 
     assert ears_languages("") == ("en", "hi", "mr")
     assert ears_languages("hinglish") == ("en", "hi", "mr")
@@ -458,10 +479,10 @@ def test_ears_languages():
 
 
 def test_the_priming_words_are_ones_she_understands():
-    from friday.speech.stt import EARS_PROMPTS
+    from skipper.speech.stt import EARS_PROMPTS
 
     for lang, prompt in EARS_PROMPTS.items():
         for word in prompt.replace("।", ".").split("."):
             word = word.strip()
-            if word and word.lower() not in {"friday", "फ्राइडे"}:
+            if word and word.lower() not in {"rohit", "रोहित"}:
                 assert yes_or_no(word) is not None or is_stop(word), (lang, word)
