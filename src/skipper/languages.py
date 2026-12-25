@@ -629,6 +629,18 @@ PHRASES: dict[str, dict[str, str]] = {
         "mr": "पैसे खर्च करण्यासाठी Yes वर क्लिक करा. \"नाही\" म्हणू शकता.",
         "hinglish": "Paise kharch karne ke liye Yes pe click kijiye. \"Nahi\" bol sakte hain.",
     },
+    "click_yes_unsure": {  # ears that can't say how sure they are (Sarvam): a spoken yes never counts
+        "en": "I can't be sure enough of a spoken yes, so click Yes. Saying no works.",
+        "hi": "बोली हुई हाँ पर मैं पूरा भरोसा नहीं कर सकता, इसलिए Yes पर क्लिक कीजिए। \"नहीं\" बोल सकते हैं।",
+        "mr": "बोललेल्या होकारावर मी पूर्ण खात्री ठेवू शकत नाही, म्हणून Yes वर क्लिक करा. \"नाही\" म्हणू शकता.",
+        "hinglish": "Boli hui haan par main poora bharosa nahi kar sakta, isliye Yes pe click kijiye. \"Nahi\" bol sakte hain.",
+    },
+    "type_y_unsure": {
+        "en": "I can't be sure enough of a spoken yes, so type y. Saying no works.",
+        "hi": "बोली हुई हाँ पर मैं पूरा भरोसा नहीं कर सकता, इसलिए y टाइप कीजिए। \"नहीं\" बोल सकते हैं।",
+        "mr": "बोललेल्या होकारावर मी पूर्ण खात्री ठेवू शकत नाही, म्हणून y टाइप करा. \"नाही\" म्हणू शकता.",
+        "hinglish": "Boli hui haan par main poora bharosa nahi kar sakta, isliye y type kijiye. \"Nahi\" bol sakte hain.",
+    },
     "type_y_to_pay": {
         "en": "To spend money, type y. Saying no works.",
         "hi": "पैसे ख़र्च करने के लिए y टाइप कीजिए। \"नहीं\" बोल सकते हैं।",

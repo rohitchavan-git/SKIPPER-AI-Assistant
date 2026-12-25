@@ -166,7 +166,7 @@ skipper --stt local:small      # faster-whisper, for Intel Macs, Linux and Windo
 - Your recordings go to Sarvam and it charges by the minute ([prices](https://docs.sarvam.ai/api/getting-started/pricing)). The default stays Whisper on your Mac.
 - Sarvam keeps what it receives until you set a period: choose "No retention" in its Settings > Workspace > Data policy ([its page on this](https://docs.sarvam.ai/api/platform/data-retention)).
 - He doesn't open the app while you're still talking, since each reading costs money; he starts when you finish.
-- Sarvam doesn't say how sure it is of a word, so a spoken "yes" to his questions doesn't count: click Yes. A spoken "no" and "stop" work.
+- Sarvam doesn't say how sure it is of a word, so a spoken "yes" to his questions doesn't count, and he tells you to click Yes. A spoken "no" and "stop" work.
 - It knows English and Indian languages only. If it can't be reached he says so; switch back to On this Mac to carry on without it.
 
 ## The panel: SKIPPER.app

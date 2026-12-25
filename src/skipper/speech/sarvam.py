@@ -68,6 +68,8 @@ class SarvamSTT:
 
     live_ok = False  # every reading is paid for and leaves the Mac: only what you finished saying is sent
 
+    never_sure = True  # see UNSURE: a spoken yes is always sent to the button
+
     def __init__(self, model: str = "", api_key: str | None = None, language: str = "", who: str = "Rohit") -> None:
         if not api_key:
             raise STTError(NO_KEY)

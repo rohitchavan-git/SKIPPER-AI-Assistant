@@ -380,6 +380,10 @@ class Actions:
         """Timers that haven't gone off: (key, label, when it rings)."""
         return [(key, *self._rings[key]) for key in list(self._timers) if key in self._rings]
 
+    def keep_timers(self, old: "Actions") -> None:
+        """Timers set before a setting changed: the same ones, so they still leave the list when they ring."""
+        self.timers, self._timers, self._rings = old.timers, old._timers, old._rings
+
     def cancel_timer(self, key: str) -> bool:
         """Cancel, in the Activity window: the same as undoing the step that set it. False when it has gone off."""
         if self.journal is not None:

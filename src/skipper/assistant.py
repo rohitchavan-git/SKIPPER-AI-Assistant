@@ -116,6 +116,15 @@ class Assistant:
         self.apps: dict[str, str] | None = None  # installed apps, for "open <app>" (None: look on this Mac)
         self.app_wait_s = 3.0  # after opening an app, how long to wait for it to come to the front
 
+    def take_over(self, old: "Assistant") -> None:
+        """You changed a setting and this one replaces `old`: the conversation goes on, timers can still be seen
+        and cancelled, and "undo that" and "do it again" still reach what he did before the change."""
+        self.history = list(old.history)
+        self.last_request, self.unread = old.last_request, old.unread
+        self.actions.keep_timers(old.actions)
+        if self.journal is not None and old.journal is not None:
+            self.journal.started = old.journal.started
+
     # ---- the screen -------------------------------------------------------
 
     def private(self) -> bool:

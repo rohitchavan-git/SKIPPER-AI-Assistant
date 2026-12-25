@@ -279,6 +279,33 @@ def test_a_timer_shows_and_can_be_cancelled(tmp_path, journal):
     assert not c.stop_waiting("timer", timer.key)
 
 
+def test_a_timer_is_still_there_after_a_setting_changes(tmp_path):
+    c = Controller(Config(home=tmp_path), FakeView(), make_assistant=lambda cfg, console: assistant(tmp_path, ""))
+    before = c.assistant()
+    before.actions.run("timer 10m tea")
+    c.update("speed", "fastest")
+    assert c.assistant() is not before
+    [timer] = c.activity().waiting
+    assert c.assistant().journal.last().what.startswith("Timer set")  # "undo that" reaches it too
+    assert c.stop_waiting("timer", timer.key) and c.activity().waiting == ()
+
+
+@pytest.mark.parametrize("said", ["show me your activity", "Rohit, show me your activity"])
+def test_asking_for_it_while_he_works_does_not_stop_him(tmp_path, said):
+    c, a, agent = panel(tmp_path, "On it.\n>> screen in Notes, new note")
+    shown = []
+    c.assistant()
+    a.show_activity = lambda: shown.append(1)
+    c.submit("make a note")
+    assert agent.started.wait(3)
+    assert c.submit(said)  # typed
+    c._redirect("show me your activity", "en")  # said, with his name in front
+    assert shown == [1, 1] and c.busy and c._pending is None
+    agent.go.set()
+    c.wait(3)
+    assert [f.result for f in c.activity().finished] == ["Done"]
+
+
 # ---- asking for it ----------------------------------------------------------------------------------
 
 

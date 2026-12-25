@@ -357,7 +357,8 @@ class Controller:
                     on_answer=self.answer, log=self.log, languages=ears_languages(self.cfg.language),
                     quiet=lambda: bool(getattr(speaker, "busy", False))
                     or time.monotonic() - getattr(speaker, "last_spoke", 0.0) < 0.4,
-                    on_refused_yes=lambda: self.view.note(phrase("click_yes_to_pay", self._lang())))
+                    on_refused_yes=lambda: self.view.note(phrase("click_yes_to_pay", self._lang())),
+                    on_unsure_yes=lambda: self.view.note(phrase("click_yes_unsure", self._lang())))
         self._ears, self._ears_mic = ears, mic
         self.view.voice = True
         ears.start()
@@ -385,10 +386,23 @@ class Controller:
 
     def _redirect(self, text: str, language: str) -> None:
         """You said "Rohit, ..." while he worked: stop, then do that instead."""
+        if self._shows_activity(text):
+            return
         self._pending = (text, language)
         if self._assistant is not None:
             self._assistant.stop_screen(quietly=True)
         self.answer(False)
+
+    def _shows_activity(self, text: str) -> bool:
+        """"Show me your activity" while he works: open the window and let him go on. Never stops the task or
+        answers his question."""
+        from ..instant import asks_activity
+
+        show = getattr(self._assistant, "show_activity", None)
+        if show is None or not asks_activity(text, self.cfg.wake_word):
+            return False
+        show()
+        return True
 
     def _next_job(self) -> Callable[[], None] | None:
         pending, self._pending = self._pending, None
@@ -500,6 +514,8 @@ class Controller:
         lang = heard_style("", words) or self._lang()
         if self.log:
             self.log(f"you (typed, while he worked): {text}")
+        if self._shows_activity(words):
+            return True
         said = answer_language(self.cfg.reply_language, lang, words)  # his notes back to you
         if self.state == "asking":
             yes = yes_or_no(words) if words else None
@@ -873,7 +889,11 @@ class Controller:
             threading.Thread(target=lambda: (self.wait(), self._rebuild()), daemon=True).start()
             return
         self._assistant = None
-        self.assistant().history = list(old.history)
+        new = self.assistant()
+        if hasattr(new, "take_over"):
+            new.take_over(old)
+        else:
+            new.history = list(old.history)
 
     def reset_memory(self) -> int:
         from ..memory import Memory

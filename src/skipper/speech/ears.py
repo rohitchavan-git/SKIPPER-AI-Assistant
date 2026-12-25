@@ -44,6 +44,7 @@ class Ears:
         quiet: Callable[[], bool] = lambda: False,
         log: Callable[[str], None] | None = None,
         on_refused_yes: Callable[[], None] | None = None,
+        on_unsure_yes: Callable[[], None] | None = None,
         languages: tuple[str, ...] = (),
         on_pause: Callable[[], bool] | None = None,
         on_carry_on: Callable[[], bool] | None = None,
@@ -53,6 +54,7 @@ class Ears:
         self.quiet = quiet  # True while his own voice is playing: don't listen to himself
         self.log = log
         self.on_refused_yes = on_refused_yes
+        self.on_unsure_yes = on_unsure_yes  # a yes to these ears never counts: tell you to use the button
         self.on_pause, self.on_carry_on = on_pause, on_carry_on  # "wait" and "carry on" (review N1)
         self.languages = languages  # what you speak: short words are only heard as one of these
         self._expecting = False
@@ -132,6 +134,11 @@ class Ears:
         words = rest if addressed else text
         if self._expecting:
             answer = yes_or_no(words) if words else None
+            if answer is True and getattr(self.stt, "never_sure", False):
+                self._log(f"heard yes ({text}), but these ears can't say how sure they are: it needs the button")
+                if self.on_unsure_yes:
+                    self.on_unsure_yes()
+                return "refused"
             if answer is True and confidence < YES_MIN_CONFIDENCE:
                 self._log(f"maybe a yes ({text}), but not clear enough: say it again, or click")
                 return "ignored"

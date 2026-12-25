@@ -25,6 +25,9 @@ instead of adding to it. History belongs in git, plans in `DEVELOPMENT_PLAN.md`.
   Confirm was no longer held back); Return or Space could submit a job form; a password or code stayed in the
   journal's words; Sarvam's ears stayed open until the task ended after switching back; the list of where you've
   applied went to the brain with the next request.
+- Fixed in a second check, on Linux and not yet tried on the Mac: a timer vanished from Activity (and from Undo) after
+  a setting changed; "show me your activity" while he worked stopped the task; a spoken yes through Sarvam got no
+  answer, and now he says to use the button.
 - The Mac's PDF reader (PDFKit) read made-up résumés well: two pages, two columns, locked, scanned and damaged ones.
 - In Private mode the journal still has the words of the steps (a saved note's text), because Undo needs them.
 - Sarvam (`--stt sarvam`, `--tts sarvam`): tested with a stand-in for its service, never with a real key or voice.

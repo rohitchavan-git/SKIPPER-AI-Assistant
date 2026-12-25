@@ -126,12 +126,12 @@ def test_a_spoken_yes_is_never_sure_enough_but_no_and_stop_count():
     class Mic:
         rate = RATE
 
-    answers, stops = [], []
+    answers, stops, told = [], [], []
     e = Ears(Mic(), ears(answering()), "rohit", on_stop=lambda: stops.append(1), on_redirect=lambda *a: None,
-             on_answer=answers.append)
+             on_answer=answers.append, on_unsure_yes=lambda: told.append(1))
     sure = e.stt.last_confidence
     e.expect(True)
-    assert e.hear("हाँ", "hi", sure) == "ignored" and answers == []
+    assert e.hear("हाँ", "hi", sure) == "refused" and answers == [] and told == [1]  # and you hear what to do
     assert e.hear("नहीं", "hi", sure) == "answer" and answers == [False]
     assert e.hear("stop", "en", sure) == "stop" and stops == [1]
 
