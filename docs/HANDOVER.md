@@ -7,10 +7,9 @@ instead of adding to it. History belongs in git, plans in `DEVELOPMENT_PLAN.md`.
 
 ## Current state
 
-- Version 0.15.0. `main` on GitHub has everything up to pull request #4.
-- Pull request #6 (`feature/patient-voice`) has help at the right moment (plan #16), the project setup for Claude
-  and the patient voice (plan #14). It replaces #5, which is closed.
-- `claude/project-thread-4rgit0` is that branch plus the first slice of job applications (plan #22, draft pull request #7)
+- Version 0.15.0. `main` on GitHub has everything up to pull request #6: help at the right moment (plan #16), the
+  project setup for Claude and the patient voice (plan #14).
+- `claude/project-thread-4rgit0` is `main` plus the first slice of job applications (plan #22, draft pull request #7)
   and Sarvam for Hindi and Marathi (plan #19), the Activity view (plan #11), and then a PDF
   résumé and the biodata (plan #22).
 - The local `main` branch is behind GitHub's: update it before starting a new branch from it.
@@ -19,10 +18,10 @@ instead of adding to it. History belongs in git, plans in `DEVELOPMENT_PLAN.md`.
 
 - Tested with stand-ins only: the suggestion card, waiting through pauses, short spoken replies, and filling in a
   real job form. Try them before merging.
-- Pull request #7 was checked on the Mac (local branch `claude/pr7-mac-check-2ef7f1`, from `ce682ab`, not pushed).
+- Pull request #7 was checked on the Mac and the fixes are in it.
   The full test suite passes there (1,658 tests; one is skipped, since it is only for computers without AppKit), and
-  so does lint. These fixes have to go into #7 before it is merged.
-- Fixed on that branch: a request about a position in shares counted as a job application (it got your details, and
+  so does lint.
+- Fixed in that check: a request about a position in shares counted as a job application (it got your details, and
   Confirm was no longer held back); Return or Space could submit a job form; a password or code stayed in the
   journal's words; Sarvam's ears stayed open until the task ended after switching back; the list of where you've
   applied went to the brain with the next request.
@@ -40,6 +39,6 @@ instead of adding to it. History belongs in git, plans in `DEVELOPMENT_PLAN.md`.
 
 ## Next
 
-1. Try the features above on the Mac, then merge pull request #6, and job applications after it.
+1. Reinstall from `main`, and try the patient voice and the suggestion card. Then try #7's features and merge it.
 2. Run the real-task check on 0.15 while the Mac is free.
 3. Take the next item from `DEVELOPMENT_PLAN.md`.
