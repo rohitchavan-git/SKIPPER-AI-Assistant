@@ -3,9 +3,9 @@ import math
 import threading
 import time
 
-from friday.listen import find_wake
-from friday.speech.tts import Speaker, parse_say_voices, voice_base
-from friday.speech.vad import EnergyVAD
+from skipper.listen import find_wake
+from skipper.speech.tts import Speaker, parse_say_voices, voice_base
+from skipper.speech.vad import EnergyVAD
 
 RATE = 16000
 
@@ -40,11 +40,11 @@ def test_vad_ignores_a_short_click():
 
 
 def test_wake_word():
-    assert find_wake("Friday, open Safari", "friday") == (True, "open Safari")
-    assert find_wake("hey fryday what's the time", "friday") == (True, "what's the time")
-    assert find_wake("What's the weather, Friday?", "friday") == (True, "What's the weather")
-    assert find_wake("Friday.", "friday") == (True, "")
-    assert find_wake("let's order pizza", "friday") == (False, "let's order pizza")
+    assert find_wake("Rohit, open Safari", "rohit") == (True, "open Safari")
+    assert find_wake("hey skiper what's the time", "skipper") == (True, "what's the time")
+    assert find_wake("What's the weather, Rohit?", "rohit") == (True, "What's the weather")
+    assert find_wake("Rohit.", "rohit") == (True, "")
+    assert find_wake("let's order pizza", "rohit") == (False, "let's order pizza")
 
 
 class FakeClip:

@@ -1,15 +1,15 @@
-"""Her replies as text on screen: the bubble's timing, drawing and plumbing."""
+"""His replies as text on screen: the bubble's timing, drawing and plumbing."""
 
 import json
 import sys
 
 import pytest
 
-from friday.config import Config
-from friday.screen import caption
-from friday.screen.caption import CaptionState, Captions, reading_secs, render, wrap
-from friday.speech import tts
-from friday.speech.tts import CaptionClip, ScreenText, Speaker, create_engine
+from skipper.config import Config
+from skipper.screen import caption
+from skipper.screen.caption import CaptionState, Captions, reading_secs, render, wrap
+from skipper.speech import tts
+from skipper.speech.tts import CaptionClip, ScreenText, Speaker, create_engine
 
 
 def test_sentences_of_one_reply_stack_up_then_go():
@@ -90,13 +90,13 @@ def test_captions_start_the_helper_once_and_restart_it_if_it_dies(monkeypatch):
         return started[-1]
 
     monkeypatch.setattr(caption.subprocess, "Popen", popen)
-    c = Captions("Friday")
+    c = Captions("Skipper")
     c.clear()  # nothing running yet: nothing to clear, nothing started
     assert started == []
     c.show("Hello, Boss.")
     c.show("All set.")
     assert len(started) == 1
-    assert started[0].argv[1:] == ["-m", "friday.screen.caption", "Friday"]
+    assert started[0].argv[1:] == ["-m", "skipper.screen.caption", "Skipper"]
     assert started[0].written == [{"text": "Hello, Boss."}, {"text": "All set."}]
     started[0].alive = False
     c.show("Back again.")
@@ -172,16 +172,16 @@ class FakePanel:
         assert self.now < 120, "the helper never finished"
 
 
-def test_the_helper_keeps_the_last_caption_up_after_friday_exits():
+def test_the_helper_keeps_the_last_caption_up_after_skipper_exits():
     import os
 
-    from friday.screen.caption import serve
+    from skipper.screen.caption import serve
 
     read_end, write_end = os.pipe()
     os.write(write_end, b'{"text": "It\'s 12:06 PM, Boss."}\nnot json\n{"text": "Anything else?"}\n')
-    os.close(write_end)  # a one-off `friday chat "..."` exits right after replying
+    os.close(write_end)  # a one-off `skipper chat "..."` exits right after replying
     panel = FakePanel()
-    serve(panel, read_end, "Friday", clock=panel.clock)
+    serve(panel, read_end, "Skipper", clock=panel.clock)
     os.close(read_end)
     assert len(panel.shown) == 1 and panel.shown[0][0] < 0.1  # both sentences, in one bubble, at once
     assert panel.hidden == 1
@@ -192,7 +192,7 @@ def test_the_helper_keeps_the_last_caption_up_after_friday_exits():
 def test_the_helper_hides_at_once_on_clear():
     import os
 
-    from friday.screen.caption import serve
+    from skipper.screen.caption import serve
 
     read_end, write_end = os.pipe()
     os.write(write_end, b'{"text": "Working on it."}\n{"clear": true}\n')

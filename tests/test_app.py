@@ -1,4 +1,4 @@
-"""The panel (`friday app`), without a screen: its logic, settings and shortcut."""
+"""The panel (`skipper app`), without a screen: its logic, settings and shortcut."""
 
 import os
 import threading
@@ -6,11 +6,11 @@ import time
 
 import pytest
 
-from friday.app.controller import Controller, PanelConsole
-from friday.app.settings import CONTROL, LANGUAGE, SETTINGS, SHORTCUT, carbon_hotkey, save, shortcut_label
-from friday.config import Config
-from friday.speech.mic import level
-from friday.speech.vad import EnergyVAD
+from skipper.app.controller import Controller, PanelConsole
+from skipper.app.settings import CONTROL, LANGUAGE, SETTINGS, SHORTCUT, carbon_hotkey, save, shortcut_label
+from skipper.config import Config
+from skipper.speech.mic import level
+from skipper.speech.vad import EnergyVAD
 
 
 class FakeView:
@@ -30,6 +30,9 @@ class FakeView:
 
     def note(self, text):
         self.calls.append(("note", text))
+
+    def progress(self, text):
+        self.calls.append(("progress", text))
 
     def level(self, value):
         self.calls.append(("level", round(value, 2)))
@@ -104,7 +107,7 @@ def test_a_typed_request_is_answered_in_the_panel(tmp_path):
 
 def test_hinglish_typed_is_answered_in_hinglish(tmp_path):
     c, view, made = controller(tmp_path)
-    c.submit("Friday, mera WhatsApp kholo aur Mom ko message bhejo")
+    c.submit("Rohit, mera WhatsApp kholo aur Mom ko message bhejo")
     c.wait(2)
     assert made[0].handled[0][1] == "hinglish"
 
@@ -114,7 +117,7 @@ def test_one_request_at_a_time(tmp_path):
     c, view, made = controller(tmp_path, gate=gate)
     assert c.submit("first")
     assert not c.listen()
-    assert c.submit("second")  # typed while she's busy: it comes next
+    assert c.submit("second")  # typed while he's busy: it comes next
     assert ("note", "Next, after this: second") in view.calls
     gate.set()
     c.wait(2)
@@ -145,7 +148,7 @@ def test_she_steps_out_of_the_way_before_using_your_apps(tmp_path):
     c.submit("screen")
     c.wait(2)
     kinds = [k for k, _ in view.calls]
-    assert kinds.index("release") < kinds.index("note")  # the keyboard is given back before she acts
+    assert kinds.index("release") < kinds.index("note")  # the keyboard is given back before he acts
     assert view.states[:3] == ["thinking", "acting", "thinking"]
 
 
@@ -218,12 +221,12 @@ def test_the_microphone_hears_one_request(tmp_path):
     mics = []
     c, view, made = controller(
         tmp_path, make_mic=lambda on_level: mics.append(FakeMic(on_level, b"\x01\x00" * 800)) or mics[-1],
-        make_stt=lambda cfg: FakeSTT("फ्राइडे, नोट्स खोलो", "hi"))
+        make_stt=lambda cfg: FakeSTT("रोहित, नोट्स खोलो", "hi"))
     assert c.listen()
     c.wait(2)
     assert view.states[:2] == ["listening", "thinking"]
     assert ("level", 0.5) in view.calls and ("level", 0.0) in view.calls  # the waveform moves, then rests
-    assert ("you", "नोट्स खोलो") in view.calls  # her name is taken off
+    assert ("you", "नोट्स खोलो") in view.calls  # his name is taken off
     assert made[0].handled == [("नोट्स खोलो", "hi")]
     assert mics[0].stopped  # the microphone is closed again
 
@@ -240,7 +243,7 @@ def test_clicking_the_waveform_answers_what_you_said_so_far(tmp_path):
 
 
 def test_nothing_heard(tmp_path, monkeypatch):
-    import friday.app.controller as ctl
+    import skipper.app.controller as ctl
 
     monkeypatch.setattr(ctl, "LISTEN_FOR_S", 0.05)
     c, view, made = controller(tmp_path, make_mic=lambda on_level: FakeMic(on_level),
@@ -290,16 +293,16 @@ def test_changing_the_language_keeps_the_speech_model(tmp_path):
 
 def test_saving_keeps_your_other_lines(tmp_path, monkeypatch):
     env = tmp_path / ".env"
-    env.write_text("# mine\nOPENAI_API_KEY=sk-x\nFRIDAY_CONTROL=full\nFRIDAY_LANGUAGE=hi\n")
-    monkeypatch.delenv("FRIDAY_CONTROL", raising=False)
+    env.write_text("# mine\nOPENAI_API_KEY=sk-x\nSKIPPER_CONTROL=full\nSKIPPER_LANGUAGE=hi\n")
+    monkeypatch.delenv("SKIPPER_CONTROL", raising=False)
     save(env, {"control": "live", "language": "", "shortcut": "ctrl+alt+space"})
-    assert env.read_text() == "# mine\nOPENAI_API_KEY=sk-x\nFRIDAY_CONTROL=live\nFRIDAY_SHORTCUT=ctrl+alt+space\n"
-    assert os.environ["FRIDAY_CONTROL"] == "live" and "FRIDAY_LANGUAGE" not in os.environ
-    monkeypatch.delenv("FRIDAY_CONTROL")
-    monkeypatch.delenv("FRIDAY_SHORTCUT")
+    assert env.read_text() == "# mine\nOPENAI_API_KEY=sk-x\nSKIPPER_CONTROL=live\nSKIPPER_SHORTCUT=ctrl+alt+space\n"
+    assert os.environ["SKIPPER_CONTROL"] == "live" and "SKIPPER_LANGUAGE" not in os.environ
+    monkeypatch.delenv("SKIPPER_CONTROL")
+    monkeypatch.delenv("SKIPPER_SHORTCUT")
     save(tmp_path / "new" / ".env", {"control": "full"})
-    assert (tmp_path / "new" / ".env").read_text().endswith("FRIDAY_CONTROL=full\n")
-    monkeypatch.delenv("FRIDAY_CONTROL")
+    assert (tmp_path / "new" / ".env").read_text().endswith("SKIPPER_CONTROL=full\n")
+    monkeypatch.delenv("SKIPPER_CONTROL")
 
 
 def test_settings_offered_match_config(tmp_path):
@@ -321,7 +324,7 @@ def test_shortcuts():
 
 
 def test_fastest_thinks_less(tmp_path):
-    from friday.providers import create_provider
+    from skipper.providers import create_provider
 
     fast = create_provider(Config(home=tmp_path, speed="fastest"))
     assert fast.extra[-2:] == ["-c", "model_reasoning_effort=low"]
@@ -337,4 +340,4 @@ def test_the_panel_console_logs_everything_and_shows_only_live_output():
     live[0] = False
     out.her("Gone.")
     assert view.calls == [("her", "Hi."), ("note", "click at 1,2")]
-    assert log == ["her: Hi.", "  ⚙ click at 1,2", "her: Gone."]
+    assert log == ["skipper: Hi.", "  ⚙ click at 1,2", "skipper: Gone."]

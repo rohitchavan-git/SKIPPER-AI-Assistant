@@ -2,12 +2,12 @@
 
 import io
 
-from friday import cli
-from friday.assistant import Assistant
-from friday.config import Config
-from friday.console import Console
-from friday.memory import Memory
-from friday.persona import build_system_prompt
+from skipper import cli
+from skipper.assistant import Assistant
+from skipper.config import Config
+from skipper.console import Console
+from skipper.memory import Memory
+from skipper.persona import build_system_prompt
 
 
 class QuietSpeaker:
@@ -41,14 +41,14 @@ class FakeAgent:
     def __init__(self):
         self.runs = []
 
-    def run(self, task, look=False):
+    def run(self, task, look=False, language=""):
         self.runs.append((task, look))
         return "done"
 
 
 def assistant(tmp_path, reply, **cfg):
     a = Assistant(Config(home=tmp_path, **cfg), Reply(reply), QuietSpeaker(), Memory(tmp_path),
-                  Console("Friday", stream=io.StringIO()))
+                  Console("Skipper", stream=io.StringIO()))
     a._agent = FakeAgent()
     return a
 
@@ -82,7 +82,7 @@ def test_the_persona_offers_the_screen_only_when_control_is_on():
     on = build_system_prompt(Config(control="guide"), [])
     off = build_system_prompt(Config(control="off"), [])
     assert ">> screen" in on and ">> look" in on
-    assert ">> screen" not in off and ">> open_app" in off
+    assert ">> screen <" not in off and ">> look" not in off and ">> open_app" in off
 
 
 def test_custom_instructions_reach_both_prompts(tmp_path):
@@ -90,7 +90,7 @@ def test_custom_instructions_reach_both_prompts(tmp_path):
     a = assistant(tmp_path, "Yes, Captain.")
     a.handle("hello there, how are things")
     assert "Always call me Captain." in a.provider.system
-    from friday.screen.agent import build_system
+    from skipper.screen.agent import build_system
 
     assert "Always call me Captain." in build_system(a.cfg, "live", Memory(tmp_path).instructions())
 
@@ -114,7 +114,7 @@ def test_memory_reset_forgets_everything_and_keeps_a_copy(tmp_path):
 
 
 def test_cli_instructions_and_memory(tmp_path, monkeypatch, capsys):
-    monkeypatch.setenv("FRIDAY_HOME", str(tmp_path))
+    monkeypatch.setenv("SKIPPER_HOME", str(tmp_path))
     assert cli.main(["instructions", "Answer", "in", "Marathi"]) == 0
     assert Memory(tmp_path).instructions() == "Answer in Marathi"
     assert cli.main(["instructions"]) == 0 and "Answer in Marathi" in capsys.readouterr().out
@@ -125,14 +125,26 @@ def test_cli_instructions_and_memory(tmp_path, monkeypatch, capsys):
 
 
 def test_cli_flags_set_the_control_level(tmp_path, monkeypatch):
-    monkeypatch.setenv("FRIDAY_HOME", str(tmp_path))
+    monkeypatch.setenv("SKIPPER_HOME", str(tmp_path))
     args = cli.build_parser().parse_args(["--control", "live", "--mouse-speed", "slow", "do", "open", "Notes"])
     cfg = cli._config(args)
     assert (cfg.control, cfg.mouse_speed, args.text) == ("live", "slow", ["open", "Notes"])
-    monkeypatch.setenv("FRIDAY_CONTROL", "dry-run")
+    monkeypatch.setenv("SKIPPER_CONTROL", "dry-run")
     assert cli._config(cli.build_parser().parse_args(["look"])).control == "dry-run"
 
 
 def test_terminal_confirm_says_no_without_a_terminal(monkeypatch):
     monkeypatch.setattr("sys.stdin", io.StringIO("yes\n"))  # not a tty: never assume yes
     assert cli.ask_in_terminal("Send it?") is False
+
+
+def test_skipper_never_imports_torch():
+    """README installs him without torch (about 540 MB): the speech recogniser lists it but never uses it
+    to listen, and neither may SKIPPER."""
+    import re
+    from pathlib import Path
+
+    src = Path(__file__).resolve().parent.parent / "src" / "skipper"
+    users = [str(f.relative_to(src)) for f in src.rglob("*.py")
+             if re.search(r"^\s*(import torch|from torch\b)", f.read_text(encoding="utf-8"), re.M)]
+    assert users == []

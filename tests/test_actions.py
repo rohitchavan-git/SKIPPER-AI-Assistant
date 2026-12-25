@@ -1,8 +1,8 @@
 import pytest
 
-from friday.actions import ActionRefused, Actions, parse
-from friday.durations import parse_duration, say_duration
-from friday.memory import Memory
+from skipper.actions import ActionRefused, Actions, parse
+from skipper.durations import parse_duration, say_duration
+from skipper.memory import Memory
 
 
 @pytest.mark.parametrize(
@@ -12,6 +12,9 @@ from friday.memory import Memory
         ("open the Notes app", "open_app", "Notes"),
         ("open github.com", "open_url", "https://github.com"),
         ("open_url https://example.com/a?b=c", "open_url", "https://example.com/a?b=c"),
+        ("open_url localhost:8765/shop", "open_url", "http://localhost:8765/shop"),  # a site on this computer
+        ("open_url 127.0.0.1:3000", "open_url", "http://127.0.0.1:3000"),
+        ("open_url localhost.evil.example", "open_url", "https://localhost.evil.example"),
         ("search best biryani in pune", "search", "best biryani in pune"),
         ("volume 30%", "volume", "30"),
         ("battery", "battery", ""),

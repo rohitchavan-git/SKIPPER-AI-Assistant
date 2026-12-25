@@ -3,11 +3,11 @@ import threading
 import pytest
 from PIL import Image
 
-from friday.screen.capture import FakeScreen, Shot, draw_grid, prepare, target_size
-from friday.screen.hands import RecordingHands, parse_keys
-from friday.screen.overlay import render
-from friday.screen.safety import key_risk, luhn_ok, text_risk
-from friday.screen.watch import Watchdog
+from skipper.screen.capture import FakeScreen, Shot, draw_grid, prepare, target_size
+from skipper.screen.hands import RecordingHands, parse_keys
+from skipper.screen.overlay import render
+from skipper.screen.safety import key_risk, luhn_ok, text_risk
+from skipper.screen.watch import Watchdog
 
 # ---- capture ---------------------------------------------------------------
 
@@ -129,14 +129,14 @@ def test_watchdog_ignores_one_odd_reading():
     dog = Watchdog(stop, hands)
     hands._pos = (900, 900)
     dog.check_once()
-    hands._pos = (100, 100)  # back where she left it on the next check
+    hands._pos = (100, 100)  # back where he left it on the next check
     dog.check_once()
     dog.check_once()
     assert not stop.is_set()
 
 
-def test_the_app_friday_was_started_from():
-    from friday.screen.macos import app_from_ps
+def test_the_app_skipper_was_started_from():
+    from skipper.screen.macos import app_from_ps
 
     claude = """
       1     0 /sbin/launchd

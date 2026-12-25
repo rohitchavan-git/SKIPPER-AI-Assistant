@@ -8,11 +8,11 @@ from test_agent import PointRecorder, act, make, step
 from test_app import FakeView
 from test_typing import WorkingAssistant, until
 
-from friday.app.controller import Controller
-from friday.config import Config
-from friday.screen.agent import build_system
-from friday.screen.guide import GuideStep, Progress, arrow, badge_corner, label_left, parse
-from friday.screen.overlay import Guide
+from skipper.app.controller import Controller
+from skipper.config import Config
+from skipper.screen.agent import build_system
+from skipper.screen.guide import GuideStep, Progress, arrow, badge_corner, label_left, parse
+from skipper.screen.overlay import Guide
 
 # ---- following your clicks ---------------------------------------------------------------------------
 
@@ -72,7 +72,7 @@ def test_the_number_keeps_out_of_the_arrows_way():
     assert badge_corner([GuideStep(1, 1)], 0) == (-0.72, -0.72)
 
 
-# ---- the overlay process, as FRIDAY sees it ---------------------------------------------------------------
+# ---- the overlay process, as SKIPPER sees it ---------------------------------------------------------------
 
 class FakeProc:
     def __init__(self, lines):
@@ -135,7 +135,7 @@ class GuideRecorder:
     def clear(self):
         pass
 
-    def guide(self, steps, first=1, timeout=120.0, area=None):
+    def guide(self, steps, first=1, timeout=120.0, area=None, halos=None):
         self.shown.append((first, [label for _, _, label in steps], steps))
         self.areas = [*getattr(self, "areas", []), area]
         follow = self.plan.pop(0) if self.plan else len(steps)
@@ -177,7 +177,7 @@ def test_she_shows_numbered_steps_and_waits_while_you_follow_them(tmp_path):
     assert second[:2] == (3, ["Save as PDF"])  # numbers carry on, and the last single step waits too
     x, y, _ = first[2][0]
     assert abs(x - 35.2) < 1 and abs(y - 11.7) < 1  # in screen points
-    assert agent.hands.calls == []  # she never clicks
+    assert agent.hands.calls == []  # he never clicks
     assert said == ["Here's how.", "Last one.", "That's it, you did it."]
     later = brain.calls[1]["prompt"]
     assert 'showed steps 1. "Click File"; 2. "Choose Export…"; the user clicked each one' in later
@@ -247,6 +247,7 @@ def test_she_says_its_done_in_your_language(tmp_path, task, said):
     agent, brain, spoken, _ = guide(tmp_path, [
         step("", [act("point", 30, 10, "१"), act("point", 60, 120, "२")], "done"),
     ])
+    agent.cfg.reply_language = "same"  # Reply language: same as you speak
     agent.run(task)
     assert spoken[-1] == said
 

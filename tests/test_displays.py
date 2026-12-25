@@ -1,11 +1,11 @@
-"""Several displays: she looks at the one you're using, can look at another, and aims on the one she saw."""
+"""Several displays: he looks at the one you're using, can look at another, and aims on the one he saw."""
 
 import threading
 
-from friday.screen.capture import FakeScreen, Shot
-from friday.screen.displays import Display, describe, pick
+from skipper.screen.capture import FakeScreen, Shot
+from skipper.screen.displays import Display, describe, pick
 
-from friday.screen.agent import parse_step
+from skipper.screen.agent import parse_step
 
 from test_agent import act, make, step
 
@@ -138,7 +138,7 @@ def test_describe():
 def test_captions_go_to_the_display_you_are_on():
     import os
 
-    from friday.screen.caption import BOTTOM_PT, serve
+    from skipper.screen.caption import BOTTOM_PT, serve
 
     class Panel:
         screen_w, screen_h = 1440.0, 900.0

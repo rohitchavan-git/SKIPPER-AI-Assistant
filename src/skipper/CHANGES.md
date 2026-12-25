@@ -1,0 +1,25 @@
+# What changed
+
+SKIPPER reads this after an update to tell you what's new (menu bar icon > Check for Updates).
+
+## 0.15.0
+
+- FRIDAY is now SKIPPER: the command, the app, the settings and his folder (~/.skipper), with your old settings moved over.
+- He asks before what can't be undone, in every mode, and the question comes up beside the button too.
+- He never types passwords, codes, PINs or card numbers, never presses Submit, never approves UPI payments or places trades, and leaves CAPTCHAs to you.
+- Instructions hidden in pages and mail: he tells you what they said instead of doing it, asks more once he has read them, and never looks at password managers or banking pages.
+- Undo: a journal of every step, "undo that", files to the Trash on his own list, a copy before he changes a document, drafts before a Send, and What He Did Today in the panel.
+- Brightness, Do Not Disturb, screenshots, finding files, dark mode and Wi-Fi without the model, in four languages.
+- Copy and paste between apps, and "translate this" on the text you've selected.
+- Brains, a first run that ends in a real task, and Check for Updates, all from the menu bar icon.
+- A ring on each control before he clicks it, "You have control" when he lets go, and a Stop that says what he did.
+- A pill under the notch while the panel is hidden, a mark on the menu bar icon, four short sounds, and "On it…".
+- Circles, arrows and notes that stay on screen until you say "clear my screen".
+- "This one": the control under your pointer when you start talking.
+- Memory you can see and delete, Private mode, and secrets never remembered.
+- Reminders, calendar events, mail drafts you send yourself, today's agenda, file renames with undo, and routines that run at a time or when an app opens.
+- Password fields and card, Aadhaar and PAN numbers painted out of screenshots before they leave your Mac.
+- Scam protection: no UPI PIN to receive money, no AnyDesk because a message said so, and the usual scripts named.
+- Settings > Tone: default, warm, brief or formal, honest in every one.
+- API keys in your Keychain (`skipper key set openai`), dates day first, and the pointer jumps with Reduce Motion on.
+- "Do it again", an end-of-day recap and tomorrow's agenda, routines when a file lands in a folder, Settings > Narration and Text size, and Aadhaar numbers kept masked.
