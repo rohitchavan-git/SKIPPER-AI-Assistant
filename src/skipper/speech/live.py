@@ -25,6 +25,7 @@ class LiveTranscriber:
         self._cond = threading.Condition()
         self._offer: tuple[bytes, float, bool] | None = None  # (audio, speech in it in ms, at a pause), not read yet
         self._busy = False
+        self._finishing = False  # final() is at work: what you say now belongs to the next piece
         self._best: tuple[float, str, str] | None = None  # (speech covered, text, language)
         self._closed = False
         self.readings = 0  # how many times Whisper ran, for tests and the log
@@ -37,7 +38,7 @@ class LiveTranscriber:
         if len(pcm) / 2 / self.rate < MIN_OFFER_S:
             return
         with self._cond:
-            if not self._closed:
+            if not self._closed and not self._finishing:
                 self._offer = (pcm, spoken_ms, at_pause)
                 self._cond.notify_all()
 
@@ -70,6 +71,13 @@ class LiveTranscriber:
 
     def final(self, pcm: bytes, spoken_ms: float, timeout: float = 15.0) -> tuple[str, str]:
         """The whole of what you said: (text, language). Then ready for the next sentence."""
+        self._finishing = True
+        try:
+            return self._final(pcm, spoken_ms, timeout)
+        finally:
+            self._finishing = False
+
+    def _final(self, pcm: bytes, spoken_ms: float, timeout: float) -> tuple[str, str]:
         with self._cond:
             covered = lambda: self._offer is not None and self._offer[1] >= spoken_ms - COVERS_MS  # noqa: E731
             self._cond.wait_for(lambda: not self._busy and not covered() or self._closed, timeout)

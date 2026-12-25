@@ -461,6 +461,12 @@ PHRASES: dict[str, dict[str, str]] = {
         "mr": "तुम्ही टाइप केलं",
         "hinglish": "aapne type kiya",
     },
+    "rest_in_panel": {
+        "en": "The rest is in the panel.",
+        "hi": "बाकी पैनल में है।",
+        "mr": "बाकीचं पॅनेलमध्ये आहे.",
+        "hinglish": "Baaki panel mein hai.",
+    },
     "paused": {
         "en": "Go ahead. I'll carry on when you're done.",  # not "when you stop": that sounds like Stop
         "hi": "ठीक है, आप कर लीजिए। आपका काम हो जाए तो मैं आगे करूँगा।",  # no रुक or थांब, his stop words

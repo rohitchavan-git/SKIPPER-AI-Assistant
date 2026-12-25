@@ -22,6 +22,13 @@ class MicUnavailable(RuntimeError):
     pass
 
 
+class Utterance(bytes):
+    """One thing you said. It carries how much speech it holds: by the time it's read, the voice detector may be
+    counting the next one."""
+
+    spoken_ms: float = 0.0
+
+
 class Microphone:
     def __init__(
         self,
@@ -92,6 +99,11 @@ class Microphone:
         """After stop(): what was being said when you stopped, b"" if nothing."""
         return self.vad.take()
 
+    @property
+    def talking(self) -> bool:
+        """You're saying something now, or said something nobody has read yet."""
+        return self.vad.active or not self.utterances.empty()
+
     def _loop(self) -> None:
         while self._running.is_set():
             try:
@@ -117,7 +129,9 @@ class Microphone:
                     except Exception:
                         pass
                 elif kind == "end":
-                    self.utterances.put(pcm)
+                    utterance = Utterance(pcm)
+                    utterance.spoken_ms = self.vad.spoken_ms
+                    self.utterances.put(utterance)
                 elif kind == "so_far" and self.on_so_far is not None:
                     try:
                         self.on_so_far(pcm, self.vad.spoken_ms, self.vad.paused)

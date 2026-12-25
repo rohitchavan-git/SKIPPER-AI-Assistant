@@ -13,6 +13,8 @@ questions by voice (or type y or n).
 While you talk to him, what you have said so far is read at your pauses (speech/live.py), so
 "Rohit, open Notes and ..." opens Notes before you finish, and the reading at the pause after your
 last word is usually the whole sentence already.
+
+Pause in the middle of a sentence and he waits for the rest (speech/patience.py).
 """
 
 from __future__ import annotations
@@ -30,6 +32,7 @@ from .console import Console
 from .languages import heard_style, phrase
 from .speech.ears import Ears, ears_languages
 from .speech.mic import Microphone
+from .speech.patience import hear_out, join, patient
 from .speech.stt import STT, STTError
 from .speech.tts import Speaker
 
@@ -54,12 +57,13 @@ def run_listen(
     mic = mic or Microphone(on_speech_start=on_start, boost_db=(lambda: 10.0 if speaker.busy else 0.0) if barge_in else None)
     handling = [False]  # he is answering: no early readings meanwhile (his ears may be listening)
     opened: list[str] = []  # the app opened while you talked
+    held: list[str] = []  # what you said before a pause he is waiting through (#14)
     follow_up_until = 0.0
 
     def heard_so_far(text: str, language: str, paused: bool) -> None:
         if handling[0] or opened:
             return
-        addressed, request = find_wake(text, cfg.wake_word)
+        addressed, request = find_wake(join("".join(held), text), cfg.wake_word)
         if not request or not (addressed or time.monotonic() < follow_up_until or not wake or ptt):
             return
         start = assistant.opening(request, complete=paused)
@@ -76,6 +80,14 @@ def run_listen(
 
         live = LiveTranscriber(stt, mic.rate, heard_so_far)
         mic.on_so_far = lambda pcm, spoken, paused: None if handling[0] else live.offer(pcm, spoken, paused)
+
+    def read(audio: bytes) -> tuple[str, str]:
+        if live is not None:
+            text, heard = live.final(audio, getattr(audio, "spoken_ms", getattr(mic.vad, "spoken_ms", 0.0)))
+        else:
+            text, heard = stt.transcribe(audio, mic.rate), getattr(stt, "last_language", "") or ""
+        return text.strip(), heard
+
     mic.start()
     if not barge_in or ptt:
         mic.mute()
@@ -100,8 +112,8 @@ def run_listen(
                     out.info("listening...")
                     mic.unmute()
                     pcm = mic.get(timeout=12)
-                    mic.mute()
                     if pcm is None:
+                        mic.mute()
                         out.info("(didn't hear anything)")
                         continue
                 else:
@@ -110,22 +122,30 @@ def run_listen(
                     pcm = mic.get(timeout=0.3)
                     if pcm is None:
                         continue
-                    if not barge_in:
-                        mic.mute()
-                early, opened[:] = list(opened), []
+                in_follow_up = time.monotonic() < follow_up_until  # as you spoke, however long he then waits
+
+                def for_him(said: str, in_follow_up: bool = in_follow_up) -> str | None:
+                    addressed, request = find_wake(said, cfg.wake_word)
+                    return request if addressed or in_follow_up or not wake or ptt else None
+
+                if not patient(cfg) and (ptt or not barge_in):
+                    mic.mute()
                 try:
-                    if live is not None:
-                        text, heard = live.final(pcm, getattr(mic.vad, "spoken_ms", 0.0))
-                        text = text.strip()
+                    if patient(cfg):  # the microphone stays on: you may only be pausing (#14)
+                        text, heard = hear_out(mic, read, pcm, for_him, on_piece=lambda said: held.__setitem__(
+                            slice(None), [said]))
                     else:
-                        text = stt.transcribe(pcm, mic.rate).strip()
-                        heard = getattr(stt, "last_language", "") or ""
+                        text, heard = read(pcm)
                 except STTError as e:
                     out.error(f"speech-to-text failed: {e}")
                     continue
+                finally:
+                    if ptt or not barge_in:
+                        mic.mute()
+                    held.clear()
+                    early, opened[:] = list(opened), []
                 if not text or not re.search(r"\w", text):
                     continue
-                in_follow_up = time.monotonic() < follow_up_until
                 addressed, request = find_wake(text, cfg.wake_word)
                 if not (addressed or in_follow_up or not wake or ptt):
                     out.info(f"(heard, not for me: {text})")
