@@ -106,14 +106,14 @@ TEXT_SIZE = Setting("text_size", "Text size", (("Normal", "normal"), ("Large", "
                     "How big what he says in the panel is.")
 NARRATE = Setting("narrate", "Narration", (("Steps that matter", "key"), ("Every step", "every")),
                   "While he works for you: speak the steps that change something, or every step.")
+SUGGEST = Setting("suggest", "Suggestions", (("Quiet", "off"), ("Now and then", "some"), ("Chatty", "often")),
+                  "A next step when a task ends, never while you're idle: Do it, Not now or Never for this.")
 PAUSES = Setting("pauses", "Your pauses", (("He waits for the rest", "wait"), ("He answers right away", "answer")),
                  "Stop in the middle of a sentence (\u201copen Notes and \u2026\u201d) and he waits 2 seconds for the "
                  "rest. A finished sentence is answered right away either way.")
 SPOKEN = Setting("spoken_replies", "Long replies aloud", (("The first sentences", "short"), ("All of it", "all")),
                  "With Replies spoken aloud: he says the answer and the panel shows the rest. \u201cRead the "
                  "rest\u201d reads it out.")
-SUGGEST = Setting("suggest", "Suggestions", (("Quiet", "off"), ("Now and then", "some"), ("Chatty", "often")),
-                  "A next step when a task ends, never while you're idle: Do it, Not now or Never for this.")
 SOUNDS = Setting("sounds", "Sounds", (("On", "on"), ("Off", "off")),
                  "Four short sounds: he's listening, he heard you, he needs you, he's done.")
 FULL_ACCESS_APPS_NOTE = ("Full access only in these apps, such as \u201cNotes, TextEdit, Finder\u201d; in every other "

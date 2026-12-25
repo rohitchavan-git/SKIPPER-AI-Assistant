@@ -8,9 +8,9 @@ instead of adding to it. History belongs in git, plans in `DEVELOPMENT_PLAN.md`.
 ## Current state
 
 - Version 0.15.0. `main` on GitHub has everything up to pull request #4.
-- Pull request #5 (draft, branch `claude/project-thread-4rgit0`) has the patient voice (plan #14). The branch also
-  has all of `feature/claude-bridge` merged in (help at the right moment, plan #16, and this project setup) and
-  the first slice of job applications (plan #22).
+- Pull request #6 (`feature/patient-voice`) has help at the right moment (plan #16), the project setup for Claude
+  and the patient voice (plan #14). It replaces #5, which is closed.
+- `claude/project-thread-4rgit0` is that branch plus the first slice of job applications (plan #22).
 - The local `main` branch is behind GitHub's: update it before starting a new branch from it.
 
 ## Open
@@ -26,6 +26,6 @@ instead of adding to it. History belongs in git, plans in `DEVELOPMENT_PLAN.md`.
 
 ## Next
 
-1. Try the features above on the Mac, then merge pull request #5.
+1. Try the features above on the Mac, then merge pull request #6, and job applications after it.
 2. Install 0.15 and run the real-task check while the Mac is free.
 3. Take the next item from `DEVELOPMENT_PLAN.md`.

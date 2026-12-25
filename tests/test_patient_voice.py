@@ -317,6 +317,20 @@ def test_read_the_rest(tmp_path):
     assert len(provider.calls) == 2
 
 
+def test_a_long_reply_with_a_next_step_keeps_both(tmp_path):
+    """With help at the right moment (#16): the suggestion is never read out or left for "read the rest", and
+    asking for the rest doesn't bring the old card back."""
+    a, provider = replying(tmp_path, LONG + "\n>> suggest reminder | Remind me on Thursday at three")
+    a.handle("what's new with the meeting")
+    assert a.next_step == ("reminder", "Remind me on Thursday at three")
+    assert a.speaker.said[-1] == "The rest is in the panel."
+    assert not any("Remind me" in s for s in a.shown + a.speaker.said + a.unread)
+    a.speaker.said.clear()
+    a.handle("read the rest")
+    assert " ".join(a.speaker.said) == LONG.split("Meera. ")[1]
+    assert a.next_step is None and len(provider.calls) == 1
+
+
 def test_a_question_at_the_end_is_always_read_out(tmp_path):
     a, _ = replying(tmp_path, LONG + " Shall I tell Meera?")
     a.handle("what's new with the meeting")
