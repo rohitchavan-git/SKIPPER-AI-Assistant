@@ -76,11 +76,12 @@ class Task:
 
 def kept_words(text: str, private: bool = False) -> str:
     """What you asked, as the journal keeps it."""
-    from .screen.safety import text_risk
+    from .screen.privacy import private_text
+    from .screen.safety import said_secret
 
     if private:
         return "A request in Private mode"
-    if text_risk(text):
+    if private_text(text) or said_secret(text):  # numbers and codes, or words about a password, a PIN or a CVV
         return "A request with private details in it"
     text = " ".join(text.split())
     return text if len(text) <= ASK_CHARS else text[:ASK_CHARS - 1].rstrip() + "\u2026"
@@ -116,6 +117,8 @@ class Journal:
         try:
             with self._lock:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
+                self.path.touch(mode=0o600)
+                self.path.chmod(0o600)  # only you: it has what you asked, and the details an Undo puts back
                 with self.path.open("a", encoding="utf-8") as f:
                     f.write(json.dumps(record, ensure_ascii=False) + "\n")
                 if self.path.stat().st_size > MAX_BYTES:
@@ -138,6 +141,7 @@ class Journal:
     def _trim(self) -> None:
         lines = self.path.read_text(encoding="utf-8").splitlines()[-MAX_STEPS:]
         tmp = self.path.with_suffix(".tmp")
+        tmp.touch(mode=0o600)
         tmp.write_text("".join(f"{x}\n" for x in lines), encoding="utf-8")
         tmp.replace(self.path)
 

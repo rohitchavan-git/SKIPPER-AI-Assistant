@@ -103,6 +103,23 @@ def test_what_you_asked_is_not_kept_when_it_is_private(tmp_path):
     assert done(a)[0].text == "A request in Private mode"
 
 
+@pytest.mark.parametrize("text", [
+    "my wifi password is hunter2, note it", "the OTP is 482913, type it", "my ATM pin is 4821", "my CVV is 123",
+    "मेरा पासवर्ड hunter2 है"])
+def test_a_password_or_a_code_is_not_kept(text):
+    assert kept_words(text) == "A request with private details in it"
+
+
+def test_only_you_can_read_the_journal(tmp_path):
+    j = Journal(tmp_path)
+    j.path.write_text("")
+    j.path.chmod(0o644)  # one from an earlier version
+    j.add("✓ Opened Notes")
+    assert j.path.stat().st_mode & 0o077 == 0
+    j._trim()
+    assert j.path.stat().st_mode & 0o077 == 0
+
+
 def test_the_journal_switched_off_keeps_nothing(tmp_path):
     a = assistant(tmp_path, "Noted.\n>> note milk", journal="off")
     a.handle("note milk")
