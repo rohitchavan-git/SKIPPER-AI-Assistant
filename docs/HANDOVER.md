@@ -7,12 +7,12 @@ instead of adding to it. History belongs in git, plans in `DEVELOPMENT_PLAN.md`.
 
 ## Current state
 
-- Version 0.15.0. `main` on GitHub has everything up to pull request #7: help at the right moment (plan #16), the
+- Version 0.15.0. `main` on GitHub has everything up to pull request #8: help at the right moment (plan #16), the
   project setup for Claude, the patient voice (plan #14), the first slice of job applications (plan #22), Sarvam for Hindi and Marathi (plan #19), the Activity view (plan #11), a PDF
   résumé and the biodata (plan #22), and then the rest of the plan that needs no install and no real Mac: work in the
   background (#16), modes, About you and a writing style (#24), memory per project and past tasks (#12), many renames and
   ordinary forms (#15), the applied list that keeps itself (#22) and a second slice of the router (#4).
-- `claude/project-thread-4rgit0` is `main` plus the rest of Q17: numbered badges (`screen/choices.py`) and circling with
+- Pull request #8 added the rest of Q17: numbered badges (`screen/choices.py`) and circling with
   the pointer (`circle.py`), and `play` (`youtube.py`): "play ... on YouTube" opens the first video. Reading YouTube's
   page was tested with a made-up page only: try it on the Mac, with Safari's Auto-Play setting.
 - Also there, after the owner's reports of 26 Dec 2026: SKIPPER.app never listened for the wake word while idle (only
