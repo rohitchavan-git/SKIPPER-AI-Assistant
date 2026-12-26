@@ -111,12 +111,12 @@ LISTEN = Setting("listen_while_working", "Voice while he works", (("On", "on"), 
                  "questions by voice.")
 
 HANDS_FREE = Setting("hands_free", "Listen for the wake word", (("Off", "off"), ("On", "on")),
-                     "On: say \u201cRohit, open Notes\u201d any time, with the panel closed. The microphone stays on, and "
+                     "On: say \u201cHi Rohit, open Notes\u201d any time, with the panel closed. The microphone stays on, and "
                      "macOS shows its orange dot. What you say is read on this Mac, and anything without the wake word "
                      "is dropped at once. Off: press the microphone, then talk.")
 
-WAKE_WORD_NOTE = ("Say it before a request: \u201cRohit, open Notes\u201d, once Listen for the wake word is on. Type any name and press Return; "
-                  "\u201chey\u201d in front always works. Hindi and Marathi spellings of it count too. "
+WAKE_WORD_NOTE = ("Say it before a request: \u201cHi Rohit, open Notes\u201d, or just \u201cRohit\u201d, once Listen for the wake word is on. Type any name and press Return; "
+                  "\u201chi\u201d or \u201chey\u201d in front always works. Hindi and Marathi spellings of it count too. "
                   "Empty goes back to Rohit.")
 
 CHECKER = Setting("checker", "Second check", (("On", "on"), ("Off", "off")),

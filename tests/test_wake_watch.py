@@ -163,3 +163,23 @@ def test_the_panel_answers_when_you_call(tmp_path):
 def test_its_in_settings_and_off_at_first():
     s = next(s for s in SETTINGS if s.field == "hands_free")
     assert s.choices[0][1] == "off" == Config().hands_free and s.env == "SKIPPER_HANDS_FREE"
+
+
+@pytest.mark.parametrize("heard, request", [
+    ("Hi Rohit", ""), ("Hi, Rohit.", ""), ("Hi Rohit, open Notes", "open Notes"), ("Hi. Rohit. Open Notes.", "Open Notes"),
+    ("High Rohit open Notes", "open Notes"), ("Hai Rohit, open Notes", "open Notes"), ("Hirohit, open Notes", "open Notes"),
+    ("Hirohito, open Notes", "open Notes"), ("हाय रोहित, नोट्स उघड", "नोट्स उघड"), ("हाय रोहित", ""),
+    ("हायरोहित नोट्स उघड", "नोट्स उघड"), ("Rohit, open Notes", "open Notes"), ("mausam kaisa hai Rohit", "mausam kaisa hai"),
+])
+def test_hi_rohit_however_its_written(heard, request):
+    from skipper.wake import find_wake
+
+    assert find_wake(heard, "rohit") == (True, request)
+
+
+def test_hi_alone_or_to_someone_else_isnt_for_him():
+    from skipper.wake import clean_wake_word, find_wake
+
+    for said in ("hi there", "Hi Rahul", "high time we left", "history", "हाय राम"):
+        assert not find_wake(said, "rohit")[0], said
+    assert clean_wake_word("Hi, Rohit") == ("rohit", "") == clean_wake_word("Hi Rohit")
