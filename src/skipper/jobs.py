@@ -465,11 +465,11 @@ ROLE: <the job title>
 <the cover letter as plain paragraphs>"""
 
 
-def tailor(provider, resume: str, posting: str) -> Tailored:
-    """Ask the brain for both, and check them against your résumé."""
+def tailor(provider, resume: str, posting: str, style: str = "") -> Tailored:
+    """Ask the brain for both, and check them against your résumé. `style`: how you write, for the letter (#24)."""
     posting = posting.strip()[:MAX_POSTING]
     message = f"[My résumé]\n<<<\n{resume}\n>>>\n\n[The job posting, copied from a page]\n<<<\n{posting}\n>>>"
-    reply = "".join(provider.stream(TAILOR_SYSTEM, [{"role": "user", "content": message}]))
+    reply = "".join(provider.stream(f"{TAILOR_SYSTEM}\n\nFor the cover letter only: {style}" if style else TAILOR_SYSTEM, [{"role": "user", "content": message}]))
     m = re.search(r"COMPANY:[ \t]*(.*?)\n+ROLE:[ \t]*(.*?)\n+=+ ?RESUME ?=+\n(.*?)\n=+ ?COVER LETTER ?=+\n(.*)", reply,
                   re.DOTALL | re.IGNORECASE)
     if not m or len(m.group(3).split()) < 20 or not m.group(4).strip():

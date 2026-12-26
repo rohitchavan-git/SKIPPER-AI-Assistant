@@ -227,6 +227,67 @@ class Journal:
         return {s.undid for s in (self.steps() if steps is None else steps) if s.undid}
 
 
+_DAY = 86400
+_WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+
+
+def when_asked(text: str, now: float | None = None) -> tuple[float, float] | None:
+    """The days "yesterday", "last week", "on Monday" or "12/11/2026" means, as (from, until); None: not a day."""
+    now = time.time() if now is None else now
+    today = Journal.midnight(now)
+
+    def back(days: int) -> float:  # midnight that many days ago, whatever the clocks did in between
+        return Journal.midnight(today - days * _DAY + _DAY / 2)
+
+    t = re.sub(r"^(?:on|for|in) ", "", " ".join((text or "").lower().split()))
+    weekday = time.localtime(now).tm_wday
+    if t in {"today", "aaj", "\u0906\u091c"}:
+        return today, now + 1
+    if t in {"yesterday", "kal", "\u0915\u0932", "\u0915\u093e\u0932"}:
+        return back(1), today
+    if t == "this week":
+        return back(weekday), now + 1
+    if t == "last week":
+        return back(weekday + 7), back(weekday)
+    if t in {"this month", "last month"}:
+        lt = time.localtime(now)
+        first = time.mktime((lt.tm_year, lt.tm_mon, 1, 0, 0, 0, 0, 0, -1))
+        if t == "this month":
+            return first, now + 1
+        return time.mktime((lt.tm_year, lt.tm_mon - 1, 1, 0, 0, 0, 0, 0, -1)), first
+    name = t.removeprefix("last ")
+    if name in _WEEKDAYS:
+        ago = (weekday - _WEEKDAYS.index(name)) % 7 or 7
+        return back(ago), back(ago - 1)
+    m = re.fullmatch(r"(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})", t) or re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", t)
+    if m:
+        a, b, c = (int(x) for x in m.groups())
+        y, mo, d = (a, b, c) if a > 31 else (c, b, a)  # day first
+        if 1 <= mo <= 12 and 1 <= d <= 31:
+            return time.mktime((y, mo, d, 0, 0, 0, 0, 0, -1)), time.mktime((y, mo, d + 1, 0, 0, 0, 0, 0, -1))
+    return None
+
+
+def past_tasks(journal: "Journal", about: str, now: float | None = None) -> tuple[list[Task], bool]:
+    """What you asked him on those days, or with all these words in it (or in a step), newest first. And whether it
+    was by day."""
+    tasks = journal.tasks()
+    running = journal.task.id if journal.task is not None else ""  # this very question
+    tasks = [t for t in tasks if t.id != running]
+    days = when_asked(about, now)
+    if days is not None:
+        return [t for t in reversed(tasks) if days[0] <= t.t < days[1]], True
+    words = [w for w in re.findall(r"\w+", (about or "").lower()) if w not in {"the", "a", "my", "to", "for", "of"}]
+    if not words:
+        return [], False
+    steps: dict[str, str] = {}
+    for s in journal.steps():
+        if s.task:
+            steps[s.task] = f"{steps.get(s.task, '')} {s.what}".lower()
+    return [t for t in reversed(tasks) if
+            all(w in f"{t.text.lower()} {steps.get(t.id, '')}" for w in words)], False
+
+
 @dataclass(frozen=True)
 class Row:
     """One step in the panel's Activity window."""

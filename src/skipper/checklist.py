@@ -72,6 +72,7 @@ def action_line(verb: str, arg: str = "") -> str:
         "event": f"Added to your calendar: \u201c{short(arg.rsplit('|', 1)[-1].strip())}\u201d",
         "agenda": "Read out today's events and reminders",
         "recap": "Said what he did today",
+        "history": "Looked in the journal of what he did",
         "rename": (lambda old, _, new: f"Renamed {short(old.rstrip('/').rsplit('/', 1)[-1])} to {short(new)}")(
             *arg.partition("|")),
         # the field, not its value: this line is shown in the panel and in Activity

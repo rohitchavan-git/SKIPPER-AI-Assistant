@@ -155,6 +155,7 @@ class Config:
     checker: str = "on"  # on | off: with Full access, after he has read a page or a mail, a second brain that sees
     #                      only your request checks each action he'd take without asking (#8, screen/checker.py)
     tone: str = "default"  # default | warm | brief | formal: how he sounds, on either brain (#24)
+    mode: str = ""  # what you're busy with: "Job hunt", "Study", "Game dev", or one of your own (modes.py, #24)
     private: str = "off"  # on | off: Private mode: he remembers nothing new, and your remembered facts aren't sent
     #                       to the brain (#12)
     sounds: str = "on"  # on | off: four short sounds (listening, heard you, needs you, done) (Q18)

@@ -18,6 +18,8 @@ COMMANDS = """\
 >> battery
 >> note <text to save in the user's notes>
 >> remember <a lasting fact about the user worth keeping>
+>> remember for <project> | <the fact>   (one that only matters for that project of theirs: you'll have it when they \
+name the project)
 >> forget <words that match a remembered fact>
 >> brightness <0-100 | up | down>
 >> focus <on | off>   (Do Not Disturb)
@@ -34,6 +36,8 @@ for "translate this", "rewrite this" when they want it changed in place)
 >> event <YYYY-MM-DD HH:MM> <minutes> | <title>   (in Calendar)
 >> agenda [tomorrow]   (reads out today's, or tomorrow's, events and the reminders due: "what's on today", morning briefs)
 >> recap   (what you did for them today: with agenda tomorrow, an end-of-day summary)
+>> history <yesterday | last week | Monday | DD/MM/YYYY | words>   (what they asked you before, from your journal: \
+"when did you last rename my invoices", "what did we do on Monday")
 >> routine <HH:MM> <daily | weekdays | weekends | mon,wed,fri> [ask] | <the request to run then>   (he runs it on his own at that time; add ask to have him ask first)
 >> routine when <App> opens [ask] | <the request>   (runs when that app opens, at most once a day)
 >> routine when a file lands in <folder> [ask] | <the request>   (runs for each new file in that folder of theirs)
@@ -121,9 +125,11 @@ SUGGEST_RULE = (  # help at the right moment (#16); SKIPPER shows it as a card o
 
 
 def build_system_prompt(cfg: Config, facts: list[str], now: float | None = None, instructions: str = "",
-                        heard: str = "", shown: bool = False) -> str:
+                        heard: str = "", shown: bool = False, about: str = "", mode: tuple[str, str] = ("", ""),
+                        style: str = "", projects: list[str] | None = None) -> str:
     """`heard` is the language speech-to-text says they just spoke (an ISO code), if any. `shown`: he reads out
-    only the start of a long reply, and the panel shows the rest."""
+    only the start of a long reply, and the panel shows the rest. `about`: who they are, in their words; `mode`: the mode
+    that's on and what it says; `style`: how they write; `projects`: others he remembers something about, by name."""
     now = time.time() if now is None else now
     parts = [
         f"You are {cfg.name}, a personal AI assistant in the spirit of the AI from the Iron Man films: "
@@ -191,6 +197,15 @@ def build_system_prompt(cfg: Config, facts: list[str], now: float | None = None,
         parts.append("You cannot act on the computer in this session; you can only talk.")
     if facts:
         parts += ["", "Things you remember about the user:"] + [f"- {f}" for f in facts]
+    if projects:
+        parts += ["", f"(You also remember things about these projects of theirs: {', '.join(projects[:20])}. You'll have "
+                  "them when they name one.)"]
+    if about.strip():
+        parts += ["", "Who the user is, in their own words:", about.strip()]
+    if mode[1]:
+        parts += ["", f"The user has {mode[0]} mode on:", mode[1]]
+    if style:
+        parts += ["", style]
     if instructions.strip():
         parts += ["", "The user's own instructions for you (follow them):", instructions.strip()]
     stamp = time.strftime("%A %d %B %Y, %H:%M", time.localtime(now))

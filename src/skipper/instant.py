@@ -175,6 +175,16 @@ _WHAT_DONE = re.compile(
     r"|^(?:(?:आज|तू|तुम्ही) )*(?:काय|काय काय) (?:केलं|केलंस|केले|केलेत|केलंत)(?: आज)?$")
 
 
+# "What did you do yesterday / last week / on Monday?": the journal's tasks (#12)
+_PAST_DAY = (r"yesterday|this week|last week|this month|last month|(?:last )?(?:monday|tuesday|wednesday|thursday|friday|"
+             r"saturday|sunday)|\d{1,2}[/.-]\d{1,2}[/.-]\d{4}")
+_PAST = re.compile(
+    rf"^(?:what (?:did you do|have you done)|show me what you did)(?: for me)? (?:on )?(?P<a>{_PAST_DAY})$"
+    r"|^(?:(?:tumne|aapne|tune) )?(?P<b>kal) (?:(?:tumne|aapne|tune) )?(?:kya|kya kya) kiya(?: tha)?$"
+    r"|^(?:(?:तुमने|आपने|तूने) )?(?P<c>कल) (?:(?:तुमने|आपने|तूने) )?(?:क्या|क्या क्या) किया(?: था)?$"
+    r"|^(?:(?:तू|तुम्ही) )?(?P<d>काल) (?:(?:तू|तुम्ही) )?(?:काय|काय काय) (?:केलं|केलंस|केले|केलेत|केलंत)(?: होतं)?$")
+
+
 # "Show me your activity": the Activity window (activity.py). Not "open Activity Monitor", which is an app.
 _ACTIVITY = re.compile(
     r"^(?:show|open|see)(?: me)?(?: (?:the|your))? activity(?: (?:view|window|list))?$"
@@ -243,6 +253,12 @@ def asks_aloud(text: str) -> bool:
 
 def asks_what_done(text: str, wake_word: str = "rohit") -> bool:
     return bool(_WHAT_DONE.match(_normalize(text, wake_word)))
+
+
+def asks_past(text: str, wake_word: str = "rohit") -> str:
+    """ "What did you do last week?" -> "last week"; "" when it's not about an earlier day."""
+    m = _PAST.match(_normalize(text, wake_word))
+    return next((g for g in m.groups() if g), "") if m else ""
 
 
 def _normalize(text: str, wake_word: str) -> str:

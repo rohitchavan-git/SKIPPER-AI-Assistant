@@ -239,6 +239,7 @@ class Controller:
             self._assistant = self._make_assistant(self.cfg, console)
             self._assistant.confirm = self._ask
             self._assistant.show_activity = getattr(self.view, "show_activity", None)  # "show me your activity" (#11)
+            self._assistant.set_mode = lambda name: self.update("mode", name)  # "study mode" is saved like Settings (#24)
             self._assistant.show_text = getattr(self.view, "show_text", None)  # what he prepared, in its window (#16)
             if getattr(self._assistant, "preparer", None) is not None:
                 self._assistant.preparer.on_done = self._prepared
@@ -975,6 +976,17 @@ class Controller:
         from ..memory import Memory
 
         return Memory(self.cfg.home).instructions()
+
+    def about(self) -> str:
+        from ..memory import Memory
+
+        return Memory(self.cfg.home).about()
+
+    def set_about(self, text: str) -> int:
+        """Settings > About you (#24). How many lines weren't kept."""
+        from ..memory import Memory
+
+        return Memory(self.cfg.home).set_about(text)
 
     def set_instructions(self, text: str) -> None:
         from ..memory import Memory

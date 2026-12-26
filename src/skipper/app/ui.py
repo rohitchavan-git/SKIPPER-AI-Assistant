@@ -60,7 +60,7 @@ from PyObjCTools import AppHelper
 from ..activity import Activity
 from ..screen.safety import click_only, money_risk
 from ..wake import DEFAULT_WAKE_WORD, clean_wake_word
-from .settings import FULL_ACCESS_APPS_NOTE, SETTINGS, WAKE_WORD_NOTE, clean_app_list, shortcut_label, shown_choice
+from .settings import FULL_ACCESS_APPS_NOTE, SETTINGS, WAKE_WORD_NOTE, clean_app_list, shortcut_label, shown_choice, with_your_modes
 
 W = 640  # panel width, points
 PAD = 16
@@ -977,7 +977,7 @@ class PanelUI(NSObject):
         view = FlippedView.alloc().initWithFrame_(NSMakeRect(0, 0, SETTINGS_W, 100))
         self.popups = {}
         y = 24
-        for s in SETTINGS:
+        for s in (with_your_modes(s, self.controller.cfg.home) for s in SETTINGS):
             name = label(s.label, 13, (255, 255, 255, 1.0), NSFontWeightSemibold)
             name.setTextColor_(NSColor.labelColor())
             name.setAlignment_(2)  # right
@@ -1003,7 +1003,8 @@ class PanelUI(NSObject):
                 y = self._wake_word_row(view, y)
             if s.field == "control":  # where Full access applies, under it
                 y = self._apps_row(view, y)
-        for title, action, text in (("Custom instructions", "editInstructions:", "Edit…"),
+        for title, action, text in (("About you", "editAbout:", "Edit…"),
+                                    ("Custom instructions", "editInstructions:", "Edit…"),
                                     ("Memory", "resetMemory:", "Reset SKIPPER's memory…")):
             name = label(title, 13, (255, 255, 255, 1.0), NSFontWeightSemibold)
             name.setTextColor_(NSColor.labelColor())
@@ -1115,7 +1116,7 @@ class PanelUI(NSObject):
             current = shown_choice(s, getattr(cfg, field, ""))
             if current is not None:
                 pop.selectItemAtIndex_(values.index(current))
-            elif field == "stt":  # OpenAI or Groq, chosen in .env: none of these
+            elif field in {"stt", "mode"}:  # OpenAI or Groq, chosen in .env, or a mode made just now: none of these
                 pop.selectItemAtIndex_(-1)
 
     def settingChanged_(self, sender):
@@ -1189,6 +1190,24 @@ class PanelUI(NSObject):
 
     def closeInstructions_(self, sender):
         self.instructions_window.orderOut_(None)
+
+    def editAbout_(self, sender):
+        if getattr(self, "about_window", None) is None:
+            self.about_window, _, self.about_text = self._text_window(
+                "About you", "Who you are and what you do, so his answers fit. It goes to the brain with each request, "
+                "except in Private mode. No passwords or ID numbers.",
+                (("Save", "saveAbout:"), ("Cancel", "closeAbout:")))
+        self.about_text.setString_(self.controller.about())
+        self._front(self.about_window)
+
+    def saveAbout_(self, sender):
+        left = self.controller.set_about(str(self.about_text.string()))
+        self.about_window.orderOut_(None)
+        if left:
+            self._alert("Some lines weren't saved", "They looked like a card, ID or bank number, or a code.")
+
+    def closeAbout_(self, sender):
+        self.about_window.orderOut_(None)
 
     @objc.python_method
     def show_text(self, title: str, text: str) -> None:

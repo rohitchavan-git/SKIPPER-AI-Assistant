@@ -7,11 +7,12 @@ uses the same choices. Saving keeps your other lines and comments as they are.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from ..languages import LANGUAGE_NAMES
 from ..config import OLD_PREFIX, PREFIX
+from ..modes import BUILT_IN, Modes
 from ..screen.hands import KEYCODES, parse_keys
 
 HEADER = "# SKIPPER settings (skipper reads these on start)"
@@ -118,6 +119,19 @@ CHECKER = Setting("checker", "Second check", (("On", "on"), ("Off", "off")),
                   "request checks each step he'd take without asking. If it isn't sure, he asks you.")
 TONE = Setting("tone", "Tone", (("Default", "default"), ("Warm", "warm"), ("Brief", "brief"), ("Formal", "formal")),
                "How he sounds, with either brain. He's honest in every tone.")
+MODE = Setting("mode", "Mode", (("None", ""), *((name, name) for name in BUILT_IN)),
+               "What you're busy with, so he answers for it. \u201cStudy mode\u201d and \u201cnormal mode\u201d work too. "
+               "Your own modes: in Terminal, skipper modes.")
+
+
+def with_your_modes(setting: Setting, home: Path) -> Setting:
+    """Settings > Mode, with the modes you made."""
+    if setting.field != "mode":
+        return setting
+    own = tuple((n, n) for n in Modes(home).own() if n not in BUILT_IN)
+    return replace(setting, choices=setting.choices + own)
+
+
 PRIVATE = Setting("private", "Private mode", (("Off", "off"), ("On", "on")),
                   "On: he remembers nothing new, and what he already remembers isn't sent to the brain. Undo and "
                   "Activity still work, without what you asked: they never leave your Mac.")
@@ -222,4 +236,4 @@ SHORTCUT = Setting("shortcut", "Open SKIPPER", tuple((shortcut_label(c), c) for 
                    "If ⌃Space switches your keyboard language, pick another shortcut.")
 
 SETTINGS = (SHORTCUT, BRAIN, CONTROL, CHECKER, LANGUAGE, REPLY_LANGUAGE, EARS, REPLIES, SPOKEN, SPEED, MOUSE, TAKEOVER, POINTER,
-            EARLY, PAUSES, KEEP, LISTEN, SOUNDS, NARRATE, SUGGEST, TONE, TEXT_SIZE, PRIVATE, BRIDGE)
+            EARLY, PAUSES, KEEP, LISTEN, SOUNDS, NARRATE, SUGGEST, TONE, MODE, TEXT_SIZE, PRIVATE, BRIDGE)

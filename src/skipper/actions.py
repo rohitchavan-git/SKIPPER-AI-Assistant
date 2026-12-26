@@ -34,7 +34,7 @@ from .memory import Memory
 
 VERBS = {"open_app", "open_url", "search", "youtube", "volume", "timer", "battery", "note", "remember", "forget",
          "calc", "brightness", "focus", "screenshot", "findfile", "trash", "putback", "paste", "toggle", "clear",
-         "reminder", "event", "draft", "agenda", "routine", "rename", "recap", "jobprofile", "applied",
+         "reminder", "event", "draft", "agenda", "routine", "rename", "recap", "history", "jobprofile", "applied",
          "prepare"}
 ALIASES = {
     "open": "open_app", "launch": "open_app", "app": "open_app", "openapp": "open_app",
@@ -45,7 +45,7 @@ ALIASES = {
     "find_file": "findfile", "locate": "findfile", "bright": "brightness",
     "delete": "trash", "remove": "trash", "bin": "trash", "rm": "trash", "put_back": "putback", "restore": "putback",
     "untrash": "putback", "reminders": "reminder", "add_reminder": "reminder", "calendar": "event",
-    "add_event": "event", "mv": "rename", "rename_file": "rename", "today": "agenda", "brief": "agenda", "summary": "recap", "done_today": "recap", "schedule": "routine", "routines": "routine",
+    "add_event": "event", "mv": "rename", "rename_file": "rename", "today": "agenda", "brief": "agenda", "summary": "recap", "past": "history", "pasttasks": "history", "done_today": "recap", "schedule": "routine", "routines": "routine",
     "job_profile": "jobprofile", "jobdetail": "jobprofile", "applied_to": "applied",
     "maildraft": "draft", "mail_draft": "draft", "email": "draft", "mail": "draft",
     "background": "prepare", "get_ready": "prepare",
@@ -55,7 +55,7 @@ _APP_NAME = re.compile(r"^[\w\u0900-\u097F][\w\u0900-\u097F .&'+-]{0,59}$")  # H
 _DOMAIN = re.compile(r"^[a-z0-9-]+(\.[a-z0-9-]+)+(/\S*)?$", re.I)
 MAX_TEXT = {"search": 200, "youtube": 200, "note": 1000, "remember": 300, "forget": 100, "calc": 200, "findfile": 80,
             "putback": 80, "paste": 20000, "reminder": 260, "event": 260, "draft": 5400,
-            "routine": 360, "applied": 220, "prepare": 400}
+            "routine": 360, "applied": 220, "prepare": 400, "history": 100}
 # System switches he flips with one line of AppleScript or a system tool (#4): what you say -> his name for it
 TOGGLES = {"dark mode": "dark", "dark": "dark", "dark theme": "dark",
            "wifi": "wifi", "wi-fi": "wifi", "wi fi": "wifi", "wireless": "wifi"}
@@ -206,7 +206,7 @@ def check(a: Action) -> Action:
 # Why a command can't be taken back (journal.py). Not listed: he can take it back (see Actions.undo).
 _WHY = {"open_app": "app", "open_url": "web", "search": "web", "youtube": "web", "calc": "nothing",
         "findfile": "nothing", "putback": "nothing", "paste": "screen", "clear": "nothing", "draft": "draft",
-        "agenda": "nothing", "recap": "nothing", "prepare": "nothing"}
+        "agenda": "nothing", "recap": "nothing", "history": "nothing", "prepare": "nothing"}
 
 
 def _run(argv: list[str], timeout: float = 10) -> subprocess.CompletedProcess:
@@ -650,6 +650,23 @@ class Actions:
         last = "; ".join(s.what for s in done[-5:][::-1])
         return phrase("did_today" if len(done) > 1 else "did_one", self.lang, n=len(done), last=last)
 
+    def _run_history(self, a: Action) -> str | None:
+        """What you asked him on earlier days, from the journal: by day, or by words (#12)."""
+        self._record = False
+        return self.history_text(a.arg)
+
+    def history_text(self, about: str, now: float | None = None) -> str:
+        from .journal import past_tasks
+
+        if self.journal is None:
+            return phrase("past_none", self.lang)
+        found, day = past_tasks(self.journal, about, now)
+        if not found:
+            return phrase("past_none", self.lang)
+        listed = "; ".join(f"{t.text}" if day else f"{t.text} ({time.strftime('%d/%m/%Y', time.localtime(t.t))})"
+                           for t in found[:6])
+        return phrase("past_tasks" if len(found) > 1 else "past_one", self.lang, n=len(found), what=listed)
+
     def _run_prepare(self, a: Action) -> str | None:
         """Work in the background that only reads, ready on a card when it's done (#16)."""
         item = self.prepare(a.arg) if self.prepare is not None else None
@@ -747,21 +764,24 @@ class Actions:
         if self.private_mode():
             self._record = False
             return phrase("private_no_memory", self.lang)
-        before = self.memory.facts()
+        from .memory import split_project
+
+        before, origins = self.memory.facts(), self.memory._about()
+        project, fact = split_project(a.arg)  # "for Skipper | ...": only when that project comes up (#12)
         by = getattr(self.journal, "by", "") if self.journal is not None else ""
-        self.memory.remember(a.arg, source=f"{by} asked" if by else "you asked")
-        self._undo = _facts_change(before, self.memory.facts())
+        self.memory.remember(fact, source=f"{by} asked" if by else "you asked", project=project)
+        self._undo = _facts_change(before, self.memory.facts(), origins)
         if "XXXX XXXX " in a.arg:  # an Aadhaar number, masked at the gate (#23)
             return phrase("remembered_masked", self.lang, what=a.arg)
         return None
 
     def _run_forget(self, a: Action) -> str | None:
-        before = self.memory.facts()
+        before, origins = self.memory.facts(), self.memory._about()
         n = self.memory.forget(a.arg)
         if not n:
             self._record = False
             return "I didn't have anything like that remembered."
-        self._undo = _facts_change(before, self.memory.facts())
+        self._undo = _facts_change(before, self.memory.facts(), origins)
         return None
 
     # ---- taking a step back -------------------------------------------
@@ -775,7 +795,8 @@ class Actions:
             if kind == "note":
                 ok = self.memory.remove_note(str(u.get("line", "")))
             elif kind == "facts":
-                self.memory.put_back([str(f) for f in u.get("added", [])], [str(f) for f in u.get("removed", [])])
+                self.memory.put_back([str(f) for f in u.get("added", [])], [str(f) for f in u.get("removed", [])],
+                                     u.get("origins"))
                 ok = True
             elif kind == "volume":
                 ok = self._set_volume(u)
@@ -874,9 +895,10 @@ def trash(path: Path) -> bool:
         return False
 
 
-def _facts_change(before: list[str], after: list[str]) -> dict:
-    return {"kind": "facts", "added": [f for f in after if f not in before],
-            "removed": [f for f in before if f not in after]}
+def _facts_change(before: list[str], after: list[str], origins: dict) -> dict:
+    removed = [f for f in before if f not in after]
+    return {"kind": "facts", "added": [f for f in after if f not in before], "removed": removed,
+            "origins": {f: origins[f] for f in removed if f in origins}}
 
 
 def read_battery(system: str | None = None) -> tuple[int | None, str]:

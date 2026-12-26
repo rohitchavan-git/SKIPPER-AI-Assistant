@@ -8,6 +8,9 @@
   skipper do "task"             he does it on screen (with --control live or full; guide mode points)
   skipper look ["question"]     he looks at the screen and answers
   skipper instructions ["..."]  show or set your standing instructions (--clear to remove)
+  skipper about ["..."]         show or set who you are, so his answers fit (--clear to remove)
+  skipper modes [set|remove]    Job hunt, Study, Game dev, or your own (#24)
+  skipper style [learn|use|share|clear]   your way of writing, for what he writes for you (#24)
   skipper memory [reset|export] show what he remembers (and who asked), forget it all, or export it
   skipper routines [add|remove|resume]   requests he runs on his own at a time you choose (#25)
   skipper jobs [set|resume|biodata|tailor|applied]   your details, résumé and list for job applications (#22)
@@ -101,6 +104,16 @@ def build_parser() -> argparse.ArgumentParser:
     ins = sub.add_parser("instructions", parents=[opts], help="show or set your standing instructions")
     ins.add_argument("text", nargs="*")
     ins.add_argument("--clear", action="store_true", help="remove them")
+    ab = sub.add_parser("about", parents=[opts], help="who you are, in your words, so his answers fit")
+    ab.add_argument("text", nargs="*")
+    ab.add_argument("--clear", action="store_true", help="remove it")
+    md = sub.add_parser("modes", parents=[opts], help="Job hunt, Study, Game dev, and your own")
+    md.add_argument("action", nargs="?", choices=["list", "set", "remove"], default="list")
+    md.add_argument("name", nargs="?", default="")
+    md.add_argument("lines", nargs="*", help="set: how he should help in that mode")
+    st = sub.add_parser("style", parents=[opts], help="your way of writing, for what he writes for you")
+    st.add_argument("action", nargs="?", choices=["show", "learn", "use", "share", "clear"], default="show")
+    st.add_argument("files", nargs="*", help="learn: things you wrote; use: a style file; share: where to save a copy")
     ky = sub.add_parser("key", parents=[opts], help="keep an API key in your login Keychain instead of a file")
     ky.add_argument("action", nargs="?", choices=["list", "set", "remove"], default="list")
     ky.add_argument("vendor", nargs="?", default="", help="openai, anthropic, groq, openrouter, gemini, elevenlabs, sarvam")
@@ -217,6 +230,80 @@ def cmd_instructions(cfg: Config, args: argparse.Namespace) -> int:
         return 0
     current = memory.instructions()
     print(current or dim('No instructions yet. Set some: skipper instructions "Keep answers under two sentences."'))
+    return 0
+
+
+def cmd_about(cfg: Config, text: list[str], clear: bool) -> int:
+    """Who you are, in your words (#24)."""
+    from .memory import Memory
+
+    memory = Memory(cfg.home)
+    if clear or text:
+        left = memory.set_about("" if clear else " ".join(text))
+        print("Removed." if clear else "Not saved: it looks like it has a card, ID or bank number, or a code in it."
+              if left else "Saved. He'll keep it in mind.")
+        return 1 if left else 0
+    print(memory.about() or dim('Nothing yet. Tell him: skipper about "I\'m a Java developer in Pune."'))
+    return 0
+
+
+def cmd_modes(cfg: Config, action: str, name: str, lines: list[str]) -> int:
+    """Modes (#24): list them, make your own, or change what one says."""
+    from .modes import BUILT_IN, ModeError, Modes
+
+    modes = Modes(cfg.home)
+    if action == "set":
+        try:
+            print(f"Saved. Say \u201c{modes.set(name, ' '.join(lines))} mode\u201d, or choose it in Settings > Mode.")
+        except ModeError as e:
+            print(f"Couldn't: {e}.")
+            return 1
+        return 0
+    if action == "remove":
+        gone = modes.remove(name)
+        print("Removed." if gone else "You haven't made a mode with that name.")
+        return 0 if gone else 1
+    now = modes.find(cfg.mode)
+    for known, said in modes.all().items():
+        mark = "  (on)" if known == now else ""
+        print(f"  {known}{mark}" + dim(f"  {said}" + ("" if known in BUILT_IN else "  (yours)")))
+    print(dim('Make one: skipper modes set "Exam prep" "Quiz me, one question at a time."'))
+    return 0
+
+
+def cmd_style(cfg: Config, action: str, files: list[str], out: Console) -> int:
+    """Your writing style (#24): learn it from files, show it, share it, or use someone's."""
+    from pathlib import Path
+
+    from .prepare import CantRead, file_text
+    from .providers import ProviderError, create_provider
+    from .style import Style, StyleError
+
+    style = Style(cfg.home)
+    if action == "clear":
+        print("Removed." if style.clear() else "There was none.")
+        return 0
+    if action == "show":
+        print(style.text() or dim("None yet. Learn it from things you wrote: skipper style learn letter.docx mails.txt"))
+        return 0
+    if not files:
+        print("Which file?")
+        return 2
+    try:
+        if action == "learn":
+            if (cfg.private or "off").lower() == "on":
+                raise StyleError("Private mode is on")
+            sample = "\n\n".join(file_text(Path(f).expanduser()) for f in files)
+            print("Your writing goes to the brain once, to be described.")
+            print(style.learn(create_provider(cfg), sample))
+        elif action == "use":
+            kept, dropped = style.use(Path(files[0]))
+            print(kept + (dim(f"\n({dropped} lines left out: they didn't only say how writing sounds)") if dropped else ""))
+        else:
+            print(f"Saved a copy to share: {style.share(Path(files[0]))}")
+    except (StyleError, CantRead, ProviderError, OSError) as e:
+        print(f"Couldn't: {e}.")
+        return 1
     return 0
 
 
@@ -398,7 +485,7 @@ def cmd_memory(cfg: Config, action: str) -> int:
         print(dim("He doesn't remember anything about you yet."))
     for e in entries:
         when = time.strftime("%d %b %Y", time.localtime(e.when)) if e.when else ""
-        about = ", ".join(x for x in (e.source, when) if x)
+        about = ", ".join(x for x in (e.project and f"for {e.project}", e.source, when) if x)
         print(f"  • {e.text}" + (dim(f"  ({about})") if about else ""))
     if entries:
         print(dim("Forget one: say \"forget <words>\", or use Memory… in the menu bar icon."))
@@ -732,6 +819,12 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_screen(cfg, args.text, out, look=command == "look")
         if command == "instructions":
             return cmd_instructions(cfg, args)
+        if command == "about":
+            return cmd_about(cfg, args.text, args.clear)
+        if command == "modes":
+            return cmd_modes(cfg, args.action, args.name, args.lines)
+        if command == "style":
+            return cmd_style(cfg, args.action, args.files, out)
         if command == "key":
             return cmd_key(args.action, args.vendor)
         if command == "routines":

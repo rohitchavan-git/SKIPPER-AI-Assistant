@@ -35,6 +35,7 @@ from .selection import (
     refers_to_selection,
 )
 from .journal import Journal, Task, journal_on, screen_why
+from .modes import Modes, asks_mode
 from .jobs import (
     FORM_RULES,
     JOB_STEPS,
@@ -54,6 +55,8 @@ from .prepare import Prepared, Preparer, Reader, asks_prepared
 from .providers import Provider, ProviderError
 from .reply import ReplyParser
 from .speech.tts import Speaker
+from .style import Style, StyleError, asks_learn
+from .style import for_the_brain as style_for_the_brain
 
 
 FINISHED = {"done", "ready for you"}  # a screen task that got there (a form filled in for you counts)
@@ -102,6 +105,9 @@ class Assistant:
         self.preparer.on_done = self._prepared
         self.actions.prepare = self.preparer.start
         self.actions.cancel_prepare = self.preparer.cancel
+        self.modes, self.style = Modes(cfg.home), Style(cfg.home)  # #24
+        # Settings > Mode, when you ask for one by voice: the panel saves it too; a terminal only until it ends
+        self.set_mode: Callable[[str], None] = lambda name: setattr(cfg, "mode", name)
         self.history: list[dict] = []
         # Asked before risky screen actions; the command line replaces it. Default: no.
         self.confirm: Callable[[str], bool] = lambda question: False
@@ -205,13 +211,23 @@ class Assistant:
         clear = getattr(overlay, "clear_drawings", None)
         return clear(last=last) if clear is not None else 0
 
+    def _how_you_write(self) -> str:
+        """For the brain: your writing style (#24), unless Private mode is on."""
+        return "" if self.private() else style_for_the_brain(self.style.text())
+
+    def _standing(self) -> str:
+        """Your instructions and your writing style, for work on screen."""
+        return "\n\n".join(x for x in (self.memory.instructions(), self._how_you_write()) if x)
+
     def screen_agent(self):
+        if self._agent is not None and hasattr(self._agent, "instructions"):
+            self._agent.instructions = self._standing()  # changed since the last task
         if self._agent is None:
             from .screen.agent import build_agent
 
             self._agent = build_agent(self.cfg, self.provider, say=self.say, log=self._screen_log,
                                       confirm=self._confirm, run_command=self.actions.run,
-                                      instructions=self.memory.instructions())
+                                      instructions=self._standing())
             if self.answer is not None and hasattr(self._agent, "answer_card"):
                 self._agent.answer_card = lambda yes: self.answer(yes) if self.answer else None
             if hasattr(self._agent, "on_kept"):  # files he trashes, copies he keeps: on the journal, with undo (#7)
@@ -485,6 +501,8 @@ class Assistant:
             if asks_prepared(text, self.cfg.wake_word):
                 self.show_prepared(lang=self.reply_lang(text, language))
                 return True
+            if self._handle_mode(text, language) or self._handle_style(text, language):
+                return True
             if self._handle_jobs(text, language):
                 return True
             if self.journal is not None:
@@ -580,8 +598,8 @@ class Assistant:
         """ "Undo that" and "what did you do today?" from the journal. None: not one of those, or one the
         model should answer (the last step was on your screen: it may know how to reverse it, ⌘Z and all)."""
         wake = self.cfg.wake_word
-        undo = instant.asks_undo(text, wake)
-        if not undo and not instant.asks_what_done(text, wake) and not instant.asks_activity(text, wake):
+        undo, past = instant.asks_undo(text, wake), instant.asks_past(text, wake)
+        if not undo and not past and not instant.asks_what_done(text, wake) and not instant.asks_activity(text, wake):
             return None
         lang = self.reply_lang(text, language)
         if undo:
@@ -594,6 +612,8 @@ class Assistant:
                 ok, why = self.actions.undo(step)
                 reply = phrase("undid" if ok else f"cant_undo_{why}" if f"cant_undo_{why}" in _CANT else
                                "cant_undo_other", lang, what=step.what)
+        elif past:
+            reply = self.actions.history_text(past)
         else:
             done = [s for s in self.journal.today() if not s.undid]
             if not done:
@@ -601,6 +621,48 @@ class Assistant:
             else:
                 last = "; ".join(s.what for s in done[-3:][::-1])
                 reply = phrase("did_today" if len(done) > 1 else "did_one", lang, n=len(done), last=last)
+        self.say(reply)
+        self.out.end()
+        self._remember_turn(text, reply)
+        return True
+
+    # ---- modes and your writing style (#24) --------------------------------
+
+    def _handle_mode(self, text: str, language: str) -> bool:
+        """"Study mode", "normal mode", "which mode are you in?". False: none of those."""
+        name = asks_mode(text, self.modes, self.cfg.wake_word)
+        if name is None:
+            return False
+        if name == "?":
+            name = self.modes.find(self.cfg.mode)
+        elif name != self.cfg.mode:
+            self.set_mode(name)
+        lang = self.reply_lang(text, language)
+        reply = phrase("mode_on", lang, mode=name) if name else phrase("mode_off", lang)
+        self.say(reply)
+        self.out.end()
+        self._remember_turn(text, reply)
+        return True
+
+    def _handle_style(self, text: str, language: str) -> bool:
+        """"Learn my writing style from this": the text you've selected. False: not that."""
+        if not asks_learn(text, self.cfg.wake_word):
+            return False
+        lang = self.reply_lang(text, language)
+        if self.private():
+            reply = phrase("private_no_memory", lang)
+        else:
+            _app, selected = read_selection()
+            if not selected:
+                reply = phrase("style_select", lang)
+            else:
+                self.say(phrase("style_learning", lang))
+                self.out.end()
+                try:
+                    self.style.learn(self.provider, selected)
+                    reply = phrase("style_learned", lang)
+                except (StyleError, ProviderError, OSError) as e:
+                    reply = phrase("style_failed", lang, why=str(e))
         self.say(reply)
         self.out.end()
         self._remember_turn(text, reply)
@@ -681,7 +743,7 @@ class Assistant:
         self.say(phrase("job_tailoring", lang))
         self.out.end()
         try:
-            made = tailor(self.provider, resume, posting)
+            made = tailor(self.provider, resume, posting, self._how_you_write())
             folder = jobs.save_tailored(made)
         except (JobError, ProviderError, OSError) as e:
             return phrase("job_failed", lang, why=str(e))
@@ -717,9 +779,15 @@ class Assistant:
     def _handle_model(self, text: str, language: str = "") -> bool:
         starts = self._says_the_start(text)
         self._aloud, self._held, self._told_rest, self.unread = [] if starts else None, [], False, []
-        facts = [] if self.private() else self.memory.facts()  # Private: what he remembers stays on the Mac
+        mode = self.modes.find(self.cfg.mode)
+        facts, projects, about = [], [], ""
+        if not self.private():  # Private: what he remembers stays on the Mac
+            recent = " ".join(m["content"] for m in self.history[-4:] if m["role"] == "user")  # "and its deadline?"
+            facts, projects = self.memory.facts_for(f"{text} {recent}", mode)
+            about = self.memory.about()
         system = build_system_prompt(self.cfg, facts, instructions=self.memory.instructions(),
-                                     heard=language, shown=starts)
+                                     heard=language, shown=starts, about=about, mode=(mode, self.modes.lines(mode)),
+                                     style=self._how_you_write(), projects=projects)
         messages = self.history + [{"role": "user", "content": text + self._selection_for(text)
                                     + self._pointer_for(text)}]
         parser = ReplyParser()

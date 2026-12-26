@@ -295,7 +295,7 @@ class MemoryWindow(NSObject):  # pragma: no cover - draws on screen; the logic i
         for i, e in enumerate(entries):
             _text(view, e.text, y, width=WIDTH - 170)
             when = time.strftime("%d %b %Y", time.localtime(e.when)) if e.when else ""
-            about = " \u00b7 ".join(x for x in (e.source, when) if x)
+            about = " \u00b7 ".join(x for x in (e.project and f"for {e.project}", e.source, when) if x)
             h = 22
             if about:
                 _text(view, about, y + 20, size=11, grey=True, width=WIDTH - 170)
