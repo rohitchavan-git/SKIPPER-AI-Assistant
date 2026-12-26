@@ -93,7 +93,7 @@ def test_other_things_you_sent_are_not_applications(tmp_path):
 
 @pytest.mark.parametrize("task, line", [
     ("turn on dark mode", "toggle dark mode on"), ("In System Settings, turn off wifi", "toggle wifi off"),
-    ("set the volume to 40", "volume 40"), ("open Notes", "open_app Notes"), ("brightness up", "brightness up"),
+    ("set the volume to 40", "volume 40"), ("open the File menu", ""), ("set a timer for 5 minutes", ""), ("brightness up", "brightness up"),
     ("in Notes, start a new note", ""), ("open Notes and write hello", ""), ("search for cheap flights", ""),
     ("turn on Bluetooth", ""), ("stop", ""), ("", ""), ("play music on YouTube", "")])
 def test_what_a_command_does_as_well(task, line):

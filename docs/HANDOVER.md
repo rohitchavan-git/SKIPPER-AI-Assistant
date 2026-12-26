@@ -3,22 +3,26 @@
 The current state on one page. Update it at the end of every piece of work: replace what is out of date
 instead of adding to it. History belongs in git, plans in `DEVELOPMENT_PLAN.md`.
 
-**Last updated:** 25 Dec 2026
+**Last updated:** 26 Dec 2026
 
 ## Current state
 
 - Version 0.15.0. `main` on GitHub has everything up to pull request #6: help at the right moment (plan #16), the
   project setup for Claude and the patient voice (plan #14).
 - `claude/project-thread-4rgit0` is `main` plus the first slice of job applications (plan #22, draft pull request #7)
-  and Sarvam for Hindi and Marathi (plan #19), the Activity view (plan #11), and then a PDF
-  résumé and the biodata (plan #22).
+  and Sarvam for Hindi and Marathi (plan #19), the Activity view (plan #11), a PDF
+  résumé and the biodata (plan #22), and then the rest of the plan that needs no install and no real Mac: work in the
+  background (#16), modes, About you and a writing style (#24), memory per project and past tasks (#12), many renames and
+  ordinary forms (#15), the applied list that keeps itself (#22) and a second slice of the router (#4).
 - The local `main` branch is behind GitHub's: update it before starting a new branch from it.
 
 ## Open
 
+- Tested on Linux with stand-ins only, not run on the Mac yet: everything named last above. Look first at the new windows
+  (About you, the prepared text with Copy and Close) and at the card's Show button.
 - Tested with stand-ins only: the suggestion card, waiting through pauses, short spoken replies, and filling in a
   real job form. Try them before merging.
-- Pull request #7 was checked on the Mac and the fixes are in it.
+- Pull request #7, up to `eca4973`, was checked on the Mac and the fixes are in it.
   The full test suite passes there (1,658 tests; one is skipped, since it is only for computers without AppKit), and
   so does lint.
 - Fixed in that check: a request about a position in shares counted as a job application (it got your details, and
@@ -34,7 +38,6 @@ instead of adding to it. History belongs in git, plans in `DEVELOPMENT_PLAN.md`.
   Offline Indian-language models need installs, so they wait for the owner's OK.
 - The Activity window was drawn with the Mac's AppKit and made-up data, off screen, and its layout is fine in light
   mode. Not tried: dark mode, and the window open in the running app.
-- Plan #16's second half, background work that prepares things, is not built.
 - SKIPPER 0.15.0 was installed on the owner's Mac on 25 Dec 2026 from `main` (without #6 and #7), and moved `~/.friday` to
   `~/.skipper`.
 - Much of 0.15 has not been tried on a real screen: see "Limits" in the README. The real-task check has not
@@ -44,4 +47,6 @@ instead of adding to it. History belongs in git, plans in `DEVELOPMENT_PLAN.md`.
 
 1. Reinstall from `main`, and try the patient voice and the suggestion card. Then try #7's features and merge it.
 2. Run the real-task check on 0.15 while the Mac is free.
-3. Take the next item from `DEVELOPMENT_PLAN.md`.
+3. What's left in `DEVELOPMENT_PLAN.md` needs the owner: installs (EventKit, Vision for numbers inside pictures, ScreenCaptureKit
+   for Q20, offline voices for #19), a real Mac (Q1, Q17's badges and circling, Q19's measurement, #27), money (Q21, $99 a year)
+   or a decision (#1's spoken yes, #28, #30).

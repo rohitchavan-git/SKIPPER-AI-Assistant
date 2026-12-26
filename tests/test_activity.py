@@ -343,8 +343,8 @@ def test_in_a_terminal(tmp_path, capsys):
 # ---- the window's code, without a Mac ---------------------------------------------------------------------
 
 
-@pytest.mark.skipif(importlib.util.find_spec("AppKit") is not None, reason="a Mac has the real AppKit")
-def test_the_window_draws_every_part_and_its_buttons_work(monkeypatch):
+def ui_without_a_mac(monkeypatch):
+    """app/ui.py with a stand-in for AppKit. (the module, the titles of the buttons it makes)"""
     objc = ModuleType("objc")
     objc.python_method = lambda f: f
     objc.super = super
@@ -358,10 +358,44 @@ def test_the_window_draws_every_part_and_its_buttons_work(monkeypatch):
     spec = importlib.util.spec_from_file_location("skipper.app.ui_without_a_mac", path)
     ui = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(ui)
-    drawn, buttons = [], []
+    buttons = []
+    appkit.NSButton.buttonWithTitle_target_action_ = lambda title, *a: buttons.append(title) or MagicMock()
+    return ui, buttons
+
+
+@pytest.mark.skipif(importlib.util.find_spec("AppKit") is not None, reason="a Mac has the real AppKit")
+def test_prepared_text_and_about_you_open_in_windows(monkeypatch):
+    ui, buttons = ui_without_a_mac(monkeypatch)
+    monkeypatch.setattr(ui, "label", lambda *a, **kw: MagicMock())
+    monkeypatch.setattr(ui, "on_main", lambda run: run())
+    did = []
+    me = SimpleNamespace(panel=MagicMock(), pill=MagicMock(), do_it_button=MagicMock(), next_label=MagicMock(),
+                         layout=lambda: None, _next_step=did.append, _alert=lambda *a: did.append(a[0]))
+    me.panel.isVisible.return_value = False
+    me.controller = SimpleNamespace(about=lambda: "I'm in Pune.", set_about=lambda text: 1)
+    for name in ("_text_window", "_front", "show_text", "ready", "suggest", "editAbout_", "saveAbout_", "closeReader_"):
+        setattr(me, name, getattr(ui.PanelUI, name).__get__(me))
+    me.show_text("a brief", "All of it.")
+    assert buttons == ["Copy", "Close"]
+    me.reader_text.setString_.assert_called_with("All of it.")
+    me.closeReader_(None)
+    me.editAbout_(None)
+    me.saveAbout_(None)
+    assert buttons[2:] == ["Save", "Cancel"] and did == ["Some lines weren't saved"]
+    me.ready("Ready: a brief")
+    assert me.card_ready and me.pill.show.call_args[0][1] == ("Show", "Not now")
+    me.pill.show.call_args[1]["once"]["Show"]()
+    assert did[-1] == "do"
+    me.suggest("Remind me at 5")  # an ordinary next step again
+    assert not me.card_ready and "Never for this" in me.pill.show.call_args[0][1]
+
+
+@pytest.mark.skipif(importlib.util.find_spec("AppKit") is not None, reason="a Mac has the real AppKit")
+def test_the_window_draws_every_part_and_its_buttons_work(monkeypatch):
+    ui, buttons = ui_without_a_mac(monkeypatch)
+    drawn = []
     monkeypatch.setattr(ui, "label", lambda text, *a, **kw: drawn.append(text) or MagicMock())
     monkeypatch.setattr(ui, "text_height", lambda field, width: 20.0)
-    appkit.NSButton.buttonWithTitle_target_action_ = lambda title, *a: buttons.append(title) or MagicMock()
 
     did = []
     steps = tuple(Row(str(i), "09:00", f"step {i}", "", state) for i, state in enumerate(["undo", "undone", "", ""]))

@@ -13,8 +13,9 @@ from __future__ import annotations
 import re
 import subprocess
 
-# What may replace screen work: quick, harmless, and the same thing as doing it by hand
-SURE = {"volume", "brightness", "toggle", "open_app", "battery", "screenshot", "timer"}
+# What may replace screen work: quick, harmless, and the same thing as doing it by hand. Not open_app: "open the File
+# menu" and "open the Downloads folder" aren't apps. Not timer: "in Clock" may be the point.
+SURE = {"volume", "brightness", "toggle", "battery", "screenshot"}
 _WHERE = re.compile(r"^(?:in|on|from|using|with) (?:the )?(?:system (?:settings|preferences)|settings|control cent(?:er|re)|"
                     r"menu bar|finder|spotlight|launchpad|dock|mac)\s*,?\s+", re.IGNORECASE)
 
