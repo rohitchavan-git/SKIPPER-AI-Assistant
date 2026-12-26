@@ -2,13 +2,15 @@
 bar icon, and a settings window. The logic is in controller.py; this file only draws.
 
     ┌──────────────────────────────────────────────────────────────┐
-    │ ● SKIPPER   Thinking…                                         │
+    │ ◉ SKIPPER   Thinking…                                         │
     │ You: open Notes and start a note called Groceries            │
     │ Boss, opening Notes and starting your Groceries note.        │
     │ ✓ Opened Notes                                               │
     │ ┌──────────────────────────────────────────────┐  🎤   ■     │
-    │ │ Type a request or select the microphone to talk          │
+    │ │ Ask anything                                             │
     └──────────────────────────────────────────────────────────────┘
+
+While you talk it is the orb, your words under it, and Done and Cancel (app/orb.py has the orb's movements).
 
 It never takes the keyboard while he uses your apps, it is left out of screenshots (so the
 model never sees it), and it doesn't activate SKIPPER when it opens, so the app you were in
@@ -19,12 +21,14 @@ from __future__ import annotations
 
 import os
 import threading
+import time
 from collections import deque
 from typing import Callable
 
 import objc
 from AppKit import (
     NSAlert,
+    NSAppearance,
     NSApplication,
     NSAttributedString,
     NSBackingStoreBuffered,
@@ -38,6 +42,7 @@ from AppKit import (
     NSFontWeightSemibold,
     NSForegroundColorAttributeName,
     NSGradient,
+    NSGraphicsContext,
     NSImage,
     NSImageSymbolConfiguration,
     NSMakeRect,
@@ -48,6 +53,8 @@ from AppKit import (
     NSScreen,
     NSScrollView,
     NSStatusBar,
+    NSTextAlignmentCenter,
+    NSTextAlignmentNatural,
     NSTextField,
     NSTextView,
     NSView,
@@ -60,24 +67,28 @@ from PyObjCTools import AppHelper
 from ..activity import Activity
 from ..screen.safety import click_only, money_risk
 from ..wake import DEFAULT_WAKE_WORD, clean_wake_word
-from .settings import FULL_ACCESS_APPS_NOTE, SETTINGS, WAKE_WORD_NOTE, clean_app_list, shortcut_label, shown_choice, with_your_modes
+from . import orb as orbs
+from .status import PANEL_FONTS
+from .settings import FULL_ACCESS_APPS_NOTE, SECTIONS, WAKE_WORD_NOTE, clean_app_list, shortcut_label, shown_choice, with_your_modes, \
+    with_your_voices
 
 W = 640  # panel width, points
 PAD = 16
 INPUT_H = 46  # the "Talk or type" capsule
 RADIUS = 26
-# Skydive's look: deep blue glass with a bright edge, a glass capsule to talk or type in, white controls
-BG_TOP = (58, 72, 116, 0.97)
-BG_BOTTOM = (33, 41, 74, 0.97)
-EDGE = (255, 255, 255, 0.34)
-FIELD_BG = (255, 255, 255, 0.10)
-FIELD_EDGE = (255, 255, 255, 0.32)
-DIM = (186, 197, 226, 1.0)
-ACCENT = (150, 190, 255, 1.0)
-PLACEHOLDER = (255, 255, 255, 0.86)
+ORB = 34  # the orb in the bar
+ORB_BIG = 104  # while you talk
+# Siri's look on macOS 27: dark, nearly colourless glass; the only colour is in the orb
+TINT = (14, 15, 19, 0.62)  # over the Mac's own glass, so white text reads on any window
+SOLID = (28, 29, 33, 1.0)  # with Reduce Transparency, or where there's no glass to use
+EDGE = (255, 255, 255, 0.20)
+FIELD_BG = (255, 255, 255, 0.09)
+FIELD_EDGE = (255, 255, 255, 0.14)
+DIM = (235, 235, 245, 0.62)
+PLACEHOLDER = (235, 235, 245, 0.62)
 STATE_TEXT = {
     "idle": "",
-    "listening": "Listening · click the waveform when you're done",
+    "listening": "Listening\u2026",
     "thinking": "Thinking…",
     "acting": "Controlling your computer · move the mouse to take over, Esc twice to stop",
     "guiding": "Showing you how · click each numbered step",
@@ -104,6 +115,7 @@ SETTINGS_MARGIN = 24  # space kept clear above and below the settings window
 _PANEL_LEVEL = 25  # NSStatusWindowLevel: above other apps' always-on-top windows, like Spotlight
 _FLOATING_LEVEL = 3  # settings windows: above your normal windows
 _JOIN_SPACE = (1 << 1) | (1 << 8)  # move to the active Space; show over full-screen apps
+_PLUS_LIGHTER = 13  # NSCompositingOperationPlusLighter
 _SHARING_NONE = 0  # left out of screenshots and screen recordings
 _ALLOW_KEY = [True]  # the panel takes the keyboard only while he isn't using your apps
 
@@ -116,8 +128,45 @@ def reduce_transparency() -> bool:
         return False
 
 
-def solid(rgba) -> tuple:
-    return (*rgba[:3], 1.0)
+def reduce_motion() -> bool:
+    """System Settings > Accessibility > Motion > Reduce motion: the orb changes, but doesn't keep moving."""
+    try:
+        return bool(NSWorkspace.sharedWorkspace().accessibilityDisplayShouldReduceMotion())
+    except Exception:
+        return False
+
+
+def mac_voices_or_none() -> list[tuple[str, str]]:
+    from ..speech.tts import mac_voices
+
+    try:
+        return mac_voices()
+    except Exception:  # Settings opens without them
+        return []
+
+
+def make_glass(frame):
+    """The Mac's own glass for the panel to sit on: Liquid Glass from macOS 26, the dark blur before it. None when
+    neither can be made; the panel is then solid."""
+    try:
+        view = objc.lookUpClass("NSGlassEffectView").alloc().initWithFrame_(frame)
+        view.setCornerRadius_(RADIUS)
+        return view
+    except Exception:  # macOS 25 and older don't have it
+        pass
+    try:
+        from AppKit import NSVisualEffectView
+
+        view = NSVisualEffectView.alloc().initWithFrame_(frame)
+        view.setMaterial_(13)  # HUD window
+        view.setBlendingMode_(0)  # what's behind the window
+        view.setState_(1)  # active, though SKIPPER never is the active app
+        view.setWantsLayer_(True)
+        view.layer().setMasksToBounds_(True)
+        view.layer().setCornerRadius_(RADIUS)
+        return view
+    except Exception:
+        return None
 
 
 def announce(text: str) -> None:
@@ -259,19 +308,25 @@ class Background(NSView):
     def isFlipped(self):
         return True
 
+    def mouseDown_(self, event):  # dragging the empty part of the panel moves it
+        self.window().performWindowDragWithEvent_(event)
+
+
+class Tint(NSView):
+    """Over the glass, under everything else: dark enough to read on, with a thin bright edge."""
+
     def drawRect_(self, rect):
         b = self.bounds()
+        r = min(RADIUS, b.size.height / 2)
         inset = NSMakeRect(b.origin.x + 0.5, b.origin.y + 0.5, b.size.width - 1, b.size.height - 1)
-        r = inset.size.height / 2 if getattr(self, "compact", False) else RADIUS  # just the capsule: round ends
         path = NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(inset, r, r)
-        top, bottom = (solid(BG_TOP), solid(BG_BOTTOM)) if reduce_transparency() else (BG_TOP, BG_BOTTOM)
-        NSGradient.alloc().initWithStartingColor_endingColor_(color(top), color(bottom)) \
-            .drawInBezierPath_angle_(path, 90)  # flipped view: lighter at the top, like glass catching light
+        color(TINT if getattr(self, "on_glass", False) and not reduce_transparency() else SOLID).setFill()
+        path.fill()
         color(EDGE).setStroke()
-        path.setLineWidth_(1.2)
+        path.setLineWidth_(1)
         path.stroke()
 
-    def mouseDown_(self, event):  # dragging the empty part of the panel moves it
+    def mouseDown_(self, event):
         self.window().performWindowDragWithEvent_(event)
 
 
@@ -292,38 +347,56 @@ class Box(NSView):
         path.stroke()
 
 
-class Dot(NSView):
-    def drawRect_(self, rect):
-        color(ACCENT).setFill()
-        NSBezierPath.bezierPathWithOvalInRect_(self.bounds()).fill()
-
-
-class Waveform(NSView):
-    """The microphone's level as moving bars. Clicking it says you're done talking."""
+class OrbView(NSView):
+    """The orb. Clicking it talks to him, or says you're done talking."""
 
     def initWithFrame_(self, frame):
-        self = objc.super(Waveform, self).initWithFrame_(frame)
+        self = objc.super(OrbView, self).initWithFrame_(frame)
         if self is None:
             return None
-        self.levels = deque([0.0] * 48, maxlen=48)
+        self.orb = orbs.Orb()
         self.on_click = None
+        self.setAccessibilityElement_(True)
+        self.setAccessibilityRole_("AXButton")
+        self.setAccessibilityLabel_("Talk to SKIPPER")
         return self
 
-    @objc.python_method
-    def push(self, value: float) -> None:
-        self.levels.append(value)
-        self.setNeedsDisplay_(True)
-
     def drawRect_(self, rect):
-        b = self.bounds()
-        n = len(self.levels)
-        gap = (b.size.width - 24) / n
-        mid = b.size.height / 2
-        color((255, 255, 255, 0.92)).setFill()
-        for i, v in enumerate(self.levels):
-            h = max(3.0, v * (b.size.height - 12))
-            bar = NSMakeRect(12 + i * gap, mid - h / 2, max(2.0, gap * 0.55), h)
-            NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(bar, 1.5, 1.5).fill()
+        b, f = self.bounds(), self.orb.frame()
+        cx, cy, full = b.size.width / 2, b.size.height / 2, min(b.size.width, b.size.height) / 2
+        r = full * 0.8 * f.scale  # the rest is for the light around it
+
+        def circle(x, y, size):
+            return NSBezierPath.bezierPathWithOvalInRect_(NSMakeRect(x - size, y - size, 2 * size, 2 * size))
+
+        if f.glow > 0:
+            light = color((*orbs.VIOLET, 0.6 * f.glow))  # full until near the ball's edge, then gone
+            NSGradient.alloc().initWithColors_([light, light, light, light, color((*orbs.BLUE, 0.0))]) \
+                .drawInBezierPath_relativeCenterPosition_(circle(cx, cy, full), (0, 0))
+        ball = circle(cx, cy, r)
+        NSGradient.alloc().initWithStartingColor_endingColor_(color((52, 55, 66, 1.0)), color((7, 8, 12, 1.0))) \
+            .drawInBezierPath_relativeCenterPosition_(ball, (0, 0.55))
+        NSGraphicsContext.saveGraphicsState()
+        ball.addClip()
+        NSGraphicsContext.currentContext().setCompositingOperation_(_PLUS_LIGHTER)  # where colours cross they light up
+        for ribbon in f.ribbons:
+            path = NSBezierPath.bezierPath()
+            for i, (x, y) in enumerate(ribbon.points):
+                (path.lineToPoint_ if i else path.moveToPoint_)((cx + x * r, cy + y * r))
+            path.closePath()
+            color((*ribbon.color, ribbon.alpha)).setFill()
+            path.fill()
+        for s in f.spots:
+            color((*s.color, s.alpha)).setFill()
+            circle(cx + s.x * r, cy + s.y * r, s.r * r).fill()
+        NSGraphicsContext.restoreGraphicsState()
+        # the light on the glass, from above
+        NSGradient.alloc().initWithStartingColor_endingColor_(color((255, 255, 255, 0.0)), color((255, 255, 255, 0.26))) \
+            .drawInBezierPath_angle_(NSBezierPath.bezierPathWithOvalInRect_(
+                NSMakeRect(cx - r * 0.66, cy + r * 0.30, r * 1.32, r * 0.62)), 90)
+        color((255, 255, 255, 0.32)).setStroke()
+        ball.setLineWidth_(max(0.8, r * 0.025))
+        ball.stroke()
 
     def acceptsFirstMouse_(self, event):
         return True
@@ -331,6 +404,11 @@ class Waveform(NSView):
     def mouseDown_(self, event):
         if self.on_click:
             self.on_click()
+
+    def accessibilityPerformPress(self):
+        if self.on_click:
+            self.on_click()
+        return True
 
 
 class PanelUI(NSObject):
@@ -385,7 +463,17 @@ class PanelUI(NSObject):
         self.panel = p
         bg = Background.alloc().initWithFrame_(NSMakeRect(0, 0, W, 120))
         p.setContentView_(bg)
-        self.dot = Dot.alloc().initWithFrame_(NSMakeRect(PAD, PAD + 4, 8, 8))
+        p.setAppearance_(NSAppearance.appearanceNamed_("NSAppearanceNameDarkAqua"))  # its buttons too
+        self.glass = make_glass(bg.bounds())
+        self.tint = Tint.alloc().initWithFrame_(bg.bounds())
+        self.tint.on_glass = self.glass is not None
+        for v in (self.glass, self.tint):
+            if v is not None:
+                v.setAutoresizingMask_(2 | 16)  # as wide and as tall as the panel
+                bg.addSubview_(v)
+        self.orb = OrbView.alloc().initWithFrame_(NSMakeRect(0, 0, ORB, ORB))
+        self.orb.on_click = self._orb_clicked
+        self.orb_timer = None
         self.name_label = label("SKIPPER", 11, DIM, NSFontWeightSemibold)
         self.state_label = label("", 11, DIM)
         self.you_label = label("", 13, DIM)
@@ -406,16 +494,17 @@ class PanelUI(NSObject):
         f.setAction_("submit:")
         f.setDelegate_(self)
         self.box.addSubview_(f)
-        self._placeholder("Talk or type")
-        self.wave = Waveform.alloc().initWithFrame_(NSMakeRect(0, 0, 100, INPUT_H))
-        self.wave.setToolTip_("Click when you're done talking")
-        self.wave.on_click = lambda: self.controller and self.controller.stop_listening()
+        self._placeholder("Ask anything")
         self.mic_button = symbol_button("mic.circle.fill", "Talk", self, "mic:", 27)
         self.stop_button = symbol_button("stop.circle.fill", "Stop", self, "stop:", 27)
         self.yes_button = FirstClickButton.buttonWithTitle_target_action_("Yes", self, "yes:")
         self.no_button = FirstClickButton.buttonWithTitle_target_action_("No", self, "no:")
         self.carry_on_button = FirstClickButton.buttonWithTitle_target_action_("Carry on", self, "carryOn:")
         self.carry_on_button.setBezelColor_(NSColor.controlAccentColor())
+        # While you talk: Done answers what you've said so far, Cancel drops it
+        self.done_button = FirstClickButton.buttonWithTitle_target_action_("Done", self, "doneTalking:")
+        self.done_button.setBezelColor_(NSColor.controlAccentColor())
+        self.cancel_button = FirstClickButton.buttonWithTitle_target_action_("Cancel", self, "stop:")
         # A next step when a task ends (#16): exactly what Do it will ask him, and no key presses Do it
         self.next_label = label("", 13, (235, 240, 255, 1.0))
         self.do_it_button = FirstClickButton.buttonWithTitle_target_action_("Do it", self, "doIt:")
@@ -423,11 +512,11 @@ class PanelUI(NSObject):
         self.never_button = FirstClickButton.buttonWithTitle_target_action_("Never for this", self, "neverThis:")
         # No key presses Yes (Return never says yes, above all to paying); Esc is No. Yes stands out from No.
         self.yes_button.setBezelColor_(NSColor.controlAccentColor())
-        for v in (self.dot, self.name_label, self.state_label, self.you_label, self.reply_label, self.notes_label,
-                  self.box, self.yes_button, self.no_button, self.carry_on_button, self.next_label,
+        for v in (self.name_label, self.state_label, self.you_label, self.reply_label, self.notes_label,
+                  self.box, self.orb, self.done_button, self.cancel_button, self.yes_button, self.no_button, self.carry_on_button, self.next_label,
                   self.do_it_button, self.not_now_button, self.never_button):
             bg.addSubview_(v)
-        for v in (self.wave, self.mic_button, self.stop_button):  # inside the capsule, as in Skydive
+        for v in (self.mic_button, self.stop_button):  # inside the capsule
             self.box.addSubview_(v)
         self.layout()
 
@@ -475,7 +564,6 @@ class PanelUI(NSObject):
 
         sizes = panel_fonts(value)
         self.text_scale = text_scale(value)
-        self.you_label.setFont_(NSFont.systemFontOfSize_weight_(sizes["you"], NSFontWeightRegular))
         self.reply_label.setFont_(NSFont.systemFontOfSize_weight_(sizes["reply"], NSFontWeightRegular))
         self.notes_label.setFont_(NSFont.systemFontOfSize_weight_(sizes["notes"], NSFontWeightRegular))
         self.layout()
@@ -484,26 +572,43 @@ class PanelUI(NSObject):
     def layout(self) -> None:
         inner = W - 2 * PAD
         y = PAD
-        # Nothing said yet, nothing going on: just the capsule, as Skydive shows it
+        # Nothing said yet, nothing going on: just the bar, with the orb in it
         suggesting = self.state == "idle" and bool(getattr(self, "suggestion", ""))
         compact = self.state == "idle" and not (self.you_label.stringValue() or self.reply_label.stringValue()
                                                 or self.notes_label.stringValue() or suggesting)
         self.panel.contentView().compact = self.box.compact = compact
-        for v in (self.dot, self.name_label, self.state_label):
-            v.setHidden_(compact)
-        self.dot.setFrame_(NSMakeRect(PAD, y + 4, 8, 8))
-        self.name_label.setFrame_(NSMakeRect(PAD + 14, y, 60, 16))
-        self.state_label.setFrame_(NSMakeRect(PAD + 76, y, inner - 76, 16))
-        y += 24
+        asking, listening, idle = self.state == "asking", self.state == "listening", self.state == "idle"
+        self.name_label.setHidden_(compact or listening)
+        self.state_label.setHidden_(compact)
         scale = getattr(self, "text_scale", 1.0)  # Settings > Text size (Q16)
+        for f in (self.state_label, self.you_label, self.notes_label):
+            f.setAlignment_(NSTextAlignmentCenter if listening else NSTextAlignmentNatural)  # in the middle under the orb, or on the left
+        self.you_label.setFont_(NSFont.systemFontOfSize_weight_(
+            (20 if listening else PANEL_FONTS["you"]) * scale, NSFontWeightSemibold if listening else NSFontWeightRegular))
+        self.you_label.setTextColor_(NSColor.whiteColor() if listening else color(DIM))
+        if compact:
+            self.orb.setFrame_(NSMakeRect(11, (INPUT_H + 10 - ORB) / 2, ORB, ORB))
+        elif listening:  # the orb, big; what you're saying goes under it
+            self.orb.setFrame_(NSMakeRect((W - ORB_BIG) / 2, y, ORB_BIG, ORB_BIG))
+            y += ORB_BIG + 6
+            self.state_label.setFrame_(NSMakeRect(PAD, y, inner, 16))
+            y += 24
+        else:
+            self.orb.setFrame_(NSMakeRect(PAD - 4, y - 7, ORB, ORB))
+            self.name_label.setFrame_(NSMakeRect(PAD + 36, y + 2, 62, 16))
+            self.state_label.setFrame_(NSMakeRect(PAD + 98, y + 2, inner - 98, 16))
+            y += 32
+        self.orb.setAccessibilityLabel_("Done talking" if listening else "Talk to SKIPPER")
+        self.orb.setToolTip_("Click when you're done talking" if listening else "Talk" if idle else "")
         for f in (self.you_label, self.reply_label, self.notes_label):
-            h = min(self._height_of(f, inner), (220 if f is self.reply_label else 40) * scale)
+            h = min(self._height_of(f, inner), (220 if f is self.reply_label else 84 if listening else 40) * scale)
+            if listening and (f is self.reply_label or f is self.you_label and not getattr(self, "heard_once", False)):
+                h = 0  # the last request and its answer make room for this one
             f.setHidden_(h == 0)
             f.setFrame_(NSMakeRect(PAD, y, inner, h))
             if h:
                 y += h + 6
         y += 2
-        asking, listening, idle = self.state == "asking", self.state == "listening", self.state == "idle"
         paused = self.state == "paused"
         box_w = inner  # the capsule; its round button on the right: the microphone, or Stop while he's busy
         button = INPUT_H - 10
@@ -528,10 +633,12 @@ class PanelUI(NSObject):
             self.carry_on_button.setFrame_(NSMakeRect(PAD, y + 2, 110, 30))
             y += 40
         self.box.setFrame_(NSMakeRect(5 if compact else PAD, y, box_w, INPUT_H))
-        self.field.setFrame_(NSMakeRect(20, (INPUT_H - 22) / 2, box_w - 20 - button - 14, 22))
-        self.wave.setFrame_(NSMakeRect(8, 4, box_w - button - 20, INPUT_H - 8))
-        self.field.setHidden_(listening)
-        self.wave.setHidden_(not listening)
+        left = ORB + 16 if compact else 20  # the orb sits in the bar
+        self.field.setFrame_(NSMakeRect(left, (INPUT_H - 22) / 2, box_w - left - button - 14, 22))
+        self.box.setHidden_(listening)
+        for v, x in ((self.cancel_button, W / 2 - 116), (self.done_button, W / 2 + 6)):
+            v.setHidden_(not listening)
+            v.setFrame_(NSMakeRect(x, y + 6, 110, 32))
         self.mic_button.setFrame_(NSMakeRect(box_w - button - 5, 5, button, button))
         self.stop_button.setFrame_(NSMakeRect(box_w - button - 5, 5, button, button))
         self.mic_button.setHidden_(not idle)
@@ -539,6 +646,7 @@ class PanelUI(NSObject):
         self.carry_on_button.setHidden_(not paused)
         # Return carries on after you took over (never a yes). Set here: AppKit drops it when the panel lets go
         self.carry_on_button.setKeyEquivalent_("\r" if paused else "")
+        self.done_button.setKeyEquivalent_("\r" if listening else "")  # Return: that's all I have to say
         self.yes_button.setHidden_(not asking)
         self.no_button.setHidden_(not asking)
         height = INPUT_H + 10 if compact else y + INPUT_H + PAD
@@ -552,6 +660,53 @@ class PanelUI(NSObject):
                 self.bottom = (vis.origin.x + (vis.size.width - W) / 2, vis.origin.y + 72)
         self.panel.setFrame_display_(NSMakeRect(self.bottom[0], self.bottom[1], W, height), True)
         self.panel.contentView().setNeedsDisplay_(True)
+        self._move_orb()
+
+    # ---- the orb -------------------------------------------------------------------
+
+    @objc.python_method
+    def _move_orb(self) -> None:
+        """Something changed: the orb moves until it's at rest again."""
+        self._orb_mode()
+        self.orb.setNeedsDisplay_(True)
+        if self.orb_timer is None:
+            self.orb_at = time.monotonic()
+            self.orb_timer = NSTimer.scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_(
+                1 / 30, self, "orbTick:", None, True)
+
+    @objc.python_method
+    def _orb_mode(self) -> None:
+        before, now = self.orb.orb.mode, orbs.mode(self.state, bool(getattr(self.controller, "talking", False)))
+        self.orb.orb.mode = now
+        if before != now and orbs.SPEAKING in (before, now) and self.state in {"idle", "thinking"}:
+            self.state_label.setStringValue_("Speaking\u2026" if now == orbs.SPEAKING else STATE_TEXT[self.state])
+
+    def orbTick_(self, timer):
+        """30 times a second while there's something to show, and never while the panel is hidden."""
+        now = time.monotonic()
+        orb, dt, self.orb_at = self.orb.orb, now - self.orb_at, now
+        self._orb_mode()
+        if reduce_motion():
+            orb.snap()
+        else:
+            orb.step(dt)
+        self.orb.setNeedsDisplay_(True)
+        if orb.settled or not self.panel.isVisible():
+            timer.invalidate()
+            self.orb_timer = None
+
+    @objc.python_method
+    def _orb_clicked(self) -> None:
+        if self.controller is None:
+            return
+        if self.state == "listening":
+            self.controller.stop_listening()
+        elif self.state == "idle":
+            self.controller.listen()
+
+    def doneTalking_(self, sender):
+        if self.controller is not None:
+            self.controller.stop_listening()
 
     # ---- the controller's view (any thread) ----------------------------------------
 
@@ -645,7 +800,7 @@ class PanelUI(NSObject):
                 self.notes.clear()
                 self.reply_label.setStringValue_("")
                 self.notes_label.setStringValue_("")
-            self.you_label.setStringValue_(f"You: {text} …")
+            self.you_label.setStringValue_(f"{text} …")
             self.layout()
 
         on_main(run)
@@ -656,7 +811,7 @@ class PanelUI(NSObject):
             self.reply.append(sentence)
             text = " ".join(self.reply)
             self.reply_label.setStringValue_(text if len(text) < 700 else "… " + text[-700:])
-            self.layout()
+            self.layout()  # (his voice starts about now: the orb moves with it)
 
         on_main(run)
 
@@ -688,7 +843,7 @@ class PanelUI(NSObject):
 
     @objc.python_method
     def level(self, value: float) -> None:
-        on_main(lambda: self.wave.push(value))
+        on_main(lambda: self.orb.orb.hear(value))
 
     @objc.python_method
     def suggest(self, text: str) -> None:
@@ -814,7 +969,7 @@ class PanelUI(NSObject):
         elif self.state == "paused":
             text = "Type what to change, or Return to carry on"
         else:
-            text = "Talk or type"
+            text = "Ask anything"
         self._placeholder(text)
 
     @objc.python_method
@@ -873,7 +1028,7 @@ class PanelUI(NSObject):
         if c is not None and self.state == "asking":  # Esc is No (a second Esc while he works stops him)
             self.field.setStringValue_("")
             c.answer(False)
-        elif c is not None and c.busy:
+        elif c is not None and (c.busy or getattr(c, "talking", False)):  # he's still reading his answer out
             c.stop()
         elif self.field.stringValue():
             self.field.setStringValue_("")
@@ -999,7 +1154,12 @@ class PanelUI(NSObject):
         self.popups = {}
         y = 24
         home = self.controller.cfg.home if self.controller is not None else None
-        for s in (with_your_modes(s, home) if home is not None else s for s in SETTINGS):
+        voices = mac_voices_or_none()
+        firsts = {part[0].field: title for title, part in SECTIONS}
+        for s in (s for _, part in SECTIONS for s in part):
+            s = with_your_voices(with_your_modes(s, home) if home is not None else s, voices)
+            if s.field in firsts:
+                y = self._section(view, firsts[s.field], y)
             name = label(s.label, 13, (255, 255, 255, 1.0), NSFontWeightSemibold)
             name.setTextColor_(NSColor.labelColor())
             name.setAlignment_(2)  # right
@@ -1021,13 +1181,15 @@ class PanelUI(NSObject):
                 y += max(29 + h, 3 + name_h) + 10
             else:
                 y += max(44, 3 + name_h + 10)
-            if s.field == "shortcut":  # the two ways you call him, together
+            if s.field == "hands_free":  # what he listens for
                 y = self._wake_word_row(view, y)
             if s.field == "control":  # where Full access applies, under it
                 y = self._apps_row(view, y)
+        y = self._section(view, "You and your data", y)
         for title, action, text in (("About you", "editAbout:", "Edit…"),
                                     ("Custom instructions", "editInstructions:", "Edit…"),
-                                    ("Memory", "resetMemory:", "Reset SKIPPER's memory…")):
+                                    ("Memory", "resetMemory:", "Reset SKIPPER's memory…"),
+                                    ("History", "deleteHistory:", "Delete SKIPPER's history…")):
             name = label(title, 13, (255, 255, 255, 1.0), NSFontWeightSemibold)
             name.setTextColor_(NSColor.labelColor())
             name.setAlignment_(2)
@@ -1059,6 +1221,16 @@ class PanelUI(NSObject):
         win.setContentMinSize_((SETTINGS_W, 200))  # taller or shorter, never wider
         win.setContentMaxSize_((SETTINGS_W, height))
         return win
+
+    @objc.python_method
+    def _section(self, view, title: str, y: float) -> float:
+        """A part's heading."""
+        head = label(title, 15, (255, 255, 255, 1.0), NSFontWeightSemibold)
+        head.setTextColor_(NSColor.labelColor())
+        y += 0 if y <= 24 else 12
+        head.setFrame_(NSMakeRect(24, y, SETTINGS_W - 48, 20))
+        view.addSubview_(head)
+        return y + 34
 
     @objc.python_method
     def _wake_word_row(self, view, y: float) -> float:
@@ -1414,6 +1586,25 @@ class PanelUI(NSObject):
         if alert.runModal() == 1000:  # the first button
             n = self.controller.reset_memory()
             self._alert("Memory reset", f"He forgot {n} thing{'s' if n != 1 else ''}.")
+
+    def deleteHistory_(self, sender):
+        alert = NSAlert.alloc().init()
+        alert.setMessageText_("Delete SKIPPER's history?")
+        alert.setInformativeText_("What you asked and what he did is deleted from this Mac, and those steps can't be "
+                                  "undone any more. What he remembers about you, and your routines, stay. What you "
+                                  "already sent to ChatGPT, Claude or Sarvam isn't changed by this.")
+        alert.addButtonWithTitle_("Delete")
+        alert.addButtonWithTitle_("Cancel")
+        if alert.runModal() != 1000:  # the first button
+            return
+        if not self.controller.delete_history():
+            self._alert("Not while he's working", "Stop him or let him finish, then try again.")
+            return
+        self.reply = []
+        self.notes.clear()
+        for f in (self.you_label, self.reply_label, self.notes_label):
+            f.setStringValue_("")
+        self.layout()
 
     @objc.python_method
     def _alert(self, title: str, text: str) -> None:

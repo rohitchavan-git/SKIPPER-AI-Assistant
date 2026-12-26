@@ -22,8 +22,10 @@ macOS never asks for it in the middle of his clicking.
 
 from __future__ import annotations
 
+import os
 import threading
 import time
+from dataclasses import replace
 from datetime import datetime
 from typing import Callable, Protocol
 
@@ -58,6 +60,17 @@ class View(Protocol):
     # optional: def ready(self, text: str) -> None  # what he prepared in the background: the same card, with Show
     #           and Not now (next_step "do" and "not now"); def show_text(self, title, text): its own window
     # optional: in_bar(), take_back(), give_back(): you type to him while he works (screen/hands.py)
+
+
+def answers_aloud(cfg: Config, text: str, said: bool) -> bool:
+    """Settings > Responses: Automatic answers aloud when you speak, and on screen only when you type, unless you
+    ask to have it read out."""
+    from ..instant import asks_aloud, asks_rest
+
+    how = (cfg.responses or "automatic").lower()
+    if how == "silent":
+        return False
+    return how == "spoken" or said or asks_aloud(text) or asks_rest(text, cfg.wake_word)
 
 
 class PanelConsole(Console):
@@ -123,6 +136,7 @@ class Controller:
         self._waiting_for_you = False  # you said only his name: he waits for the request
         self._ears_mic = None
         self._pending: tuple[str, str] | None = None  # a new task said while he worked: (words, language)
+        self._pending_said = False  # you said it, rather than typed it
         self._question = ""  # what he is asking now
         self._console: PanelConsole | None = None
         self._bridge_task = ""  # the task running now, when a program sent it over the bridge
@@ -164,6 +178,9 @@ class Controller:
                     job = self._next_job()
             finally:
                 self._close_ears()
+                aloud = getattr(self._assistant, "aloud", None)
+                if aloud is not None:
+                    aloud(True)  # what comes later by itself (a timer that's up) isn't an answer to something typed
                 self._set("idle")
                 if not self._offer_ready():
                     self._offer_next(suggest)
@@ -505,7 +522,7 @@ class Controller:
             self.view.you(request)
             if self.log:
                 self.log(f"you (called him, {language or '?'}): {request}")
-            self.assistant().handle(request, heard_style(language, request))
+            self._voice_for(request, True).handle(request, heard_style(language, request))
 
         if self._start(work):
             self._come_up()
@@ -570,10 +587,23 @@ class Controller:
         """You said "Rohit, ..." while he worked: stop, then do that instead."""
         if self._shows_activity(text):
             return
-        self._pending = (text, language)
+        self._pending, self._pending_said = (text, language), True
         if self._assistant is not None:
             self._assistant.stop_screen(quietly=True)
         self.answer(False)
+
+    def _voice_for(self, text: str, said: bool):
+        """The assistant, set to answer this request aloud or on screen only, as Siri does (Settings > Responses)."""
+        assistant = self.assistant()
+        aloud = getattr(assistant, "aloud", None)
+        if aloud is not None:
+            aloud(answers_aloud(self.cfg, text, said))
+        return assistant
+
+    @property
+    def talking(self) -> bool:
+        """His voice is coming out now (the orb moves with it)."""
+        return bool(getattr(getattr(self._assistant, "speaker", None), "busy", False))
 
     def _shows_activity(self, text: str) -> bool:
         """"Show me your activity" while he works: open the window and let him go on. Never stops the task or
@@ -592,17 +622,18 @@ class Controller:
         unread = agent.take_told() if agent is not None and hasattr(agent, "take_told") else []
         if pending is None and unread:  # you typed while he finished: that's the next request
             text = " ".join(t.rstrip(".") + "." for t in unread)
-            pending = (text, heard_style("", text))
+            pending, self._pending_said = (text, heard_style("", text)), False
         if pending is None or self._quiet.is_set():
             return None
         text, language = pending
+        said = self._pending_said
 
         def job() -> None:
             self._set("thinking")
             self.view.you(text)
             if self.log:
                 self.log(f"you (while he worked): {text}")
-            self.assistant().handle(text, language)
+            self._voice_for(text, said).handle(text, language)
 
         return job
 
@@ -686,7 +717,7 @@ class Controller:
             self.view.you(text)
             if self.log:
                 self.log(f"you (typed): {text}")
-            assistant = self.assistant()
+            assistant = self._voice_for(text, False)
             assistant.asked_by = by
             try:
                 assistant.handle(text, heard_style("", text))
@@ -722,7 +753,7 @@ class Controller:
                 if told:
                     self.view.note(phrase("added", said, text=words))
                 else:  # not a question about screen work: it's your next request
-                    self._pending = (words, lang)
+                    self._pending, self._pending_said = (words, lang), False
                 return True
         if self.state == "paused":
             if not words or is_carry_on(words):
@@ -750,7 +781,7 @@ class Controller:
             return True
         if self._pending is not None:  # two things typed while he thinks: both come next, in order
             words = f"{self._pending[0].rstrip('.')}. {words}"
-        self._pending = (words, lang)
+        self._pending, self._pending_said = (words, lang), False
         self.view.note(phrase("next", said, text=words))
         return True
 
@@ -897,7 +928,7 @@ class Controller:
             self.view.note(f"Opened {opened[0]} while you were talking")
         if self.log:
             self.log(f"you (said, {language or '?'}): {request}")
-        self.assistant().handle(request, heard_style(language, request), opened=opened[0] if opened else "")
+        self._voice_for(request, True).handle(request, heard_style(language, request), opened=opened[0] if opened else "")
 
     def stop(self) -> None:
         """The Stop button (or Esc): stop listening, talking and acting, and drop the rest of the reply."""
@@ -1054,7 +1085,7 @@ class Controller:
             else:
                 self.listen_for_name()  # it stops with ears that aren't on this Mac
                 self.warm_up()  # the model on the Mac may need loading again
-        elif field in {"control", "tts", "speed", "mouse_speed", "pointer", "model"}:
+        elif field in {"control", "tts", "responses", "speed", "mouse_speed", "pointer", "model"}:
             self._rebuild()
         elif field == "hands_free":
             self.listen_for_name()
@@ -1104,6 +1135,22 @@ class Controller:
         from ..memory import Memory
 
         return Memory(self.cfg.home).reset()
+
+    def delete_history(self) -> bool:
+        """Settings > Delete history: what you asked and what he did, gone from this Mac, with Undo for those steps.
+        Not while he works (False). What he remembers about you, and routines, stay."""
+        if self.busy:
+            return False
+        a = self._assistant
+        if a is not None:
+            a.history = []
+            a.last_request, a.unread = "", []
+        for name in ("journal.jsonl", "journal.jsonl.bak"):
+            (self.cfg.home / name).unlink(missing_ok=True)
+        log = self.cfg.home / "app.log"
+        if log.exists():
+            os.truncate(log, 0)  # it stays open for the next line
+        return True
 
     def instructions(self) -> str:
         from ..memory import Memory
@@ -1159,16 +1206,16 @@ class BridgeTap:
 
 def default_assistant(cfg: Config, console: Console):
     """The assistant with this Mac's brain and voice. His replies are always shown in the panel;
-    with a voice chosen in Replies, he speaks them too."""
+    he speaks them too when Settings > Responses says so."""
     from ..assistant import Assistant
-    from ..config import split_spec
+    from ..config import NO_VOICE, panel_voice, split_spec
     from ..memory import Memory
     from ..providers import create_provider
     from ..speech.tts import NoVoice, Speaker, TTSUnavailable, create_engine
 
-    vendor = split_spec(cfg.tts)[0]
+    voice = panel_voice(cfg)
     try:
-        engine = NoVoice() if vendor in {"screen", "caption", "captions", "subtitles", "off"} else create_engine(cfg)
+        engine = NoVoice() if split_spec(voice)[0] in NO_VOICE else create_engine(replace(cfg, tts=voice))
     except TTSUnavailable as e:
         console.warn(f"No voice ({e}); replies are shown only.")
         engine = NoVoice()

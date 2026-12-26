@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import time
 
-from .config import Config, split_spec, system_name
+from .config import NO_VOICE, Config, split_spec, system_name
 from .languages import LANGUAGE_NAMES, LANGUAGES, SAME, language_name, reply_in  # noqa: F401 (re-exported)
 
 COMMANDS = """\
@@ -84,7 +84,7 @@ def _style_rules(cfg: Config, shown: bool = False) -> list[str]:
 
 
 def _plain_rules(cfg: Config) -> list[str]:
-    if split_spec(cfg.tts)[0] in {"screen", "caption", "captions", "subtitles", "off", "none", "text", "print"}:
+    if split_spec(cfg.tts)[0] in NO_VOICE:
         return [
             "Your replies appear as a short caption on the user's screen, so:",
             "- Lead with the answer. One to three short sentences unless they ask for detail.",
