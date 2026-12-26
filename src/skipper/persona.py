@@ -26,8 +26,10 @@ name the project)
 >> screenshot <screen | window | selection>
 >> findfile <words in the file's name>   (Spotlight in the user's home folder; shows the best match in Finder)
 >> trash <the file's full path>   (to the Trash, never deleted; for "delete this file". Put back works)
->> rename <the file's full path> | <new name>   (in the same folder; undo puts the old name back. For several \
-files, list the new names and ask first)
+>> rename <the file's full path> | <new name>   (in the same folder; undo puts the old name back)
+>> renames <folder, such as Downloads> | <how the new names should be>   (for several files at once: SKIPPER works out \
+the names, shows them all and asks before it renames anything)
+>> shortcut <name>   (runs one of the user's own Shortcuts, only when they ask for it by name; SKIPPER asks them first)
 >> putback <words in the file's name, or nothing for the last one>   (brings back a file you moved to the Trash)
 >> paste <text>   (puts text where the user's cursor is in the app they're using, replacing what's selected: \
 for "translate this", "rewrite this" when they want it changed in place)
@@ -186,6 +188,8 @@ def build_system_prompt(cfg: Config, facts: list[str], now: float | None = None,
         parts.append("For any arithmetic (a total, an average price, a percentage, profit or loss, an EMI, GST, "
                      "splitting a bill), never work it out yourself: write a few words and the calc line, and "
                      "SKIPPER says the exact result with its working. Don't write the number yourself.")
+        parts.append("The surest way first: a command above when one does it, their Shortcut when they name it, and screen "
+                     "only for what no command does.")
         parts.append("To fill in a job application, use screen and call it a job application in that line; SKIPPER "
                      "adds their saved details. One application at a time, and they press Submit.")
         parts.append("For shares, funds or crypto give facts and exact numbers, never advice on what to buy or "

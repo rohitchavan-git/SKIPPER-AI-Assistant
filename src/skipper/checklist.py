@@ -75,6 +75,8 @@ def action_line(verb: str, arg: str = "") -> str:
         "history": "Looked in the journal of what he did",
         "rename": (lambda old, _, new: f"Renamed {short(old.rstrip('/').rsplit('/', 1)[-1])} to {short(new)}")(
             *arg.partition("|")),
+        "renames": f"Renamed the files in {short(arg.partition('|')[0].rstrip('/').rsplit('/', 1)[-1])}",
+        "shortcut": f"Ran your shortcut \u201c{short(arg)}\u201d",
         # the field, not its value: this line is shown in the panel and in Activity
         "jobprofile": f"Kept a detail for job applications: {arg.partition('|')[0].replace('_', ' ')}",
         "applied": f"Added to your job applications: {short(arg.replace('|', ', '))}",

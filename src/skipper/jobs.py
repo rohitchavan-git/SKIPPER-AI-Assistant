@@ -158,8 +158,11 @@ class Applied:
     role: str
     when: str  # YYYY-MM-DD
     id: str
+    state: str = ""  # "filled": he filled it in, and you haven't said you sent it
 
     def describe(self) -> str:
+        if self.state == "filled":
+            return f"{', '.join(x for x in (self.company, self.role) if x)} (filled in {self.when}, not marked as sent)"
         return f"{self.company}, {self.role} ({self.when})" if self.role else f"{self.company} ({self.when})"
 
 
@@ -259,7 +262,8 @@ class Jobs:
         for line in lines:
             try:
                 d = json.loads(line)
-                out.append(Applied(str(d["company"]), str(d.get("role", "")), str(d["when"]), str(d["id"])))
+                out.append(Applied(str(d["company"]), str(d.get("role", "")), str(d["when"]), str(d["id"]),
+                                   str(d.get("state", ""))))
             except (ValueError, KeyError, TypeError):
                 continue
         return out[::-1]
@@ -269,6 +273,10 @@ class Jobs:
         company, role = (" ".join(x.split())[:100] for x in (company, role))
         if not company:
             raise JobError("which company?")
+        filled = self.filled_entry(company, role)
+        if filled:  # he filled it in, and now it's sent
+            self.remove_applied(filled["id"])
+            role = role or filled["role"]
         for old in self.applied():
             if (old.company.lower(), old.role.lower()) == (company.lower(), role.lower()):
                 return old, False
@@ -276,10 +284,34 @@ class Jobs:
         self._save_applied([*self.applied()[::-1], new])
         return new, True
 
-    def remove_applied(self, entry_id: str) -> bool:
+    def filled_entry(self, company: str, role: str = "") -> dict | None:
+        """The one he filled in for this company (and role, when both say one), not marked as sent yet."""
+        low, job = " ".join(company.split()).lower(), " ".join(role.split()).lower()
+        return next((a.__dict__ for a in self.applied() if a.state == "filled" and a.company.lower() == low
+                     and (not job or not a.role or a.role.lower() == job)), None)
+
+    def filled(self, company: str, role: str = "") -> Applied | None:
+        """He filled this one in: on the list, not as sent (#22). None when it's there already."""
+        company, role = (" ".join(x.split())[:100] for x in (company, role))
+        if not company or any(a.company.lower() == company.lower() and a.role.lower() == role.lower()
+                              for a in self.applied()) or self.filled_entry(company, role):
+            return None
+        new = Applied(company, role, time.strftime("%Y-%m-%d"), uuid.uuid4().hex[:8], "filled")
+        self._save_applied([*self.applied()[::-1], new])
+        return new
+
+    def last_filled(self, days: int = 1) -> Applied | None:
+        """What "I sent it" is about: the newest he filled in, today or yesterday."""
+        since = time.strftime("%Y-%m-%d", time.localtime(time.time() - days * 86400))
+        return next((a for a in self.applied() if a.state == "filled" and a.when >= since), None)
+
+    def remove_applied(self, entry_id: str, was: dict | None = None) -> bool:
+        """`was`: what it was before you said you sent it, put back in its place."""
         kept = [a for a in self.applied()[::-1] if a.id != entry_id]
         if len(kept) == len(self.applied()):
             return False
+        if isinstance(was, dict) and was.get("company"):
+            kept.append(Applied(**{k: str(was.get(k, "")) for k in Applied.__dataclass_fields__}))
         self._save_applied(kept)
         return True
 
@@ -336,6 +368,70 @@ class Jobs:
             *(lines or ["- none saved: fill in only what the user told you"]),
             *(["Files made for one job each (attach one only if it is for this company):", *made] if made else []),
             FORM_RULES])
+
+
+# An ordinary form ("fill in this form"): only what most forms ask for, never what you earn or your résumé
+BASICS = ("first_name", "last_name", "email", "phone", "city", "country")
+ANY_FORM_RULES = """\
+How to fill it in:
+- Use only what is above and the task. Never guess or make up an answer: leave the field empty, and at the end say which \
+ones are left.
+- Leave these to the user and name them at the end: passwords, codes, ID, card and bank numbers, date of birth, gender, \
+religion, caste, health, signatures, and any "I agree" or consent tick box.
+- Never click Submit, Send, Register or Pay. When everything you can fill in is done, use status done and tell the user \
+what is left to check."""
+
+
+def for_any_form(profile: dict[str, str], about: str, facts: list[str]) -> str:
+    """What he knows about you, for a form you asked him to fill in (#15)."""
+    lines = [f"- {FIELDS[k]}: {profile[k]}" for k in BASICS if profile.get(k)]
+    if about:
+        lines.append(f"- About them, in their words: {' '.join(about.split())}")
+    lines += [f"- {f}" for f in facts]
+    return "\n".join(["The user asked you to fill in this form. What you know about them:",
+                      *(lines or ["- nothing saved: fill in only what the task says"]), ANY_FORM_RULES])
+
+
+_FILL = re.compile(
+    r"\b(?:fill|filling)(?: (?:in|out|up))?\b.{0,40}\b(?:form|details|fields|application|registration)\b|"
+    r"\b(?:form|details)\b.{0,40}\b(?:fill (?:in|out|up|kar\w*)|bhar\w*)\b|(?:फ़ॉर्म|फॉर्म|अर्ज).{0,30}भर", re.IGNORECASE)
+
+
+def filling(task: str) -> bool:
+    """ "Fill in this form with my details", "yeh form bhar do"."""
+    return bool(_FILL.search(task or ""))
+
+
+_AT = r"[A-Z0-9\u0900-\u097F][\w&.'-]*(?: (?:[A-Z0-9&\u0900-\u097F][\w&.'-]*|of|and))*"
+_COMPANY = re.compile(rf"\b(?:at|with|to|@)\s+(?P<c>{_AT})")
+_FOR_ROLE = re.compile(r"\bfor (?:the |an? )?(?P<r>[\w+#./ -]{3,60}?) (?:role|position|job|opening|post)\b", re.IGNORECASE)
+_NOT_A_COMPANY = re.compile(r"^(?:The|This|That|LinkedIn|Naukri|Indeed|Chrome|Safari|Greenhouse|Workday|Lever|Glassdoor|My|A|An)\b")
+
+
+def job_in(task: str) -> tuple[str, str]:
+    """(company, role) as far as the task says them: "apply for the Backend Engineer role at Acme on their site"."""
+    company = next((m.group("c").rstrip(".,'") for m in _COMPANY.finditer(task or "") if not _NOT_A_COMPANY.match(m.group("c"))), "")
+    role = _FOR_ROLE.search(task or "")
+    said = role.group("r").strip() if role else ""
+    return company, "" if said.lower() in {"this", "that", "the", "a", "job", "same"} else said
+
+
+_SENT = re.compile(
+    r"^(?:(?:yes|yeah|ok|okay|haan|हाँ|हो)[, ]+)?(?:i(?:'ve| have)? (?:just |already )?(?:sent|submitted)(?: in)? "
+    r"(?:it|that|the (?:job )?application|the form|my application)|(?:maine )?(?:application )?(?:bhej diya|submit kar diya)|"
+    r"मैंने (?:आवेदन )?(?:भेज दिया|सबमिट कर दिया)|मी (?:अर्ज )?(?:पाठवला|सबमिट केला))"
+    r"(?:(?: (?:to|at|for)) (?P<c>[\w&.' -]{2,60}))?$", re.IGNORECASE)
+
+
+def says_sent(text: str) -> str | None:
+    """ "I sent it", "I submitted the application to Acme": the company, "" when none is named; None: not that."""
+    m = _SENT.match(" ".join((text or "").strip(" .!\u0964").split()))
+    return None if m is None else (m.group("c") or "").strip()
+
+
+def about_an_application(text: str) -> bool:
+    """"I sent the application to Acme", not "I sent it to Priya"."""
+    return bool(re.search(r"\bapplication\b|आवेदन|अर्ज", text or "", re.IGNORECASE))
 
 
 def _shown(key: str, value: str) -> str:

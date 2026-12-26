@@ -1215,7 +1215,7 @@ class PanelUI(NSObject):
         def run() -> None:
             if getattr(self, "reader_window", None) is None:
                 self.reader_window, self.reader_hint, self.reader_text = self._text_window(
-                    "Prepared by SKIPPER", "", (("Copy", "copyReader:"), ("Close", "closeReader:")), editable=False)
+                    "SKIPPER", "", (("Copy", "copyReader:"), ("Close", "closeReader:")), editable=False)
             self.reader_hint.setStringValue_(title)
             self.reader_text.setString_(text)
             self._front(self.reader_window)

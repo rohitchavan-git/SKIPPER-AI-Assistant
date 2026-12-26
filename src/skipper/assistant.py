@@ -41,7 +41,12 @@ from .jobs import (
     JOB_STEPS,
     JobError,
     Jobs,
+    about_an_application,
     applying,
+    filling,
+    for_any_form,
+    job_in,
+    says_sent,
     asks_applied,
     asks_biodata,
     asks_bulk,
@@ -54,6 +59,7 @@ from .persona import build_system_prompt
 from .prepare import Prepared, Preparer, Reader, asks_prepared
 from .providers import Provider, ProviderError
 from .reply import ReplyParser
+from .routes import surest
 from .speech.tts import Speaker
 from .style import Style, StyleError, asks_learn
 from .style import for_the_brain as style_for_the_brain
@@ -105,6 +111,7 @@ class Assistant:
         self.preparer.on_done = self._prepared
         self.actions.prepare = self.preparer.start
         self.actions.cancel_prepare = self.preparer.cancel
+        self.actions.rename_many, self.actions.ask = self._rename_many, self._confirm
         self.modes, self.style = Modes(cfg.home), Style(cfg.home)  # #24
         # Settings > Mode, when you ask for one by voice: the panel saves it too; a terminal only until it ends
         self.set_mode: Callable[[str], None] = lambda name: setattr(cfg, "mode", name)
@@ -347,6 +354,7 @@ class Assistant:
             self.journal.by = outside  # his steps for this task were asked for by Claude Code, not you
         agent.on_turn = self.on_turn
         agent.details = "" if outside else self._job_details(task)
+        agent.known = "" if outside or agent.details else self._form_details(task)
         steps = getattr(agent, "max_steps", None)
         if agent.details and steps:
             agent.max_steps = max(steps, JOB_STEPS)  # several pages to fill in
@@ -359,13 +367,16 @@ class Assistant:
                 self.screen_mode = self.screen_agent_mode(False)
                 result = agent.run(task, look=False, language=lang)
         finally:
-            agent.outside = agent.heard = agent.details = ""
+            for_a_job, agent.details = bool(agent.details), ""
+            agent.outside = agent.heard = agent.known = ""
             if steps:
                 agent.max_steps = steps
             if self.journal is not None:
                 self.journal.by = ""
             if self.on_screen_change:
                 self.on_screen_change(False)
+        if for_a_job and result in FINISHED:
+            self._filled_in(task, lang)
         self.out.end()
         if outside:  # so "Rohit, undo that" knows what "that" was
             self._remember_turn(f"({outside} asked you) {task}", f">> {'look' if look else 'screen'} {task}\n({result})")
@@ -690,6 +701,61 @@ class Assistant:
             self.out.end()
         return jobs.for_the_form()
 
+    def _form_details(self, task: str) -> str:
+        """What he knows about you, when you asked him to fill in an ordinary form (#15); else ""."""
+        from .screen.agent import ACTING
+
+        if self.screen_mode not in ACTING or not (filling(task) or filling(getattr(self, "_asked", ""))):
+            return ""
+        if self.private():
+            return for_any_form({}, "", [])
+        facts, _others = self.memory.facts_for(f"{task} {getattr(self, '_asked', '')}", self.modes.find(self.cfg.mode))
+        return for_any_form(self._jobs().profile(), self.memory.about(), facts)
+
+    def _filled_in(self, task: str, lang: str) -> None:
+        """He has filled in a job application: on your list by itself, as filled in and not as sent (#22)."""
+        if self.private() or self.cfg.dry_run:
+            return
+        lang = self.reply_lang(task, lang)
+        company, role = job_in(getattr(self, "_asked", "") or "")
+        if not company:
+            company, role = job_in(task)
+        if not company:
+            self.say(phrase("job_filled_who", lang))
+            return
+        try:
+            entry = self._jobs().filled(company, role)
+        except (JobError, OSError):
+            return
+        if entry is None:
+            return
+        if self.journal is not None:
+            self.journal.add(f"\u2713 On your list of applications, filled in: {company}", undo={"kind": "applied", "id": entry.id})
+        self.say(phrase("job_filled", lang, what=", ".join(x for x in (company, role) if x)))
+
+    def _rename_many(self, folder, rule: str) -> list[dict] | str:
+        """New names for the files in a folder: all of them shown, then your yes (#15). What was renamed, or why
+        nothing was."""
+        from .renames import RenameError, apply, preview, suggest
+
+        lang = self.actions.lang
+        try:
+            pairs, left = suggest(self.provider, folder, rule)
+        except (RenameError, ProviderError) as e:
+            return phrase("rename_failed", lang, name=folder.name) + f" ({e})"
+        if not pairs:
+            return phrase("renames_none", lang, folder=folder.name)
+        if self.show_text is not None:
+            self.show_text(f"{folder.name}: {rule}", preview(pairs))
+        else:
+            for line in preview(pairs).splitlines():
+                self.out.info(line)
+        old, new = pairs[0]
+        question = phrase("renames_ask", lang, n=len(pairs), folder=folder.name, example=f"{old.name} \u2192 {new.name}")
+        if not self._confirm(f"{question} {phrase('renames_left', lang, n=left)}" if left else question):
+            return phrase("wont", lang)
+        return apply(pairs) or phrase("rename_failed", lang, name=folder.name)
+
     def _handle_jobs(self, text: str, language: str) -> bool:
         """Applying in bulk (no), a biodata, a résumé for the job you've selected, and where you've applied. False: none."""
         lang = self.reply_lang(text, language)
@@ -701,6 +767,11 @@ class Assistant:
             reply = phrase("job_list", lang, n=len(listed), last="; ".join(a.describe() for a in listed[:5])) \
                 if listed else phrase("job_list_none", lang)
             kept = "(SKIPPER showed the list of jobs applied for. It stays on the Mac.)"
+        elif (sent := says_sent(text)) is not None and self.cfg.actions and (
+                (about_an_application(text) or self._jobs().filled_entry(sent)) if sent else self._jobs().last_filled()):
+            entry = None if sent else self._jobs().last_filled()
+            company, role = (entry.company, entry.role) if entry else (sent, "")
+            reply = self.actions.run(f"applied {company} | {role}" if role else f"applied {company}") or ""
         elif asks_biodata(text) and self.cfg.actions:
             reply = self._biodata(lang)
         elif asks_tailor(text) and self.cfg.actions:
@@ -849,6 +920,10 @@ class Assistant:
         if verb.lower() in {"look", "screen"}:
             if not self.cfg.actions:
                 return None
+            quick = surest(arg, self.cfg.wake_word) if verb.lower() == "screen" \
+                and self.screen_agent_mode() in {"live", "full", "dry-run"} else ""  # guide mode: he shows you where
+            if quick:  # a command does the same, at once and with an undo (#4)
+                return self.actions.run(quick)
             if self.on_screen(arg, look=verb.lower() == "look") not in FINISHED:
                 self._unfinished = True
             return None

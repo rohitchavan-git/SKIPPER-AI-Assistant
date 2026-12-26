@@ -38,7 +38,7 @@ from ..actions import parse as parse_command
 from ..config import Config, system_name
 from ..checklist import screen_line, site
 from ..fraud import app_name, pin_to_receive, remote_access
-from ..jobs import FORM_RULES, applying
+from ..jobs import ANY_FORM_RULES, FORM_RULES, applying
 from ..languages import PHRASES, answer_language, in_language, language_name, phrase, reply_in, title_in_devanagari
 from ..providers.base import ProviderError
 from .capture import ScreenUnavailable, Shot
@@ -564,6 +564,7 @@ class ScreenAgent:
         self._read_in = ""  # where he read someone else's words in this task ("Mail", "amazon.in"), if known
         self.outside = ""  # the program that sent this task over the bridge (Claude Code), or "" for yours
         self.details = ""  # your details for the job application he's filling in (#22), set by the assistant
+        self.known = ""  # what he knows about you, for an ordinary form you asked him to fill in (#15); the assistant
         self.heard = ""  # what you've already heard him say about this request (the opener), set by the assistant
         self.stop_reason = ""  # why he was stopped from outside ("you said stop"), for what he says
         self.stop_quietly = False  # stopped for a new task: say nothing, the new task follows
@@ -781,7 +782,8 @@ class ScreenAgent:
                     continue
                 try:
                     prompt = build_prompt(task, n, history, shot, self.max_steps, front, self.host, added,
-                                          self.heard, self._menus_of(front) if mode in ACTING else "", self.details)
+                                          self.heard, self._menus_of(front) if mode in ACTING else "",
+                                          self.details or self.known)
                     obj = self.provider.step(system, prompt, shot.data, shot.mime, STEP_SCHEMA)
                     step = parse_step(obj, shot)
                 except BadStep as e:
@@ -1653,7 +1655,8 @@ class ScreenAgent:
     def _doubt_type(self, text: str) -> str:
         """Typing into a page, mail or chat after reading it: the question to ask ("" when it's fine). Your own
         words are fine; writing when you asked for none asks; with Full access the second brain checks the rest."""
-        yours = self.details.replace(FORM_RULES, "")  # your details are your words; how to fill a form in isn't
+        # Your details are your words; how to fill a form in isn't
+        yours = (self.details or self.known).replace(FORM_RULES, "").replace(ANY_FORM_RULES, "")
         if own_words(text, f"{self._task} {yours}") or text == getattr(self, "_said_yes_to_text", None):
             return ""
         shown = " ".join(text.split())
@@ -1702,11 +1705,11 @@ class ScreenAgent:
         return None
 
     def _key_submits(self, a: ScreenAction, front: str, enter: bool) -> bool:
-        """In a job application on a web page, may this key send it? Return in a one-line field does, and so does
+        """In a job application or another form on a web page, may this key send it? Return in a one-line field does, and so does
         Return or Space on the Submit button. Fine in a longer answer, in a dropdown, and after a file's path (the
         file window)."""
         space = a.do == "keys" and a.text.strip().lower() == "space"
-        if not (enter or space) or not browser(front) or not (self.details or applying(self._task)):
+        if not (enter or space) or not browser(front) or not (self.details or self.known or applying(self._task)):
             return False
         get = getattr(self.hands, "focused_field", None)
         try:
