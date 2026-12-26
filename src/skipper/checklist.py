@@ -77,6 +77,7 @@ def action_line(verb: str, arg: str = "") -> str:
         # the field, not its value: this line is shown in the panel and in Activity
         "jobprofile": f"Kept a detail for job applications: {arg.partition('|')[0].replace('_', ' ')}",
         "applied": f"Added to your job applications: {short(arg.replace('|', ', '))}",
+        "prepare": f"Preparing in the background: {short(arg)}",
         "routine": f"Added a routine: {short(arg)}",
         "draft": "Wrote a mail for you to send" + (f" to {arg.split('|', 1)[0].strip()}"
                                                    if arg.split('|', 1)[0].strip() else ""),

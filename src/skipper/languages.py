@@ -247,6 +247,55 @@ PHRASES: dict[str, dict[str, str]] = {
         "mr": "हे मी लक्षात ठेवणार नाही: {why}.",
         "hinglish": "Ye main yaad nahi rakhunga: {why}.",
     },
+    "preparing": {
+        "en": "I'll get that ready in the background. I only read for it, and I'll tell you when it's done.",
+        "hi": "मैं इसे पीछे तैयार करता हूँ। इसके लिए मैं सिर्फ़ पढ़ता हूँ, और हो जाने पर बता दूँगा।",
+        "mr": "मी हे मागे तयार करतो. त्यासाठी मी फक्त वाचतो, आणि झालं की सांगतो.",
+        "hinglish": "Main yeh background mein taiyar karta hoon. Iske liye main sirf padhta hoon, aur ho "
+                    "jaane par bata dunga.",
+    },
+    "prepare_full": {
+        "en": "I'm already preparing a few things. Ask me again when one of them is ready.",
+        "hi": "मैं पहले से कुछ चीज़ें तैयार कर रहा हूँ। एक पूरी हो जाए तो फिर कहिए।",
+        "mr": "मी आधीच काही गोष्टी तयार करतोय. त्यातली एक झाली की पुन्हा सांगा.",
+        "hinglish": "Main pehle se kuch cheezein taiyar kar raha hoon. Ek ho jaaye to phir boliye.",
+    },
+    "prepare_cant": {
+        "en": "I can't prepare things in the background here.",
+        "hi": "मैं यहाँ पीछे कुछ तैयार नहीं कर सकता।",
+        "mr": "मी इथे मागे काही तयार करू शकत नाही.",
+        "hinglish": "Main yahan background mein kuch taiyar nahi kar sakta.",
+    },
+    "prepared_ready": {
+        "en": "Ready: {what}",
+        "hi": "तैयार है: {what}",
+        "mr": "तयार आहे: {what}",
+        "hinglish": "Taiyar hai: {what}",
+    },
+    "prepared_here": {
+        "en": "Here's what I prepared: {what}.",
+        "hi": "मैंने यह तैयार किया: {what}।",
+        "mr": "मी हे तयार केलं: {what}.",
+        "hinglish": "Maine yeh taiyar kiya: {what}.",
+    },
+    "prepared_none": {
+        "en": "I haven't prepared anything for you yet.",
+        "hi": "मैंने अभी आपके लिए कुछ तैयार नहीं किया है।",
+        "mr": "मी अजून तुमच्यासाठी काही तयार केलेलं नाही.",
+        "hinglish": "Maine abhi aapke liye kuch taiyar nahi kiya hai.",
+    },
+    "prepared_soon": {
+        "en": "I'm still working on it: {what}.",
+        "hi": "मैं अभी इस पर काम कर रहा हूँ: {what}।",
+        "mr": "मी अजून त्यावर काम करतोय: {what}.",
+        "hinglish": "Main abhi is par kaam kar raha hoon: {what}.",
+    },
+    "prepare_failed": {
+        "en": "I couldn't prepare “{what}”: {why}.",
+        "hi": "“{what}” तैयार नहीं हो पाया: {why}।",
+        "mr": "“{what}” तयार करता आलं नाही: {why}.",
+        "hinglish": "“{what}” taiyar nahi ho paaya: {why}.",
+    },
     "private_no_memory": {
         "en": "Private mode is on, so I'm not remembering anything new.",
         "hi": "Private mode चालू है, इसलिए मैं कुछ नया याद नहीं रख रहा।",

@@ -508,6 +508,7 @@ class PanelUI(NSObject):
             y += 40
         for v in (self.next_label, self.do_it_button, self.not_now_button, self.never_button):
             v.setHidden_(not suggesting)
+        self.never_button.setHidden_(not suggesting or getattr(self, "card_ready", False))
         if asking:  # Yes and No above the field, which stays: you can type "no, the red one"
             self.yes_button.setFrame_(NSMakeRect(PAD, y + 2, 90, 30))
             self.no_button.setFrame_(NSMakeRect(PAD + 98, y + 2, 90, 30))
@@ -683,15 +684,31 @@ class PanelUI(NSObject):
         """A next step's card when a task ends (#16), or "" to take it away: in the panel when it's open, in the
         pill under the notch when it isn't. Its buttons go to Controller.next_step."""
         def run() -> None:
-            self.suggestion = text
+            self.suggestion, self.card_ready = text, False
+            self.do_it_button.setTitle_("Do it")
             self.next_label.setStringValue_(f"Next? {text}" if text else "")
             pill = getattr(self, "pill", None)
             if pill is not None and text and not self.panel.isVisible():
                 pill.show(f"Next? {text}", ("Do it", "Not now", "Never for this"),
                           once={"Do it": lambda: self._next_step("do"), "Not now": lambda: self._next_step("not now"),
                                 "Never for this": lambda: self._next_step("never")})
-            elif pill is not None and not text and str(getattr(pill, "text", "")).startswith("Next? "):
+            elif pill is not None and not text and str(getattr(pill, "text", "")).startswith(("Next? ", "\u2713 ")):
                 pill.hide()
+            self.layout()
+
+        on_main(run)
+
+    @objc.python_method
+    def ready(self, text: str) -> None:
+        """What you asked him to prepare is ready (#16): the same card, with Show and Not now."""
+        def run() -> None:
+            self.suggestion, self.card_ready = text, True
+            self.do_it_button.setTitle_("Show")
+            self.next_label.setStringValue_(f"\u2713 {text}")
+            pill = getattr(self, "pill", None)
+            if pill is not None and not self.panel.isVisible():
+                pill.show(f"\u2713 {text}", ("Show", "Not now"),
+                          once={"Show": lambda: self._next_step("do"), "Not now": lambda: self._next_step("not now")})
             self.layout()
 
         on_main(run)
@@ -1117,41 +1134,54 @@ class PanelUI(NSObject):
                 if field == "text_size":
                     self.set_text_size(value)
 
+    @objc.python_method
+    def _text_window(self, title: str, hint: str, buttons: tuple[tuple[str, str], ...], editable: bool = True):
+        """A window with a line on top and a box of text below. (the window, its hint, its text)"""
+        win = NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
+            NSMakeRect(0, 0, 520, 360), _STYLE_TITLED | _STYLE_CLOSABLE, NSBackingStoreBuffered, False)
+        win.setTitle_(title)
+        win.setReleasedWhenClosed_(False)
+        win.setLevel_(_FLOATING_LEVEL)
+        view = FlippedView.alloc().initWithFrame_(NSMakeRect(0, 0, 520, 360))
+        win.setContentView_(view)
+        top = label(hint, 12)
+        top.setTextColor_(NSColor.secondaryLabelColor())
+        top.setFrame_(NSMakeRect(20, 14, 480, 34))
+        view.addSubview_(top)
+        scroll = NSScrollView.alloc().initWithFrame_(NSMakeRect(20, 54, 480, 246))
+        scroll.setHasVerticalScroller_(True)
+        scroll.setBorderType_(2)
+        text = NSTextView.alloc().initWithFrame_(NSMakeRect(0, 0, 480, 246))
+        text.setFont_(NSFont.systemFontOfSize_(13))
+        text.setRichText_(False)
+        text.setEditable_(editable)
+        scroll.setDocumentView_(text)
+        view.addSubview_(scroll)
+        x = 500
+        for i, (name, action) in enumerate(buttons):  # from the right; Return presses the first
+            b = NSButton.buttonWithTitle_target_action_(name, self, action)
+            if i == 0:
+                b.setKeyEquivalent_("\r")
+            x -= 90
+            b.setFrame_(NSMakeRect(x, 312, 90, 30))
+            x -= 6
+            view.addSubview_(b)
+        return win, top, text
+
+    @objc.python_method
+    def _front(self, win) -> None:
+        NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
+        win.center()
+        win.makeKeyAndOrderFront_(None)
+
     def editInstructions_(self, sender):
         if self.instructions_window is None:
-            win = NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
-                NSMakeRect(0, 0, 520, 360), _STYLE_TITLED | _STYLE_CLOSABLE, NSBackingStoreBuffered, False)
-            win.setTitle_("Custom instructions")
-            win.setReleasedWhenClosed_(False)
-            win.setLevel_(_FLOATING_LEVEL)
-            view = FlippedView.alloc().initWithFrame_(NSMakeRect(0, 0, 520, 360))
-            win.setContentView_(view)
-            hint = label("How SKIPPER should behave, in your words. For example: \"Keep answers to one "
-                         "sentence. Call me Rohit. Use Chrome, not Safari.\"", 12)
-            hint.setTextColor_(NSColor.secondaryLabelColor())
-            hint.setFrame_(NSMakeRect(20, 14, 480, 34))
-            view.addSubview_(hint)
-            scroll = NSScrollView.alloc().initWithFrame_(NSMakeRect(20, 54, 480, 246))
-            scroll.setHasVerticalScroller_(True)
-            scroll.setBorderType_(2)
-            text = NSTextView.alloc().initWithFrame_(NSMakeRect(0, 0, 480, 246))
-            text.setFont_(NSFont.systemFontOfSize_(13))
-            text.setRichText_(False)
-            scroll.setDocumentView_(text)
-            view.addSubview_(scroll)
-            save_b = NSButton.buttonWithTitle_target_action_("Save", self, "saveInstructions:")
-            save_b.setKeyEquivalent_("\r")
-            save_b.setFrame_(NSMakeRect(410, 312, 90, 30))
-            cancel = NSButton.buttonWithTitle_target_action_("Cancel", self, "closeInstructions:")
-            cancel.setFrame_(NSMakeRect(314, 312, 90, 30))
-            view.addSubview_(save_b)
-            view.addSubview_(cancel)
-            self.instructions_text = text
-            self.instructions_window = win
+            self.instructions_window, _, self.instructions_text = self._text_window(
+                "Custom instructions", "How SKIPPER should behave, in your words. For example: \"Keep answers to one "
+                "sentence. Call me Rohit. Use Chrome, not Safari.\"",
+                (("Save", "saveInstructions:"), ("Cancel", "closeInstructions:")))
         self.instructions_text.setString_(self.controller.instructions())
-        NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
-        self.instructions_window.center()
-        self.instructions_window.makeKeyAndOrderFront_(None)
+        self._front(self.instructions_window)
 
     def saveInstructions_(self, sender):
         self.controller.set_instructions(str(self.instructions_text.string()))
@@ -1159,6 +1189,29 @@ class PanelUI(NSObject):
 
     def closeInstructions_(self, sender):
         self.instructions_window.orderOut_(None)
+
+    @objc.python_method
+    def show_text(self, title: str, text: str) -> None:
+        """What he prepared (#16), in a window of its own: the panel has room for a few lines only."""
+        def run() -> None:
+            if getattr(self, "reader_window", None) is None:
+                self.reader_window, self.reader_hint, self.reader_text = self._text_window(
+                    "Prepared by SKIPPER", "", (("Copy", "copyReader:"), ("Close", "closeReader:")), editable=False)
+            self.reader_hint.setStringValue_(title)
+            self.reader_text.setString_(text)
+            self._front(self.reader_window)
+
+        on_main(run)
+
+    def copyReader_(self, sender):
+        from AppKit import NSPasteboard
+
+        board = NSPasteboard.generalPasteboard()
+        board.clearContents()
+        board.setString_forType_(str(self.reader_text.string()), "public.utf8-plain-text")
+
+    def closeReader_(self, sender):
+        self.reader_window.orderOut_(None)
 
     # ---- the Activity window: now, coming up, finished today (#11, with #7's Undo) ----------------------
 

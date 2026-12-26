@@ -27,6 +27,7 @@ import time
 from datetime import datetime
 from typing import Callable, Protocol
 
+from ..checklist import short
 from ..config import Config
 from ..console import Console
 from ..languages import answer_language, heard_style, is_carry_on, is_pause, is_stop, phrase, says_instead, yes_or_no
@@ -36,6 +37,7 @@ from ..suggest import SHOW_S, Suggestions
 from ..wake import find_wake
 
 LISTEN_FOR_S = 10.0  # how long to wait for you to start talking
+_READY = "\u2713 prepared"  # a card for what he prepared, not a next step (no kind of suggestion looks like this)
 ASK_TIMEOUT_S = 120.0  # an unanswered question counts as no
 
 
@@ -51,6 +53,8 @@ class View(Protocol):
     # optional: def progress(self, text: str) -> None  # one line that changes in place: a download
     # optional: def suggest(self, text: str) -> None  # a next step's card (#16), "" takes it away; its buttons
     #           call Controller.next_step("do" | "not now" | "never")
+    # optional: def ready(self, text: str) -> None  # what he prepared in the background: the same card, with Show
+    #           and Not now (next_step "do" and "not now"); def show_text(self, title, text): its own window
     # optional: in_bar(), take_back(), give_back(): you type to him while he works (screen/hands.py)
 
 
@@ -120,6 +124,7 @@ class Controller:
         self.suggestions = Suggestions(cfg.home)  # help at the right moment (#16)
         self._next: tuple[str, str] | None = None  # the card up now: (kind, request)
         self._next_timer: threading.Timer | None = None
+        self._ready: list = []  # prepared in the background while he was busy: the card comes when he's done
 
     # ---- state ------------------------------------------------------------------
 
@@ -153,7 +158,8 @@ class Controller:
             finally:
                 self._close_ears()
                 self._set("idle")
-                self._offer_next(suggest)
+                if not self._offer_ready():
+                    self._offer_next(suggest)
 
         self._worker = threading.Thread(target=run, name="skipper-request", daemon=True)
         self._worker.start()
@@ -184,17 +190,27 @@ class Controller:
                       time.strftime("%H:%M", time.localtime(doing.t)) if doing is not None else "", steps)
         timers = getattr(getattr(assistant, "actions", None), "running_timers", list)()
         pending = self._pending
-        return Activity(now, tuple(coming_up(self.cfg.home, timers, pending[0] if pending else "")),
+        return Activity(now, tuple(coming_up(self.cfg.home, timers, pending[0] if pending else "",
+                                             prepared=self._prepared_items())),
                         tuple(finished(journal, running=doing.id if doing is not None else ""))
                         if journal is not None else ())
 
+    def _prepared_items(self) -> list:
+        preparer = getattr(self._assistant, "preparer", None)
+        return [*preparer.going(), *preparer.ready()] if preparer is not None else []
+
     def stop_waiting(self, kind: str, key: str) -> bool:
-        """Cancel (a timer, the request waiting behind this one), or Pause and Resume (a routine)."""
+        """Cancel (a timer, the request waiting behind this one, work in the background), Pause and Resume (a
+        routine), or Show (what he prepared)."""
         from ..routines import Routines
 
         if kind == "next":
             waiting, self._pending = self._pending, None
             return waiting is not None
+        if kind == "preparing":
+            return self.assistant().preparer.cancel(key)
+        if kind == "prepared":
+            return self.show_prepared(key)
         if kind == "timer":
             return self.assistant().actions.cancel_timer(key)
         routines = Routines(self.cfg.home)
@@ -223,6 +239,9 @@ class Controller:
             self._assistant = self._make_assistant(self.cfg, console)
             self._assistant.confirm = self._ask
             self._assistant.show_activity = getattr(self.view, "show_activity", None)  # "show me your activity" (#11)
+            self._assistant.show_text = getattr(self.view, "show_text", None)  # what he prepared, in its window (#16)
+            if getattr(self._assistant, "preparer", None) is not None:
+                self._assistant.preparer.on_done = self._prepared
             self._assistant.panel = True  # his replies are shown, so long ones needn't all be read out (#14)
             self._assistant.answer = self.answer  # a click on the card at the button (Q11)
             if hasattr(self.view, "in_bar"):
@@ -269,6 +288,50 @@ class Controller:
         go = getattr(self._assistant, "carry_on_screen", None)
         return bool(go is not None and go())
 
+    # ---- work in the background (#16) ------------------------------------------------------
+
+    def prepare(self, request: str, by: str = "") -> bool:
+        """Have him prepare something while you go on: he only reads. False when too much waits already."""
+        return self.assistant().prepare(request, by) is not None
+
+    def run_routine(self, request: str) -> bool:
+        """A routine's request: in the background when it starts with "prepare:", else as if you'd typed it."""
+        from ..prepare import for_background
+
+        quiet = for_background(request)
+        if quiet:
+            return self.prepare(quiet, "a routine")
+        return self.submit(request, suggest=False, by="a routine")
+
+    def _prepared(self, item) -> None:
+        """It's ready (from the thread that prepared it): the card now, or once he's done with the task running."""
+        if item.state != "ready":
+            self.view.note(phrase("prepare_failed", self._reply_lang(item.request), what=short(item.request, 60),
+                                  why=item.text))
+            return
+        self._ready.append(item)
+        if not self.busy:
+            self._offer_ready()
+
+    def _reply_lang(self, text: str = "") -> str:
+        return answer_language(self.cfg.reply_language, self.cfg.language, text) or "en"
+
+    def _offer_ready(self) -> bool:
+        """A card for what he prepared last. The others wait in Activity."""
+        waiting, self._ready = [p for p in self._ready if p.state == "ready"], []
+        show = getattr(self.view, "ready", None)
+        if not waiting or show is None:
+            return False
+        item = waiting[-1]
+        self._withdraw_next()
+        text = phrase("prepared_ready", self._reply_lang(item.request), what=short(item.request, 60))
+        self._put_up((_READY, item.id), lambda: show(text))
+        return True
+
+    def show_prepared(self, key: str = "") -> bool:
+        """The card's or Activity's Show."""
+        return self._start(lambda: (self._set("thinking"), self.assistant().show_prepared(key)), suggest=False)
+
     # ---- help at the right moment (#16) ---------------------------------------------------
 
     def _offer_next(self, suggest: bool = True) -> None:
@@ -290,10 +353,13 @@ class Controller:
             if self.log:
                 self.log(f"next step not shown ({why}): {request}")
             return
-        card = self._next = (kind, text)
         if self.log:
             self.log(f"next step offered ({kind}): {text}")
-        show(text)
+        self._put_up((kind, text), lambda: show(text))
+
+    def _put_up(self, card: tuple[str, str], show: Callable[[], None]) -> None:
+        self._next = card
+        show()
         timer = self._next_timer = threading.Timer(SHOW_S, lambda: self._next is card and self._withdraw_next())
         timer.daemon = True
         timer.start()
@@ -318,6 +384,11 @@ class Controller:
             return False
         kind, text = card
         self._withdraw_next()
+        if kind == _READY:  # what he prepared: Show, or later from Activity
+            if choice == "do":
+                self.wait(2.0)
+                return self.show_prepared(text)
+            return True
         try:
             if self.suggestions.answer(kind, choice, datetime.now()) and self.log:
                 self.log(f"next steps of kind {kind}: {'off' if choice == 'never' else 'resting for a week'}")

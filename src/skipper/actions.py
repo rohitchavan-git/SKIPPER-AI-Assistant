@@ -34,7 +34,8 @@ from .memory import Memory
 
 VERBS = {"open_app", "open_url", "search", "youtube", "volume", "timer", "battery", "note", "remember", "forget",
          "calc", "brightness", "focus", "screenshot", "findfile", "trash", "putback", "paste", "toggle", "clear",
-         "reminder", "event", "draft", "agenda", "routine", "rename", "recap", "jobprofile", "applied"}
+         "reminder", "event", "draft", "agenda", "routine", "rename", "recap", "jobprofile", "applied",
+         "prepare"}
 ALIASES = {
     "open": "open_app", "launch": "open_app", "app": "open_app", "openapp": "open_app",
     "url": "open_url", "browse": "open_url", "openurl": "open_url", "web": "search", "google": "search",
@@ -47,13 +48,14 @@ ALIASES = {
     "add_event": "event", "mv": "rename", "rename_file": "rename", "today": "agenda", "brief": "agenda", "summary": "recap", "done_today": "recap", "schedule": "routine", "routines": "routine",
     "job_profile": "jobprofile", "jobdetail": "jobprofile", "applied_to": "applied",
     "maildraft": "draft", "mail_draft": "draft", "email": "draft", "mail": "draft",
+    "background": "prepare", "get_ready": "prepare",
     "clear_screen": "clear", "cleardrawings": "clear", "clear_drawings": "clear",
 }
 _APP_NAME = re.compile(r"^[\w\u0900-\u097F][\w\u0900-\u097F .&'+-]{0,59}$")  # Hindi and Marathi names too
 _DOMAIN = re.compile(r"^[a-z0-9-]+(\.[a-z0-9-]+)+(/\S*)?$", re.I)
 MAX_TEXT = {"search": 200, "youtube": 200, "note": 1000, "remember": 300, "forget": 100, "calc": 200, "findfile": 80,
             "putback": 80, "paste": 20000, "reminder": 260, "event": 260, "draft": 5400,
-            "routine": 360, "applied": 220}
+            "routine": 360, "applied": 220, "prepare": 400}
 # System switches he flips with one line of AppleScript or a system tool (#4): what you say -> his name for it
 TOGGLES = {"dark mode": "dark", "dark": "dark", "dark theme": "dark",
            "wifi": "wifi", "wi-fi": "wifi", "wi fi": "wifi", "wireless": "wifi"}
@@ -204,7 +206,7 @@ def check(a: Action) -> Action:
 # Why a command can't be taken back (journal.py). Not listed: he can take it back (see Actions.undo).
 _WHY = {"open_app": "app", "open_url": "web", "search": "web", "youtube": "web", "calc": "nothing",
         "findfile": "nothing", "putback": "nothing", "paste": "screen", "clear": "nothing", "draft": "draft",
-        "agenda": "nothing", "recap": "nothing"}
+        "agenda": "nothing", "recap": "nothing", "prepare": "nothing"}
 
 
 def _run(argv: list[str], timeout: float = 10) -> subprocess.CompletedProcess:
@@ -247,6 +249,8 @@ class Actions:
         self.keep = None  # keep.Keep: what he moved to the Trash, copies, drafts (#7); the assistant sets it
         self.private_mode: Callable[[], bool] = lambda: False  # Settings > Private: no new memories (#12)
         self.clear_drawings = None  # () -> how many: his circles, arrows and notes on screen (Q15); the assistant
+        self.prepare: Callable[[str], object] | None = None  # work in the background, reading only (#16); the assistant
+        self.cancel_prepare: Callable[[str], bool] | None = None
         self.home = Path.home()
 
     def run(self, line: str) -> str | None:
@@ -609,16 +613,20 @@ class Actions:
 
     def _run_agenda(self, a: Action) -> str | None:
         """Today's events and the reminders due, read aloud: the heart of a morning brief (#17)."""
+        self._record = False
+        return self.agenda_text(a.arg)
+
+    def agenda_text(self, day: str = "") -> str:
+        """`day`: "" for today, or "tomorrow". Only reads, so work in the background may use it too."""
         from .everyday import EverydayError, agenda
 
-        self._record = False
         try:
             if self.system != "Darwin":
                 raise EverydayError("Calendar and Reminders are on the Mac")
-            events, reminders = agenda(_run_input, 1 if a.arg == "tomorrow" else 0)
+            events, reminders = agenda(_run_input, 1 if day == "tomorrow" else 0)
         except (EverydayError, OSError, subprocess.SubprocessError) as e:
             return phrase("everyday_failed", self.lang, what="Calendar", why=str(e))
-        later = "_tomorrow" if a.arg == "tomorrow" else ""
+        later = "_tomorrow" if day == "tomorrow" else ""
         if not events and not reminders:
             return phrase("agenda_empty" + later, self.lang)
         listed = ", ".join(f"{m // 60:02d}:{m % 60:02d} {t}" for m, t in events[:12])
@@ -633,11 +641,23 @@ class Actions:
     def _run_recap(self, a: Action) -> str | None:
         """What he did for you today (the journal), for an end-of-day summary (#17)."""
         self._record = False
+        return self.recap_text()
+
+    def recap_text(self) -> str:
         done = [s for s in self.journal.today() if not s.undid] if self.journal is not None else []
         if not done:
             return phrase("did_none", self.lang)
         last = "; ".join(s.what for s in done[-5:][::-1])
         return phrase("did_today" if len(done) > 1 else "did_one", self.lang, n=len(done), last=last)
+
+    def _run_prepare(self, a: Action) -> str | None:
+        """Work in the background that only reads, ready on a card when it's done (#16)."""
+        item = self.prepare(a.arg) if self.prepare is not None else None
+        if item is None:
+            self._record = False
+            return phrase("prepare_full" if self.prepare is not None else "prepare_cant", self.lang)
+        self._undo = {"kind": "prepare", "id": getattr(item, "id", "")}
+        return phrase("preparing", self.lang)
 
     def _run_routine(self, a: Action) -> str | None:
         """A routine he runs on his own ("every weekday at 8, brief me", #25). Undo removes it."""
@@ -804,6 +824,8 @@ class Actions:
                 ok = set_switch(str(u.get("thing", "")), bool(u.get("on")), _run)
             elif kind == "restore_copy":  # the copy he kept before changing a file, put back over it
                 ok = not self._keeper().restore(u)
+            elif kind == "prepare":
+                ok = self.cancel_prepare is not None and self.cancel_prepare(str(u.get("id", "")))
             elif kind == "timer":
                 ok = self._stop_timer(str(u.get("key", "")))
             else:

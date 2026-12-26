@@ -13,6 +13,7 @@
   skipper jobs [set|resume|biodata|tailor|applied]   your details, résumé and list for job applications (#22)
   skipper suggestions [reset]   next steps he offers when a task ends: what you've turned off, or bring it back
   skipper key [set|remove] <vendor>      keep an API key in your login Keychain, not a file (#18)
+  skipper prepared              what he prepared in the background, only reading (#16)
   skipper activity              what's coming up, and today's tasks with their steps (#11)
   skipper journal [--days N]    what he did today, step by step (--clear starts a new journal)
   skipper undo [N]              take back his last step, or step N of the journal
@@ -118,6 +119,7 @@ def build_parser() -> argparse.ArgumentParser:
     sg.add_argument("action", nargs="?", choices=["list", "reset"], default="list")
     mem = sub.add_parser("memory", parents=[opts], help="show what he remembers, or reset it")
     mem.add_argument("action", nargs="?", choices=["show", "reset", "export"], default="show")
+    sub.add_parser("prepared", parents=[opts], help="what he prepared in the background, from the last three days")
     sub.add_parser("activity", parents=[opts], help="what's coming up, and today's tasks with their steps")
     jr = sub.add_parser("journal", parents=[opts], help="what he did today, step by step, and what can be taken back")
     jr.add_argument("--days", type=int, default=1, help="the last N days instead of today")
@@ -403,6 +405,21 @@ def cmd_memory(cfg: Config, action: str) -> int:
     return 0
 
 
+def cmd_prepared(cfg: Config) -> int:
+    """What he prepared in the background (#16), the newest last."""
+    import time
+
+    from .prepare import Preparer
+
+    items = Preparer(cfg.home, None, None).items  # type: ignore[arg-type]  # only the list: nothing is prepared here
+    for p in items:
+        print(dim(f"{time.strftime('%d %b, %H:%M', time.localtime(p.t))}  {p.request}"))
+        print(f"{p.text}\n")
+    if not items:
+        print(dim("He has nothing prepared. Ask him: \"get a summary of my notes ready\"."))
+    return 0
+
+
 def cmd_activity(cfg: Config) -> int:
     """The Activity window, in a terminal (#11). What the app is doing now, and its timers, are only in the app."""
     from .activity import Activity, as_text, coming_up, finished
@@ -545,6 +562,9 @@ def cmd_chat(cfg: Config, text: list[str], out: Console) -> int:
     if text:
         try:
             assistant.handle(" ".join(text))
+            if assistant.preparer.going():  # "get a summary of X ready": it would end with this command
+                assistant.preparer.wait()
+                assistant.show_prepared()
             speaker.wait()
         except KeyboardInterrupt:
             speaker.stop()
@@ -722,6 +742,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_jobs(cfg, args.action, args.rest, out)
         if command == "suggestions":
             return cmd_suggestions(cfg, args.action)
+        if command == "prepared":
+            return cmd_prepared(cfg)
         if command == "activity":
             return cmd_activity(cfg)
         if command == "journal":

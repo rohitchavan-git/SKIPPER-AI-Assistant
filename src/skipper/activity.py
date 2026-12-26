@@ -2,7 +2,8 @@
 a way to stop it (Stop, Cancel, Pause) or take it back (Undo).
 
     now        the request running now, and one waiting behind it
-    coming up  timers that haven't gone off, and routines (a time, an app opening, a file landing in a folder)
+    coming up  what he prepares in the background or has ready, timers that haven't gone off, and
+               routines (a time, an app opening, a file landing in a folder)
     finished   today's tasks, newest first, with their steps (journal.py)
 
 Only the deciding is here; app/ui.py draws it, and `skipper activity` prints it. Nothing in it leaves your computer.
@@ -34,11 +35,11 @@ class Now:
 
 @dataclass(frozen=True)
 class Waiting:
-    kind: str  # "next" (it comes after this one), "timer", "routine"
+    kind: str  # "next" (it comes after this one), "timer", "routine", "preparing", "prepared"
     key: str
     text: str
     when: str
-    button: str  # Cancel, Pause or Resume
+    button: str  # Cancel, Pause, Resume or Show
 
 
 @dataclass(frozen=True)
@@ -134,8 +135,9 @@ def _routine(r: Routine, now: datetime) -> tuple[float, Waiting]:
 
 
 def coming_up(home: Path, timers: list[tuple[str, str, float]] = (), queued: str = "",
-              now: datetime | None = None) -> list[Waiting]:
-    """What waits for its turn, soonest first: `timers` are (key, label, when it rings)."""
+              now: datetime | None = None, prepared: list = ()) -> list[Waiting]:
+    """What waits for its turn, soonest first: `timers` are (key, label, when it rings), `prepared` what he prepares in
+    the background or has ready (prepare.Prepared)."""
     now = now or datetime.now()
     out = [(at, Waiting("timer", key, text, f"Rings {day_and_time(datetime.fromtimestamp(at), now).lower()}", "Cancel"))
            for key, text, at in timers]
@@ -145,7 +147,10 @@ def coming_up(home: Path, timers: list[tuple[str, str, float]] = (), queued: str
         except (ValueError, TypeError, AttributeError):  # a hand-edited routine: not a reason to show nothing
             continue
     waiting = [w for _, w in sorted(out, key=lambda x: x[0])]
-    return ([Waiting("next", "", queued, "After this one", "Cancel")] if queued else []) + waiting
+    mine = [Waiting("prepared", p.id, p.request, "Ready to read", "Show") if p.state == "ready" else
+            Waiting("preparing", p.id, p.request, "Preparing now, only reading" if p.state == "working" else
+                    "Waiting to be prepared", "Cancel") for p in prepared]
+    return ([Waiting("next", "", queued, "After this one", "Cancel")] if queued else []) + mine + waiting
 
 
 # ---- in a terminal ----------------------------------------------------------------------------

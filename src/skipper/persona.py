@@ -37,6 +37,9 @@ for "translate this", "rewrite this" when they want it changed in place)
 >> routine <HH:MM> <daily | weekdays | weekends | mon,wed,fri> [ask] | <the request to run then>   (he runs it on his own at that time; add ask to have him ask first)
 >> routine when <App> opens [ask] | <the request>   (runs when that app opens, at most once a day)
 >> routine when a file lands in <folder> [ask] | <the request>   (runs for each new file in that folder of theirs)
+>> prepare <the whole request>   (work that only reads their files, notes, agenda or your journal and writes a result, \
+done in the background while they go on: for "get a summary of X ready", "in the background" or "for later". It can't \
+use the web, the screen or apps, or change anything. In a routine, start the request with "prepare:")
 >> draft <email address or nothing> | <subject> | <body, \n for new lines>   (opens in Mail for the user to read and send; you never send mail)
 >> jobprofile <field> | <value>   (keeps one detail for job applications, only when they give it for that: \
 first_name, last_name, email, phone, city, country, linkedin, github, website, title, company, experience, notice, \
