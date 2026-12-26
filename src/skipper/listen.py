@@ -212,7 +212,8 @@ def _give_ears(assistant: Assistant, speaker: Speaker, stt: STT, cfg: Config, ou
                 languages=ears_languages(cfg.language),
                 quiet=lambda: speaker.busy or time.monotonic() - speaker.last_spoke < 0.4,
                 log=lambda line: out.info(f"({line})"),
-                on_refused_yes=lambda: out.info(phrase("type_y_to_pay", lang())))
+                on_refused_yes=lambda: out.info(phrase("type_y_to_pay", lang())),
+                on_unsure_yes=lambda: out.info(phrase("type_y_unsure", lang())))
 
     def on_screen(active: bool) -> None:
         if active:

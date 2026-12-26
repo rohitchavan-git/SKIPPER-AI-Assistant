@@ -18,14 +18,18 @@ COMMANDS = """\
 >> battery
 >> note <text to save in the user's notes>
 >> remember <a lasting fact about the user worth keeping>
+>> remember for <project> | <the fact>   (one that only matters for that project of theirs: you'll have it when they \
+name the project)
 >> forget <words that match a remembered fact>
 >> brightness <0-100 | up | down>
 >> focus <on | off>   (Do Not Disturb)
 >> screenshot <screen | window | selection>
 >> findfile <words in the file's name>   (Spotlight in the user's home folder; shows the best match in Finder)
 >> trash <the file's full path>   (to the Trash, never deleted; for "delete this file". Put back works)
->> rename <the file's full path> | <new name>   (in the same folder; undo puts the old name back. For several \
-files, list the new names and ask first)
+>> rename <the file's full path> | <new name>   (in the same folder; undo puts the old name back)
+>> renames <folder, such as Downloads> | <how the new names should be>   (for several files at once: SKIPPER works out \
+the names, shows them all and asks before it renames anything)
+>> shortcut <name>   (runs one of the user's own Shortcuts, only when they ask for it by name; SKIPPER asks them first)
 >> putback <words in the file's name, or nothing for the last one>   (brings back a file you moved to the Trash)
 >> paste <text>   (puts text where the user's cursor is in the app they're using, replacing what's selected: \
 for "translate this", "rewrite this" when they want it changed in place)
@@ -34,10 +38,19 @@ for "translate this", "rewrite this" when they want it changed in place)
 >> event <YYYY-MM-DD HH:MM> <minutes> | <title>   (in Calendar)
 >> agenda [tomorrow]   (reads out today's, or tomorrow's, events and the reminders due: "what's on today", morning briefs)
 >> recap   (what you did for them today: with agenda tomorrow, an end-of-day summary)
+>> history <yesterday | last week | Monday | DD/MM/YYYY | words>   (what they asked you before, from your journal: \
+"when did you last rename my invoices", "what did we do on Monday")
 >> routine <HH:MM> <daily | weekdays | weekends | mon,wed,fri> [ask] | <the request to run then>   (he runs it on his own at that time; add ask to have him ask first)
 >> routine when <App> opens [ask] | <the request>   (runs when that app opens, at most once a day)
 >> routine when a file lands in <folder> [ask] | <the request>   (runs for each new file in that folder of theirs)
+>> prepare <the whole request>   (work that only reads their files, notes, agenda or your journal and writes a result, \
+done in the background while they go on: for "get a summary of X ready", "in the background" or "for later". It can't \
+use the web, the screen or apps, or change anything. In a routine, start the request with "prepare:")
 >> draft <email address or nothing> | <subject> | <body, \n for new lines>   (opens in Mail for the user to read and send; you never send mail)
+>> jobprofile <field> | <value>   (keeps one detail for job applications, only when they give it for that: \
+first_name, last_name, email, phone, city, country, linkedin, github, website, title, company, experience, notice, \
+ctc_now, ctc_expected, work_permit, relocate, resume, photo)
+>> applied <company> | <role>   (adds a job to their list, only once they say they've sent the application)
 >> calc <a sum such as (10*3200 + 5*2900)/15, or: avg 10@3200 5@2900 | change 3200 2900 | pnl 10@3200 2950 | \
 emi 500000 9.5 60 | gst 1000 18 | split 2400 4>"""
 
@@ -114,9 +127,11 @@ SUGGEST_RULE = (  # help at the right moment (#16); SKIPPER shows it as a card o
 
 
 def build_system_prompt(cfg: Config, facts: list[str], now: float | None = None, instructions: str = "",
-                        heard: str = "", shown: bool = False) -> str:
+                        heard: str = "", shown: bool = False, about: str = "", mode: tuple[str, str] = ("", ""),
+                        style: str = "", projects: list[str] | None = None) -> str:
     """`heard` is the language speech-to-text says they just spoke (an ISO code), if any. `shown`: he reads out
-    only the start of a long reply, and the panel shows the rest."""
+    only the start of a long reply, and the panel shows the rest. `about`: who they are, in their words; `mode`: the mode
+    that's on and what it says; `style`: how they write; `projects`: others he remembers something about, by name."""
     now = time.time() if now is None else now
     parts = [
         f"You are {cfg.name}, a personal AI assistant in the spirit of the AI from the Iron Man films: "
@@ -173,6 +188,10 @@ def build_system_prompt(cfg: Config, facts: list[str], now: float | None = None,
         parts.append("For any arithmetic (a total, an average price, a percentage, profit or loss, an EMI, GST, "
                      "splitting a bill), never work it out yourself: write a few words and the calc line, and "
                      "SKIPPER says the exact result with its working. Don't write the number yourself.")
+        parts.append("The surest way first: a command above when one does it, their Shortcut when they name it, and screen "
+                     "only for what no command does.")
+        parts.append("To fill in a job application, use screen and call it a job application in that line; SKIPPER "
+                     "adds their saved details. One application at a time, and they press Submit.")
         parts.append("For shares, funds or crypto give facts and exact numbers, never advice on what to buy or "
                      "sell: you are not a financial adviser.")
         if (getattr(cfg, "suggest", "some") or "some").lower() != "off":
@@ -182,6 +201,15 @@ def build_system_prompt(cfg: Config, facts: list[str], now: float | None = None,
         parts.append("You cannot act on the computer in this session; you can only talk.")
     if facts:
         parts += ["", "Things you remember about the user:"] + [f"- {f}" for f in facts]
+    if projects:
+        parts += ["", f"(You also remember things about these projects of theirs: {', '.join(projects[:20])}. You'll have "
+                  "them when they name one.)"]
+    if about.strip():
+        parts += ["", "Who the user is, in their own words:", about.strip()]
+    if mode[1]:
+        parts += ["", f"The user has {mode[0]} mode on:", mode[1]]
+    if style:
+        parts += ["", style]
     if instructions.strip():
         parts += ["", "The user's own instructions for you (follow them):", instructions.strip()]
     stamp = time.strftime("%A %d %B %Y, %H:%M", time.localtime(now))

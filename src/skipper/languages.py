@@ -236,16 +236,192 @@ PHRASES: dict[str, dict[str, str]] = {
         "hinglish": "Ruk gaya.",
     },
     "stopped_did": {  # after Stop: what's done, and that it can be taken back (Q12)
-        "en": "I did {n} step(s) before that. Say “undo” to take them back, or see What He Did Today.",
-        "hi": "उससे पहले मैंने {n} काम किए। वापस लेने के लिए “undo” कहिए, या What He Did Today देखिए।",
-        "mr": "त्याआधी मी {n} कामं केली. परत घेण्यासाठी “undo” म्हणा, किंवा What He Did Today पाहा.",
-        "hinglish": "Usse pehle maine {n} kaam kiye. Wapas lene ke liye “undo” boliye, ya What He Did Today dekhiye.",
+        "en": "I did {n} step(s) before that. Say “undo” to take them back, or see Activity.",
+        "hi": "उससे पहले मैंने {n} काम किए। वापस लेने के लिए “undo” कहिए, या Activity देखिए।",
+        "mr": "त्याआधी मी {n} कामं केली. परत घेण्यासाठी “undo” म्हणा, किंवा Activity पाहा.",
+        "hinglish": "Usse pehle maine {n} kaam kiye. Wapas lene ke liye “undo” boliye, ya Activity dekhiye.",
     },
     "wont_remember": {  # a secret is never kept in memory (#12)
         "en": "I won't remember that: {why}.",
         "hi": "यह मैं याद नहीं रखूँगा: {why}।",
         "mr": "हे मी लक्षात ठेवणार नाही: {why}.",
         "hinglish": "Ye main yaad nahi rakhunga: {why}.",
+    },
+    "preparing": {
+        "en": "I'll get that ready in the background. I only read for it, and I'll tell you when it's done.",
+        "hi": "मैं इसे पीछे तैयार करता हूँ। इसके लिए मैं सिर्फ़ पढ़ता हूँ, और हो जाने पर बता दूँगा।",
+        "mr": "मी हे मागे तयार करतो. त्यासाठी मी फक्त वाचतो, आणि झालं की सांगतो.",
+        "hinglish": "Main yeh background mein taiyar karta hoon. Iske liye main sirf padhta hoon, aur ho "
+                    "jaane par bata dunga.",
+    },
+    "prepare_full": {
+        "en": "I'm already preparing a few things. Ask me again when one of them is ready.",
+        "hi": "मैं पहले से कुछ चीज़ें तैयार कर रहा हूँ। एक पूरी हो जाए तो फिर कहिए।",
+        "mr": "मी आधीच काही गोष्टी तयार करतोय. त्यातली एक झाली की पुन्हा सांगा.",
+        "hinglish": "Main pehle se kuch cheezein taiyar kar raha hoon. Ek ho jaaye to phir boliye.",
+    },
+    "prepare_cant": {
+        "en": "I can't prepare things in the background here.",
+        "hi": "मैं यहाँ पीछे कुछ तैयार नहीं कर सकता।",
+        "mr": "मी इथे मागे काही तयार करू शकत नाही.",
+        "hinglish": "Main yahan background mein kuch taiyar nahi kar sakta.",
+    },
+    "prepared_ready": {
+        "en": "Ready: {what}",
+        "hi": "तैयार है: {what}",
+        "mr": "तयार आहे: {what}",
+        "hinglish": "Taiyar hai: {what}",
+    },
+    "prepared_here": {
+        "en": "Here's what I prepared: {what}.",
+        "hi": "मैंने यह तैयार किया: {what}।",
+        "mr": "मी हे तयार केलं: {what}.",
+        "hinglish": "Maine yeh taiyar kiya: {what}.",
+    },
+    "prepared_none": {
+        "en": "I haven't prepared anything for you yet.",
+        "hi": "मैंने अभी आपके लिए कुछ तैयार नहीं किया है।",
+        "mr": "मी अजून तुमच्यासाठी काही तयार केलेलं नाही.",
+        "hinglish": "Maine abhi aapke liye kuch taiyar nahi kiya hai.",
+    },
+    "prepared_soon": {
+        "en": "I'm still working on it: {what}.",
+        "hi": "मैं अभी इस पर काम कर रहा हूँ: {what}।",
+        "mr": "मी अजून त्यावर काम करतोय: {what}.",
+        "hinglish": "Main abhi is par kaam kar raha hoon: {what}.",
+    },
+    "prepare_failed": {
+        "en": "I couldn't prepare “{what}”: {why}.",
+        "hi": "“{what}” तैयार नहीं हो पाया: {why}।",
+        "mr": "“{what}” तयार करता आलं नाही: {why}.",
+        "hinglish": "“{what}” taiyar nahi ho paaya: {why}.",
+    },
+    "past_tasks": {
+        "en": "{n} things, the latest first: {what}.",
+        "hi": "{n} काम, सबसे नए पहले: {what}।",
+        "mr": "{n} कामं, सगळ्यात नवीन आधी: {what}.",
+        "hinglish": "{n} kaam, sabse naye pehle: {what}.",
+    },
+    "past_one": {
+        "en": "One thing: {what}.",
+        "hi": "एक काम: {what}।",
+        "mr": "एक काम: {what}.",
+        "hinglish": "Ek kaam: {what}.",
+    },
+    "past_none": {
+        "en": "I can't find anything like that in my journal.",
+        "hi": "मेरे जर्नल में ऐसा कुछ नहीं मिला।",
+        "mr": "माझ्या जर्नलमध्ये तसं काही सापडलं नाही.",
+        "hinglish": "Mere journal mein aisa kuch nahi mila.",
+    },
+    "mode_on": {
+        "en": "{mode} mode is on.",
+        "hi": "{mode} मोड चालू है।",
+        "mr": "{mode} मोड चालू आहे.",
+        "hinglish": "{mode} mode on hai.",
+    },
+    "mode_off": {
+        "en": "No mode is on now.",
+        "hi": "अब कोई मोड चालू नहीं है।",
+        "mr": "आता कुठलाही मोड चालू नाही.",
+        "hinglish": "Ab koi mode on nahi hai.",
+    },
+    "style_learning": {
+        "en": "Reading how you write. One moment.",
+        "hi": "देख रहा हूँ आप कैसे लिखते हैं। एक पल।",
+        "mr": "तुम्ही कसं लिहिता ते बघतो. एक क्षण.",
+        "hinglish": "Dekh raha hoon aap kaise likhte hain. Ek pal.",
+    },
+    "style_learned": {
+        "en": "Done. When I write for you, I'll write it your way.",
+        "hi": "हो गया। अब आपके लिए लिखूँगा तो आपके अंदाज़ में लिखूँगा।",
+        "mr": "झालं. आता तुमच्यासाठी लिहीन तेव्हा तुमच्या शैलीत लिहीन.",
+        "hinglish": "Ho gaya. Ab aapke liye likhunga to aapke andaaz mein likhunga.",
+    },
+    "style_select": {
+        "en": "First select some text you wrote yourself, a few paragraphs, and ask me again.",
+        "hi": "पहले अपना लिखा कुछ टेक्स्ट चुनिए, कुछ पैराग्राफ़, और फिर कहिए।",
+        "mr": "आधी तुम्ही स्वतः लिहिलेला थोडा मजकूर निवडा, काही परिच्छेद, आणि पुन्हा सांगा.",
+        "hinglish": "Pehle apna likha kuch text select kijiye, kuch paragraph, aur phir boliye.",
+    },
+    "style_failed": {
+        "en": "I couldn't learn it: {why}.",
+        "hi": "मैं इसे सीख नहीं पाया: {why}।",
+        "mr": "मला ते शिकता आलं नाही: {why}.",
+        "hinglish": "Main ise seekh nahi paaya: {why}.",
+    },
+    "renamed_many": {
+        "en": "Renamed {n} files in {folder}. Say “undo that” and they all get their old names back.",
+        "hi": "{folder} में {n} फ़ाइलों के नाम बदल दिए। “undo that” कहिए तो सबके पुराने नाम वापस आ जाएँगे।",
+        "mr": "{folder} मधल्या {n} फाइल्सची नावं बदलली. “undo that” म्हणा, की सगळ्यांची जुनी नावं परत येतील.",
+        "hinglish": "{folder} mein {n} files ke naam badal diye. “undo that” boliye to sabke purane naam "
+                    "wapas aa jaayenge.",
+    },
+    "renames_ask": {
+        "en": "Rename {n} files in {folder}? For example, {example}.",
+        "hi": "{folder} में {n} फ़ाइलों के नाम बदलूँ? जैसे, {example}।",
+        "mr": "{folder} मधल्या {n} फाइल्सची नावं बदलू? उदाहरणार्थ, {example}.",
+        "hinglish": "{folder} mein {n} files ke naam badlu? Jaise, {example}.",
+    },
+    "renames_left": {
+        "en": "{n} more would clash with another file's name, so they stay.",
+        "hi": "{n} और के नाम दूसरी फ़ाइल से टकराते, इसलिए वे वैसे ही रहेंगे।",
+        "mr": "आणखी {n} ची नावं दुसऱ्या फाइलशी जुळतात, म्हणून ती तशीच राहतील.",
+        "hinglish": "{n} aur ke naam doosri file se takraate, isliye woh waise hi rahenge.",
+    },
+    "renames_none": {
+        "en": "None of the files in {folder} need a new name for that.",
+        "hi": "{folder} की किसी फ़ाइल को इसके लिए नए नाम की ज़रूरत नहीं है।",
+        "mr": "{folder} मधल्या कुठल्याच फाइलला त्यासाठी नवीन नाव लागत नाही.",
+        "hinglish": "{folder} ki kisi file ko iske liye naye naam ki zaroorat nahi hai.",
+    },
+    "shortcut_ask": {
+        "en": "Run your shortcut “{name}”? I can't see what it does.",
+        "hi": "आपका शॉर्टकट “{name}” चलाऊँ? वह क्या करता है, मुझे नहीं दिखता।",
+        "mr": "तुमचा शॉर्टकट “{name}” चालवू? तो काय करतो ते मला दिसत नाही.",
+        "hinglish": "Aapka shortcut “{name}” chalaun? Woh kya karta hai, mujhe nahi dikhta.",
+    },
+    "shortcut_ran": {
+        "en": "Your shortcut “{name}” has run.",
+        "hi": "आपका शॉर्टकट “{name}” चल गया।",
+        "mr": "तुमचा शॉर्टकट “{name}” चालला.",
+        "hinglish": "Aapka shortcut “{name}” chal gaya.",
+    },
+    "shortcut_none": {
+        "en": "You don't have a shortcut called “{name}”.",
+        "hi": "“{name}” नाम का आपका कोई शॉर्टकट नहीं है।",
+        "mr": "“{name}” नावाचा तुमचा शॉर्टकट नाही.",
+        "hinglish": "“{name}” naam ka aapka koi shortcut nahi hai.",
+    },
+    "shortcut_like": {
+        "en": "There's {names}.",
+        "hi": "{names} है।",
+        "mr": "{names} आहे.",
+        "hinglish": "{names} hai.",
+    },
+    "shortcut_failed": {
+        "en": "Your shortcut “{name}” didn't finish.",
+        "hi": "आपका शॉर्टकट “{name}” पूरा नहीं हुआ।",
+        "mr": "तुमचा शॉर्टकट “{name}” पूर्ण झाला नाही.",
+        "hinglish": "Aapka shortcut “{name}” poora nahi hua.",
+    },
+    "volume_failed": {
+        "en": "The volume didn't change. This speaker or headset may have its own.",
+        "hi": "आवाज़ नहीं बदली। इस स्पीकर या हेडसेट का अपना कंट्रोल हो सकता है।",
+        "mr": "आवाज बदलला नाही. या स्पीकरचा किंवा हेडसेटचा स्वतःचा कंट्रोल असू शकतो.",
+        "hinglish": "Awaaz nahi badli. Is speaker ya headset ka apna control ho sakta hai.",
+    },
+    "job_filled": {
+        "en": "I've put {what} on your list as filled in. Once you've submitted it, say “I sent it”.",
+        "hi": "मैंने {what} को आपकी सूची में भरा हुआ लिख दिया है। सबमिट करने के बाद कहिए “मैंने भेज दिया”।",
+        "mr": "मी {what} तुमच्या यादीत भरलेला म्हणून लिहिलं आहे. सबमिट केल्यावर म्हणा “मी पाठवला”.",
+        "hinglish": "Maine {what} ko aapki list mein bhara hua likh diya hai. Submit karne ke baad boliye “bhej diya”.",
+    },
+    "job_filled_who": {
+        "en": "Once you've submitted it, tell me the company and I'll add it to your list.",
+        "hi": "सबमिट करने के बाद कंपनी का नाम बताइए, मैं सूची में जोड़ दूँगा।",
+        "mr": "सबमिट केल्यावर कंपनीचं नाव सांगा, मी यादीत जोडतो.",
+        "hinglish": "Submit karne ke baad company ka naam bataiye, main list mein jod dunga.",
     },
     "private_no_memory": {
         "en": "Private mode is on, so I'm not remembering anything new.",
@@ -461,6 +637,114 @@ PHRASES: dict[str, dict[str, str]] = {
         "mr": "तुम्ही टाइप केलं",
         "hinglish": "aapne type kiya",
     },
+    "job_bulk": {
+        "en": "I only fill in one application at a time: LinkedIn and Naukri ban accounts that apply in bulk. "
+              "Open the one you want most and I'll fill it in.",
+        "hi": "मैं एक बार में एक ही आवेदन भरता हूँ: LinkedIn और Naukri थोक में आवेदन करने वाले अकाउंट बंद कर "
+              "देते हैं। जो सबसे ज़रूरी है वह खोलिए, मैं भर देता हूँ।",
+        "mr": "मी एका वेळी एकच अर्ज भरतो: LinkedIn आणि Naukri एकगठ्ठा अर्ज करणारी अकाउंट बंद करतात. सगळ्यात "
+              "महत्त्वाचा उघडा, मी भरतो.",
+        "hinglish": "Main ek baar mein ek hi application bharta hoon: LinkedIn aur Naukri bulk apply karne wale "
+                    "account ban kar dete hain. Jo sabse zaroori hai woh kholiye, main bhar deta hoon.",
+    },
+    "job_select": {
+        "en": "Select the job description on the page, then ask me again.",
+        "hi": "पेज पर नौकरी का विवरण सिलेक्ट कीजिए, फिर मुझसे दोबारा कहिए।",
+        "mr": "पेजवर नोकरीचं वर्णन सिलेक्ट करा आणि मला पुन्हा सांगा.",
+        "hinglish": "Page par job description select kijiye, phir mujhse dobara boliye.",
+    },
+    "job_no_resume": {
+        "en": "I don't have your résumé yet. In Terminal, run: skipper jobs resume, then the file (.pdf, .docx, .txt"
+              " or .md).",
+        "hi": "मेरे पास अभी आपका रिज़्यूमे नहीं है। Terminal में चलाइए: skipper jobs resume, और फिर फ़ाइल "
+              "(.pdf, .docx, .txt या .md)।",
+        "mr": "माझ्याकडे अजून तुमचा रेझ्युमे नाही. Terminal मध्ये चालवा: skipper jobs resume, आणि मग फाइल "
+              "(.pdf, .docx, .txt किंवा .md).",
+        "hinglish": "Mere paas abhi aapka resume nahi hai. Terminal mein chalaiye: skipper jobs resume, aur phir "
+                    "file (.pdf, .docx, .txt ya .md).",
+    },
+    "job_tailoring": {
+        "en": "Writing a résumé and a cover letter for this job. It may take a minute.",
+        "hi": "इस नौकरी के लिए रिज़्यूमे और कवर लेटर लिख रहा हूँ। एक मिनट लगेगा।",
+        "mr": "या नोकरीसाठी रेझ्युमे आणि कव्हर लेटर लिहितो. एक मिनिट लागेल.",
+        "hinglish": "Is job ke liye resume aur cover letter likh raha hoon. Ek minute lagega.",
+    },
+    "job_tailored": {
+        "en": "Done: both are in Documents, SKIPPER Jobs, {folder}. Read them before you send them.",
+        "hi": "हो गया: दोनों Documents, SKIPPER Jobs, {folder} में हैं। भेजने से पहले पढ़ लीजिए।",
+        "mr": "झालं: दोन्ही Documents, SKIPPER Jobs, {folder} मध्ये आहेत. पाठवण्याआधी वाचा.",
+        "hinglish": "Ho gaya: dono Documents, SKIPPER Jobs, {folder} mein hain. Bhejne se pehle padh lijiye.",
+    },
+    "job_check": {
+        "en": "Check these, because they aren't in your résumé: {what}.",
+        "hi": "इन्हें जाँच लीजिए, ये आपके रिज़्यूमे में नहीं हैं: {what}।",
+        "mr": "हे तपासा, कारण ते तुमच्या रेझ्युमेमध्ये नाही: {what}.",
+        "hinglish": "Inhe check kijiye, ye aapke resume mein nahi hain: {what}.",
+    },
+    "job_biodata": {
+        "en": "Done: {file} is in Documents, SKIPPER Jobs. Read it and sign it before you send it.",
+        "hi": "हो गया: {file} Documents, SKIPPER Jobs में है। भेजने से पहले पढ़कर साइन कर लीजिए।",
+        "mr": "झालं: {file} Documents, SKIPPER Jobs मध्ये आहे. पाठवण्याआधी वाचून सही करा.",
+        "hinglish": "Ho gaya: {file} Documents, SKIPPER Jobs mein hai. Bhejne se pehle padhkar sign kar lijiye.",
+    },
+    "job_biodata_missing": {
+        "en": "It doesn't have these, because I don't have them: {what}.",
+        "hi": "इसमें ये नहीं हैं, क्योंकि मेरे पास नहीं हैं: {what}।",
+        "mr": "त्यात हे नाही, कारण ते माझ्याकडे नाही: {what}.",
+        "hinglish": "Isme ye nahi hain, kyunki mere paas nahi hain: {what}.",
+    },
+    "job_failed": {
+        "en": "I couldn't do that: {why}.",
+        "hi": "यह नहीं हो पाया: {why}।",
+        "mr": "हे जमलं नाही: {why}.",
+        "hinglish": "Ye nahi ho paya: {why}.",
+    },
+    "job_saved": {
+        "en": "Saved for job applications. {what}: {value}.",
+        "hi": "नौकरी के आवेदनों के लिए सेव किया। {what}: {value}।",
+        "mr": "नोकरीच्या अर्जांसाठी सेव्ह केलं. {what}: {value}.",
+        "hinglish": "Job applications ke liye save kiya. {what}: {value}.",
+    },
+    "job_applied": {
+        "en": "Added to your applications: {what}.",
+        "hi": "आपके आवेदनों में जोड़ा: {what}।",
+        "mr": "तुमच्या अर्जांमध्ये जोडलं: {what}.",
+        "hinglish": "Aapke applications mein joda: {what}.",
+    },
+    "job_applied_already": {
+        "en": "That one is already on your list: {what}.",
+        "hi": "यह पहले से आपकी सूची में है: {what}।",
+        "mr": "हे आधीच तुमच्या यादीत आहे: {what}.",
+        "hinglish": "Ye pehle se aapki list mein hai: {what}.",
+    },
+    "job_list": {
+        "en": "You've applied for {n}. The latest: {last}.",
+        "hi": "आपने {n} जगह आवेदन किया है। सबसे नए: {last}।",
+        "mr": "तुम्ही {n} ठिकाणी अर्ज केला आहे. सगळ्यात नवे: {last}.",
+        "hinglish": "Aapne {n} jagah apply kiya hai. Sabse naye: {last}.",
+    },
+    "job_list_none": {
+        "en": "Your list of applications is empty. Tell me when you've sent one and I'll add it.",
+        "hi": "आपके आवेदनों की सूची खाली है। जब कोई भेजें तो बताइए, मैं जोड़ दूँगा।",
+        "mr": "तुमच्या अर्जांची यादी रिकामी आहे. एखादा पाठवलात की सांगा, मी जोडतो.",
+        "hinglish": "Aapki applications ki list khaali hai. Jab koi bhejein toh bataiye, main jod doonga.",
+    },
+    "job_no_profile": {
+        "en": "I don't have your details for job applications yet, so I'll fill in only what I know. Add them "
+              "with skipper jobs set.",
+        "hi": "नौकरी के आवेदनों के लिए आपकी जानकारी अभी मेरे पास नहीं है, इसलिए जो पता है वही भरूँगा। skipper "
+              "jobs set से जोड़िए।",
+        "mr": "नोकरीच्या अर्जांसाठी तुमची माहिती अजून माझ्याकडे नाही, म्हणून जे माहीत आहे तेच भरतो. skipper "
+              "jobs set ने जोडा.",
+        "hinglish": "Job applications ke liye aapki details abhi mere paas nahi hain, isliye jo pata hai wahi "
+                    "bharunga. skipper jobs set se jodiye.",
+    },
+    "job_private": {
+        "en": "Private mode is on, so I won't use your saved job details.",
+        "hi": "Private mode चालू है, इसलिए नौकरी के लिए सेव की हुई जानकारी इस्तेमाल नहीं करूँगा।",
+        "mr": "Private mode चालू आहे, म्हणून नोकरीसाठी सेव्ह केलेली माहिती वापरणार नाही.",
+        "hinglish": "Private mode on hai, isliye job ke liye save ki hui details use nahi karunga.",
+    },
     "rest_in_panel": {
         "en": "The rest is in the panel.",
         "hi": "बाकी पैनल में है।",
@@ -520,6 +804,18 @@ PHRASES: dict[str, dict[str, str]] = {
         "hi": "पैसे ख़र्च करने के लिए Yes पर क्लिक कीजिए। \"नहीं\" बोल सकते हैं।",
         "mr": "पैसे खर्च करण्यासाठी Yes वर क्लिक करा. \"नाही\" म्हणू शकता.",
         "hinglish": "Paise kharch karne ke liye Yes pe click kijiye. \"Nahi\" bol sakte hain.",
+    },
+    "click_yes_unsure": {  # ears that can't say how sure they are (Sarvam): a spoken yes never counts
+        "en": "I can't be sure enough of a spoken yes, so click Yes. Saying no works.",
+        "hi": "बोली हुई हाँ पर मैं पूरा भरोसा नहीं कर सकता, इसलिए Yes पर क्लिक कीजिए। \"नहीं\" बोल सकते हैं।",
+        "mr": "बोललेल्या होकारावर मी पूर्ण खात्री ठेवू शकत नाही, म्हणून Yes वर क्लिक करा. \"नाही\" म्हणू शकता.",
+        "hinglish": "Boli hui haan par main poora bharosa nahi kar sakta, isliye Yes pe click kijiye. \"Nahi\" bol sakte hain.",
+    },
+    "type_y_unsure": {
+        "en": "I can't be sure enough of a spoken yes, so type y. Saying no works.",
+        "hi": "बोली हुई हाँ पर मैं पूरा भरोसा नहीं कर सकता, इसलिए y टाइप कीजिए। \"नहीं\" बोल सकते हैं।",
+        "mr": "बोललेल्या होकारावर मी पूर्ण खात्री ठेवू शकत नाही, म्हणून y टाइप करा. \"नाही\" म्हणू शकता.",
+        "hinglish": "Boli hui haan par main poora bharosa nahi kar sakta, isliye y type kijiye. \"Nahi\" bol sakte hain.",
     },
     "type_y_to_pay": {
         "en": "To spend money, type y. Saying no works.",

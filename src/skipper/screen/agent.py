@@ -38,6 +38,7 @@ from ..actions import parse as parse_command
 from ..config import Config, system_name
 from ..checklist import screen_line, site
 from ..fraud import app_name, pin_to_receive, remote_access
+from ..jobs import ANY_FORM_RULES, FORM_RULES, applying
 from ..languages import PHRASES, answer_language, in_language, language_name, phrase, reply_in, title_in_devanagari
 from ..providers.base import ProviderError
 from .capture import ScreenUnavailable, Shot
@@ -80,6 +81,7 @@ from .safety import (
     text_risk,
     trade_label,
     trading,
+    trading_at_work,
     upi,
     upi_label,
     upi_step,
@@ -446,9 +448,11 @@ def outside_rule(who: str) -> str:
 
 def build_prompt(task: str, step: int, history: list[str], shot: Shot, max_steps: int,
                  front: str = "", host: str = "", added: list[str] | None = None, heard: str = "",
-                 menus: str = "") -> str:
+                 menus: str = "", details: str = "") -> str:
     done = "\n".join(f"{i}. {h}" for i, h in enumerate(history[-12:], max(1, len(history) - 11))) or "nothing yet"
     lines = [f"Task: {task}"]
+    if details:  # a job application: your saved details and how to fill it in (jobs.py)
+        lines.append(details)
     if heard:  # what the chat brain already told the user: one opener, not two
         lines.append(f"The user has already heard you say: \"{heard}\" Don't announce the plan again.")
     if added:
@@ -559,6 +563,8 @@ class ScreenAgent:
         self._typed = ""  # the last text he typed in this task: read back before he sends it
         self._read_in = ""  # where he read someone else's words in this task ("Mail", "amazon.in"), if known
         self.outside = ""  # the program that sent this task over the bridge (Claude Code), or "" for yours
+        self.details = ""  # your details for the job application he's filling in (#22), set by the assistant
+        self.known = ""  # what he knows about you, for an ordinary form you asked him to fill in (#15); the assistant
         self.heard = ""  # what you've already heard him say about this request (the opener), set by the assistant
         self.stop_reason = ""  # why he was stopped from outside ("you said stop"), for what he says
         self.stop_quietly = False  # stopped for a new task: say nothing, the new task follows
@@ -672,7 +678,7 @@ class ScreenAgent:
         mode = self.mode = mode or self.mode_for(look)
         self.asked_in = (language or "").split("-")[0].lower()
         self.lang = answer_language(self.cfg.reply_language, self.cfg.language or self.asked_in, task)
-        self._trading = trading(task)
+        self._trading = self._trade_talk(task)
         self._upi = upi(task)
         if mode in ACTING and pin_to_receive(task):  # receiving money never needs a PIN or an approval (#21)
             self.say(phrase("fraud_receive", self.lang))
@@ -776,7 +782,8 @@ class ScreenAgent:
                     continue
                 try:
                     prompt = build_prompt(task, n, history, shot, self.max_steps, front, self.host, added,
-                                          self.heard, self._menus_of(front) if mode in ACTING else "")
+                                          self.heard, self._menus_of(front) if mode in ACTING else "",
+                                          self.details or self.known)
                     obj = self.provider.step(system, prompt, shot.data, shot.mime, STEP_SCHEMA)
                     step = parse_step(obj, shot)
                 except BadStep as e:
@@ -1057,7 +1064,7 @@ class ScreenAgent:
             self.say(phrase("page_says", self.lang, words=words))
             record.append(f"you told the user the screen says \"{words}\" and didn't do it")
         self._step_text = f"{step.say} {step.question}".strip()
-        self._trading = self._trading or trading(self._step_text)
+        self._trading = self._trading or self._trade_talk(self._step_text)
         self._upi = self._upi or upi(self._step_text)
         if step.status == "your_turn":  # something only you can do: a CAPTCHA, a password, a code on your phone
             if step.actions:
@@ -1626,6 +1633,12 @@ class ScreenAgent:
             self.log(f"Full access isn't on for {front}: I'll ask first here")
         self._not_full = "" if here else front
 
+    def _trade_talk(self, text: str) -> bool:
+        """Do these words make it about trading? In a job application "position" and "portfolio" alone don't. Every
+        other sign still counts: a position he'd close, the other words, a broker's app in front, and any button that
+        places a trade."""
+        return trading_at_work(text) if self.details else trading(text)
+
     def _doubt_click(self, label: str, does: str) -> str:
         """A click Full access would make without asking, after he has read words you didn't write: the
         question to ask ("" when it's fine). Removing something you didn't ask to remove asks; otherwise the
@@ -1642,7 +1655,9 @@ class ScreenAgent:
     def _doubt_type(self, text: str) -> str:
         """Typing into a page, mail or chat after reading it: the question to ask ("" when it's fine). Your own
         words are fine; writing when you asked for none asks; with Full access the second brain checks the rest."""
-        if own_words(text, self._task) or text == getattr(self, "_said_yes_to_text", None):
+        # Your details are your words; how to fill a form in isn't
+        yours = (self.details or self.known).replace(FORM_RULES, "").replace(ANY_FORM_RULES, "")
+        if own_words(text, f"{self._task} {yours}") or text == getattr(self, "_said_yes_to_text", None):
             return ""
         shown = " ".join(text.split())
         shown = shown if len(shown) <= 60 else shown[:59] + "…"
@@ -1688,6 +1703,26 @@ class ScreenAgent:
         self._details_ok.add((front.lower(), page))
         self._said_yes_to_text = text  # the typing question after reading needn't ask about it again
         return None
+
+    def _key_submits(self, a: ScreenAction, front: str, enter: bool) -> bool:
+        """In a job application or another form on a web page, may this key send it? Return in a one-line field does, and so does
+        Return or Space on the Submit button. Fine in a longer answer, in a dropdown, and after a file's path (the
+        file window)."""
+        space = a.do == "keys" and a.text.strip().lower() == "space"
+        if not (enter or space) or not browser(front) or not (self.details or self.known or applying(self._task)):
+            return False
+        get = getattr(self.hands, "focused_field", None)
+        try:
+            field = get() if get else None
+        except Exception:
+            field = None
+        role = getattr(field, "role", "")
+        if submit_stop(getattr(field, "title", ""), role):
+            return True
+        if not enter or role in {"AXTextArea", "AXComboBox", "AXPopUpButton", "AXMenuItem"}:
+            return False
+        typed = a.text if a.do == "type" else self._typed
+        return not typed.startswith(("/", "~"))
 
     def _secret_field(self) -> str | None:
         """Why he mustn't type into the field the keys go to now (a password, OTP, PIN or CVV field), or None."""
@@ -1802,6 +1837,10 @@ class ScreenAgent:
                 self._halted, self._halted_kind = "Return", "trade"
                 self.log(f"not doing {a.describe()}: in a trading app Return may place the order")
                 return f"did not {a.describe()}: in a trading app Return may place the order, which the user does"
+            if self._key_submits(a, front, enter):
+                self.log(f"not doing {a.describe()}: in a job application it may submit the form, and you do that")
+                return (f"did not {a.describe()}: here it may submit the application, which the user does. Click an "
+                        "option or the next field instead, and type without Return")
             if chat_app(front) and enter:
                 what = "send the message"  # Return sends in a chat app
             if what and not approved:

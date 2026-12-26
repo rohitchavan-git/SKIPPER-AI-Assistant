@@ -208,7 +208,7 @@ def test_the_one_line_installer():
 
 def test_the_menu_has_the_new_windows():
     ui = (ROOT / "src/skipper/app/ui.py").read_text()
-    for item in ("Brains…", "Welcome…", "Check for Updates…", "What He Did Today…"):
+    for item in ("Brains…", "Welcome…", "Check for Updates…", "Activity…"):
         assert f'"{item}"' in ui
     perm = (ROOT / "src/skipper/app/permission_window.py").read_text()
     assert '"Copy App Path"' in perm and "copyAppPath_" in perm

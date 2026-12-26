@@ -5,6 +5,7 @@ Engines (`--tts`):
                       (macOS `say`, Linux espeak-ng/espeak, Windows SAPI)
   openai[:<voice>]    OpenAI gpt-4o-mini-tts, told to sound like a calm Indian English AI
   elevenlabs[:<id>]   ElevenLabs, any voice id (eleven_flash_v2_5, low latency)
+  sarvam[:<speaker>]  Sarvam bulbul:v3, for Hindi, Marathi and other Indian languages
   screen              no audio: his replies appear as text in a caption on
                       screen (macOS; elsewhere text in the terminal only)
   off                 print only
@@ -17,6 +18,7 @@ plays. `stop()` silences him at once and drops everything queued.
 
 from __future__ import annotations
 
+import base64
 import os
 import platform
 import queue
@@ -252,6 +254,40 @@ class ElevenLabsVoice(_WavEngine):
         return self._clip(pcm_to_wav(r.content, self.RATE))
 
 
+class SarvamVoice(_WavEngine):
+    """Hindi, Marathi and other Indian languages, and Indian English (#19). Each sentence is spoken in the
+    language it is written in; one it doesn't speak goes to the system voice (FallbackVoice)."""
+
+    name = "sarvam"
+
+    def __init__(self, voice: str = "", api_key: str | None = None, reply_language: str = "") -> None:
+        from .sarvam import NO_KEY, VOICE_MODEL
+
+        if not api_key:
+            raise TTSUnavailable(NO_KEY)
+        super().__init__()
+        self.voice = voice.lower() or "shubh"
+        self.key = api_key
+        self.reply_language = reply_language
+        self.model = setting("SARVAM_TTS_MODEL", VOICE_MODEL)
+
+    def describe(self) -> str:
+        return f"Sarvam {self.model} ({self.voice})"
+
+    def prepare(self, text: str) -> Clip:
+        from .sarvam import API, problem, voice_language
+
+        language = voice_language(text, self.reply_language)
+        if not language:
+            raise RuntimeError("Sarvam's voice doesn't speak this language")
+        body = {"text": text, "language_code": language, "model": self.model, "speaker": self.voice,
+                "output_audio_codec": "wav", "enable_preprocessing": True}  # numbers and dates read as words
+        r = self.http.post(f"{API}/text-to-speech", json=body, headers={"api-subscription-key": self.key})
+        if r.status_code != 200:
+            raise RuntimeError(problem(r))
+        return self._clip(base64.b64decode(r.json()["audios"][0]))
+
+
 class NoVoice:
     name = "off"
 
@@ -341,15 +377,18 @@ def create_engine(cfg: Config, on_error: Callable[[str], None] = print) -> Engin
         return ScreenText(name=cfg.name) if sys.platform == "darwin" else TerminalText()
     if vendor == "system":
         return SystemVoice(voice, cfg.rate)
-    if vendor in {"openai", "elevenlabs"}:
-        cls = OpenAIVoice if vendor == "openai" else ElevenLabsVoice
-        primary = cls(voice, cfg.api_key(vendor))
+    if vendor in {"openai", "elevenlabs", "sarvam"}:
+        primary: Engine
+        if vendor == "sarvam":  # its speaker only from --tts sarvam:<speaker>: --voice may name a Mac voice
+            primary = SarvamVoice(arg, cfg.api_key(vendor), cfg.reply_language)
+        else:
+            primary = (OpenAIVoice if vendor == "openai" else ElevenLabsVoice)(voice, cfg.api_key(vendor))
         try:
             fallback: Engine | None = SystemVoice("", cfg.rate)
         except TTSUnavailable:
             fallback = None
         return FallbackVoice(primary, fallback, on_error)  # type: ignore[return-value]
-    raise TTSUnavailable(f"unknown voice engine {vendor!r} (screen, system, openai, elevenlabs or off)")
+    raise TTSUnavailable(f"unknown voice engine {vendor!r} (screen, system, openai, elevenlabs, sarvam or off)")
 
 
 # ---- the speaker ---------------------------------------------------------

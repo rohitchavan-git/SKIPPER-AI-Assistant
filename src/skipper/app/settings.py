@@ -7,11 +7,12 @@ uses the same choices. Saving keeps your other lines and comments as they are.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from ..languages import LANGUAGE_NAMES
 from ..config import OLD_PREFIX, PREFIX
+from ..modes import BUILT_IN, Modes
 from ..screen.hands import KEYCODES, parse_keys
 
 HEADER = "# SKIPPER settings (skipper reads these on start)"
@@ -70,7 +71,26 @@ def _reply_languages() -> tuple[tuple[str, str], ...]:
 
 REPLY_LANGUAGE = Setting("reply_language", "Reply language", _reply_languages(),
                          "He understands whatever you speak; this is the language he answers in.")
-REPLIES = Setting("tts", "Replies", (("On screen", "screen"), ("Spoken aloud", "system")))
+REPLIES = Setting("tts", "Replies", (("On screen", "screen"), ("Spoken aloud", "system"),
+                                     ("Spoken aloud by Sarvam, for Hindi and Marathi", "sarvam")),
+                  "Sarvam's voice needs your Sarvam key, and what he says goes to Sarvam.")
+EARS = Setting("stt", "Your voice is understood", (("On this Mac", "auto"), ("By Sarvam, for Hindi and Marathi", "sarvam")),
+               "On this Mac: your voice never leaves it. Sarvam: your recordings go to Sarvam, on your own key "
+               "(in Terminal: skipper key set sarvam).")
+
+
+def shown_choice(setting: Setting, value: str) -> str | None:
+    """The choice to show for a value saved in .env or given in Terminal; None when none of them is true."""
+    if value in {v for _, v in setting.choices}:
+        return value
+    vendor = (value or "").split(":")[0]
+    if setting.field == "tts":
+        return vendor if vendor == "sarvam" else "system" if vendor in {"system", "openai", "elevenlabs"} else "screen"
+    if setting.field == "stt":  # never "On this Mac" for ears that send your voice elsewhere
+        return vendor if vendor == "sarvam" else "auto" if vendor in {"mlx", "local", "whisper", "whisper-local"} else None
+    return None
+
+
 SPEED = Setting("speed", "Model speed", (("Default", "default"), ("Fastest", "fastest")),
                 "Fastest thinks less before it answers.")
 MOUSE = Setting("mouse_speed", "Mouse speed", (("Fast", "fast"), ("Slower, so you can follow", "slow")))
@@ -99,9 +119,22 @@ CHECKER = Setting("checker", "Second check", (("On", "on"), ("Off", "off")),
                   "request checks each step he'd take without asking. If it isn't sure, he asks you.")
 TONE = Setting("tone", "Tone", (("Default", "default"), ("Warm", "warm"), ("Brief", "brief"), ("Formal", "formal")),
                "How he sounds, with either brain. He's honest in every tone.")
+MODE = Setting("mode", "Mode", (("None", ""), *((name, name) for name in BUILT_IN)),
+               "What you're busy with, so he answers for it. \u201cStudy mode\u201d and \u201cnormal mode\u201d work too. "
+               "Your own modes: in Terminal, skipper modes.")
+
+
+def with_your_modes(setting: Setting, home: Path) -> Setting:
+    """Settings > Mode, with the modes you made."""
+    if setting.field != "mode":
+        return setting
+    own = tuple((n, n) for n in Modes(home).own() if n not in BUILT_IN)
+    return replace(setting, choices=setting.choices + own)
+
+
 PRIVATE = Setting("private", "Private mode", (("Off", "off"), ("On", "on")),
                   "On: he remembers nothing new, and what he already remembers isn't sent to the brain. Undo and "
-                  "What He Did Today still work: they never leave your Mac.")
+                  "Activity still work, without what you asked: they never leave your Mac.")
 TEXT_SIZE = Setting("text_size", "Text size", (("Normal", "normal"), ("Large", "large"), ("Larger", "larger")),
                     "How big what he says in the panel is.")
 NARRATE = Setting("narrate", "Narration", (("Steps that matter", "key"), ("Every step", "every")),
@@ -202,5 +235,5 @@ SHORTCUTS = ("ctrl+space", "alt+space", "ctrl+alt+space", "cmd+shift+space", "ct
 SHORTCUT = Setting("shortcut", "Open SKIPPER", tuple((shortcut_label(c), c) for c in SHORTCUTS),
                    "If ⌃Space switches your keyboard language, pick another shortcut.")
 
-SETTINGS = (SHORTCUT, BRAIN, CONTROL, CHECKER, LANGUAGE, REPLY_LANGUAGE, REPLIES, SPOKEN, SPEED, MOUSE, TAKEOVER, POINTER,
-            EARLY, PAUSES, KEEP, LISTEN, SOUNDS, NARRATE, SUGGEST, TONE, TEXT_SIZE, PRIVATE, BRIDGE)
+SETTINGS = (SHORTCUT, BRAIN, CONTROL, CHECKER, LANGUAGE, REPLY_LANGUAGE, EARS, REPLIES, SPOKEN, SPEED, MOUSE, TAKEOVER, POINTER,
+            EARLY, PAUSES, KEEP, LISTEN, SOUNDS, NARRATE, SUGGEST, TONE, MODE, TEXT_SIZE, PRIVATE, BRIDGE)

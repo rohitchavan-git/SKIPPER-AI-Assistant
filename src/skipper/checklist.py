@@ -72,8 +72,15 @@ def action_line(verb: str, arg: str = "") -> str:
         "event": f"Added to your calendar: \u201c{short(arg.rsplit('|', 1)[-1].strip())}\u201d",
         "agenda": "Read out today's events and reminders",
         "recap": "Said what he did today",
+        "history": "Looked in the journal of what he did",
         "rename": (lambda old, _, new: f"Renamed {short(old.rstrip('/').rsplit('/', 1)[-1])} to {short(new)}")(
             *arg.partition("|")),
+        "renames": f"Renamed the files in {short(arg.partition('|')[0].rstrip('/').rsplit('/', 1)[-1])}",
+        "shortcut": f"Ran your shortcut \u201c{short(arg)}\u201d",
+        # the field, not its value: this line is shown in the panel and in Activity
+        "jobprofile": f"Kept a detail for job applications: {arg.partition('|')[0].replace('_', ' ')}",
+        "applied": f"Added to your job applications: {short(arg.replace('|', ', '))}",
+        "prepare": f"Preparing in the background: {short(arg)}",
         "routine": f"Added a routine: {short(arg)}",
         "draft": "Wrote a mail for you to send" + (f" to {arg.split('|', 1)[0].strip()}"
                                                    if arg.split('|', 1)[0].strip() else ""),

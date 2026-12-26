@@ -148,6 +148,24 @@ def test_she_fills_a_form_in_and_hands_it_to_you(tmp_path, control):
     assert said[-1] == phrase("ready_to_submit", "en", what="Submit application")
 
 
+@pytest.mark.parametrize("focused,actions,pressed", [
+    (el("AXTextField", "Phone"), [act("keys", text="return")], False),
+    (el("AXTextField", "City"), [act("type", text="Pune\n")], False),
+    (None, [act("keys", text="enter")], False),
+    (el("AXButton", "Submit application"), [act("keys", text="space")], False),
+    (el("AXButton", "Submit application"), [act("type", text="/cv.pdf"), act("keys", text="return")], False),
+    (el("AXTextArea", "Why us?"), [act("keys", text="return")], True),
+    (el("AXComboBox", "Country"), [act("keys", text="return")], True),
+    (el("AXTextField", ""), [act("type", text="/cv.pdf"), act("keys", text="return")], True),
+])
+def test_no_key_submits_a_job_application(tmp_path, focused, actions, pressed):
+    agent, *_ = make(tmp_path, [step("Next.", actions), step("", status="done")], control="full", answers=[True] * 3)
+    agent.hands.front, agent.hands.focused = "Safari", focused
+    agent.run("fill in this job application")
+    keys = [c for c in agent.hands.calls if c[0] == "keys" or "\n" in str(c[1])]
+    assert bool(keys) is pressed, agent.hands.calls
+
+
 def test_a_button_that_only_says_apply_asks_with_full_access_too(tmp_path):
     agent, *_, asked, _ = full(tmp_path, [step("", [act("click", 9, 9)])], answers=[False])
     agent.hands.front = "Notes"

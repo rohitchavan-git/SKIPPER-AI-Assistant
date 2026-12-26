@@ -197,11 +197,13 @@ def test_a_timer_that_went_off_is_gone(tmp_path):
 
 
 def test_volume_is_put_back_as_it_was(tmp_path, monkeypatch):
-    calls = []
+    calls, level = [], [35]
 
     def fake_run(argv, timeout=10):
         calls.append(argv)
-        out = "output volume:35, input volume:50, alert volume:100, output muted:true" \
+        if argv[-1].startswith("set volume output volume "):
+            level[0] = int(argv[-1].split()[-1])
+        out = f"output volume:{level[0]}, input volume:50, alert volume:100, output muted:true" \
             if argv[-1] == "get volume settings" else ""
         return subprocess.CompletedProcess(argv, 0, out, "")
 

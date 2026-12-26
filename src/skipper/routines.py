@@ -184,6 +184,10 @@ class Routines:
         self._update(rid, last=now.strftime("%Y-%m-%d"), skipped=skipped, paused=skipped >= PAUSE_AFTER)
         return skipped >= PAUSE_AFTER
 
+    def pause(self, key: str) -> Routine | None:
+        r = self.find(key)
+        return self._update(r.id, paused=True) if r is not None else None
+
     def resume(self, key: str) -> Routine | None:
         r = self.find(key)
         return self._update(r.id, paused=False, skipped=0) if r is not None else None

@@ -157,8 +157,17 @@ Other ears, if you prefer:
 ```bash
 skipper --stt openai           # OpenAI transcription (needs OPENAI_API_KEY)
 skipper --stt groq             # Groq's Whisper, very fast (needs GROQ_API_KEY)
+skipper --stt sarvam           # Sarvam, for Hindi, Marathi and other Indian languages (needs SARVAM_API_KEY)
 skipper --stt local:small      # faster-whisper, for Intel Macs, Linux and Windows: install the local-stt extra
 ```
+
+**Sarvam, for Hindi and Marathi.** [Sarvam](https://docs.sarvam.ai) makes speech models for Indian languages. Get a key at dashboard.sarvam.ai, run `skipper key set sarvam`, then pick it in **Settings > Your voice is understood**. Hindi and Marathi arrive in Devanagari with English words in English letters ("Safari खोलो"); with Language on Hinglish, in Roman letters. Things to know:
+
+- Your recordings go to Sarvam and it charges by the minute ([prices](https://docs.sarvam.ai/api/getting-started/pricing)). The default stays Whisper on your Mac.
+- Sarvam keeps what it receives until you set a period: choose "No retention" in its Settings > Workspace > Data policy ([its page on this](https://docs.sarvam.ai/api/platform/data-retention)).
+- He doesn't open the app while you're still talking, since each reading costs money; he starts when you finish.
+- Sarvam doesn't say how sure it is of a word, so a spoken "yes" to his questions doesn't count, and he tells you to click Yes. A spoken "no" and "stop" work.
+- It knows English and Indian languages only. If it can't be reached he says so; switch back to On this Mac to carry on without it.
 
 ## The panel: SKIPPER.app
 
@@ -185,7 +194,7 @@ A floating bar appears near the bottom of the screen, and his icon in the menu b
 - **Brains** (menu bar icon > Brains…, Q8): ChatGPT (through Codex) and Claude (through Claude Code), each with whether it's installed and signed in and one button for the next step. Install runs the vendor's own command in Terminal, where you watch it. Signing in to ChatGPT shows the web address and one-time code Codex prints, and opens the page; Claude's sign-in is Anthropic's own `claude auth login`, in Terminal. Use this brain switches to it. SKIPPER never reads or keeps a sign-in: each tool keeps its own. `skipper brains` shows the same in a terminal.
 - **Memory** (menu bar icon > Memory…, #12): every fact he remembers, with who asked and when, each with a Delete button, and Forget Everything (a copy is kept as a .bak on your Mac). Settings > Private mode stops him remembering anything new and keeps what he knows out of the brain. An Aadhaar number is kept only masked, XXXX XXXX 1234 (#23); card numbers, PANs, passwords and codes aren't kept at all. "Review what you remember" gets a numbered list, and he forgets the ones you name. When you say you'll do something later ("I'll call the bank tomorrow"), he offers once to remind you.
 - **Check for Updates** (menu bar icon, Q10): upgrades him with `uv tool upgrade` in the background, says what changed (from the CHANGES.md he ships with), and offers a restart; SKIPPER.app keeps its launcher, so macOS keeps your permissions. `skipper update` does the same in a terminal.
-- **What He Did Today** (menu bar icon > What He Did Today…): today's steps, with Undo where he can (#7).
+- **Activity** (menu bar icon > Activity…, or “show me your activity”, #11): what he's doing now, with Stop; what's coming up (timers, routines, a request waiting behind this one), with Cancel, Pause or Resume; and today's finished tasks, each with how it ended and its steps, with Undo where he can (#7). It keeps itself up to date while it's open. `skipper activity` prints the finished tasks and routines in a terminal; timers and the task running now are only in the app.
 - **Settings** (menu bar icon > Settings…): the shortcut (⌃Space, ⌥Space, ⌃⌥Space, ⇧⌘Space or ⌃⌥F), how he uses your Mac (Full access, ask first, point only, off), which apps Full access covers, the second check, the language you speak, the language he replies in, replies on screen or spoken, model speed (Default or Fastest), mouse speed, what happens when you take over, whether your pointer moves, starting while you talk, keeping the keyboard in SKIPPER, your wake word, custom instructions, and resetting his memory. They are saved in `~/.skipper/.env`, so `skipper` in a terminal uses them too.
 
 If ⌃Space switches your keyboard language (macOS uses it for input sources when you have more than one), pick another shortcut in Settings, or turn that one off in System Settings > Keyboard > Keyboard Shortcuts > Input Sources.
@@ -266,6 +275,22 @@ through every usual rule and question.
 - Never for this turns that kind off (reminders, files, notes…), and three Not nows in a row rest it for a week.
   A card nobody answers goes after 45 seconds and counts as neither. `skipper suggestions` shows what's off;
   `skipper suggestions reset` brings it all back.
+
+### Work in the background
+
+"Get a summary of the PDFs in Downloads ready", "background mein taiyar karo": he prepares it while you go on working,
+and a card says when it's ready (Show or Not now). Show opens the text in a window of its own; "show me what you
+prepared" and Activity do too, and `skipper prepared` prints it. It stays for three days in `~/.skipper/prepared.json`.
+
+- **He only reads for it.** There's no screen, mouse, keyboard or command in this kind of work: it can't send, change or
+  delete anything.
+- The brain first sees only your request and names what to read: up to five of your files, folders (names only), notes,
+  the agenda or today's journal. SKIPPER reads those on the Mac, and only then does the brain write the text. So what a
+  file says can't make him read another one.
+- Never read: anything outside your home folder, hidden files, Library, and files that look like keys or password
+  lists. Lines with card, Aadhaar, PAN or bank numbers or codes are left out.
+- A routine does it too when its request starts with `prepare:` ("every weekday at 8, prepare: my agenda and notes for
+  today"): no panel, only the card.
 
 ### How he looks: Skydive's
 
@@ -423,6 +448,7 @@ Things he understands without a model: *what time is it, what's the date, open S
 | `system` | The computer's own voice. On macOS he uses **Rishi** (Indian English) if installed, else Daniel | nothing |
 | `openai[:voice]` | `gpt-4o-mini-tts` (voice ash), instructed to sound like a calm, witty Indian English AI | `OPENAI_API_KEY` |
 | `elevenlabs[:voice_id]` | Any ElevenLabs voice, including a custom one you make | `ELEVENLABS_API_KEY` |
+| `sarvam[:speaker]` | Sarvam's `bulbul:v3` (speaker shubh): Hindi, Marathi, eight other Indian languages and Indian English, each sentence in the language it's written in. Also in Settings > Replies | `SARVAM_API_KEY` |
 | `off` | Text in the terminal only | |
 
 His replies are always printed in the terminal too.
@@ -435,6 +461,50 @@ skipper --tts openai:ash chat          # OpenAI voice
 ```
 
 To hear him by default, put `SKIPPER_TTS=system` in `~/.skipper/.env`. If a cloud voice fails (network, quota), he keeps talking in the system voice. If Rishi is missing on macOS: System Settings > Accessibility > Spoken Content > System voice > Manage Voices > English (India).
+
+## Modes, About you and your writing style
+
+- **Modes** (#24): "study mode", "job hunt mode", "game dev mode" ("padhai mode chalu karo", "अभ्यास मोड चालू करा"), or
+  Settings > Mode. A mode tells the brain what you're busy with, so he answers for it; it changes no permission.
+  "Normal mode" turns it off. Make your own: `skipper modes set "Exam prep" "Quiz me, one question at a time."`
+- **About you** (Settings > About you, or `skipper about "..."`): who you are and what you do. It goes with each request,
+  except in Private mode.
+- **Your writing style:** select a few paragraphs you wrote and say "learn my writing style from this", or run
+  `skipper style learn letter.docx mails.txt`. What you wrote goes to the brain once; only a description is kept
+  ("short sentences, starts with Hi team"), without quotes, long numbers or addresses. He uses it for mails, messages and
+  cover letters he writes for you. `skipper style share` saves a copy to give away and `skipper style use FILE` takes
+  someone else's. A line in it that tells him to do something is dropped.
+- **Memory per project** (#12): "remember for Skipper that the release is on Friday". That fact goes to the brain only
+  when you name the project, or when a mode with its name is on; otherwise only the project's name does.
+
+## Job applications
+
+He fills in the form; you check it and press Submit (#22). Save your details once, in Terminal or by telling him:
+
+```bash
+skipper jobs set notice "60 days"
+skipper jobs set ctc_now "28 LPA"
+skipper jobs set resume ~/Documents/Resume.pdf   # the file he attaches
+skipper jobs resume ~/Documents/Resume.pdf       # its text, for tailored ones (.pdf, .docx, .txt or .md)
+skipper jobs biodata                             # a biodata, as a Word file
+skipper jobs                                     # what's saved, and the fields still empty
+```
+
+- **Filling in a form:** open the application, then say "fill in this job application" (Live or Full access). He attaches your résumé, fills in what he knows and tells you which fields are left. He never guesses an answer, and leaves gender, caste, disability, date of birth, ID numbers and "I certify" boxes to you. Signing in, making an account and CAPTCHAs are yours too. He knows how Workday, Greenhouse and Lever forms usually go.
+- **A résumé for one job:** select the job description on the page and say "tailor my résumé to this job". He writes a résumé and a cover letter as Word files in `Documents/SKIPPER Jobs`, a folder for each job. He is told to use only what your résumé says. SKIPPER's code then compares the two and lists the numbers, and the skills from the posting, that aren't in yours. It can't catch every stretched sentence, so read them before you send them.
+- **A PDF résumé** is read with macOS's own PDF reader, on your Mac. A PDF has no real headings or bullets, so he works them out: check `~/.skipper/jobs/resume.md` after reading one in, above all if your résumé has two columns. A scanned one has no text to read, and one locked with a password isn't opened.
+- **A biodata:** say "make my biodata" ("mera biodata banao", "माझा बायोडेटा बनव"). It's a Word file in `Documents/SKIPPER Jobs` with your personal details in a table, education, work, skills and certifications word for word from your résumé, and a declaration to sign. The brain isn't asked. He tells you what's missing; there's no photo, caste or religion in it. Save what only a biodata needs with `skipper jobs set`: `father`, `dob` (day first), `gender`, `marital`, `nationality`, `languages`, `address`. A marriage biodata is a different thing, so that request goes to the brain as usual.
+- **One at a time:** "apply to all the Java jobs" is refused, because LinkedIn and Naukri ban accounts for it.
+- **Where you've applied:** tell him once you've sent one, and ask "where have I applied?". Or `skipper jobs applied`. The list isn't sent to the brain.
+- **What leaves your Mac:** everything is kept in `~/.skipper/jobs`. Your details go to the brain only for a job application you asked for, never for a task Claude Code sent, and never in Private mode. Your résumé goes only when you ask for a tailored one. What only a biodata needs is kept in its own file, which is never sent and never used to fill in a form; if you tell him one of those details by voice or in the panel, those words go to the brain like any request, so use Terminal for them.
+
+**The list keeps itself.** When he has filled in a form for a company you named, it goes on your list as filled in, not as
+sent. Once you've pressed Submit, say "I sent it" ("bhej diya", "मैंने भेज दिया", "मी पाठवला") and it counts as applied.
+"I sent the application to Acme" works for ones you did yourself. Undo takes either back.
+
+**Other forms.** "Fill in this form with my details" works on ordinary forms too (#15), with your name, email, phone, city,
+About you and what he remembers. The same rules hold: nothing made up, no passwords or ID numbers, no consent boxes, and
+never Submit.
 
 ## Commands he can run
 
@@ -454,7 +524,7 @@ On it, Boss. Pulling that up.
 | `timer <duration> <label>` | Chimes and tells you when it is done (while SKIPPER is running) |
 | `battery` | Tells you the battery level |
 | `note <text>` | Appends to `~/.skipper/notes.md` |
-| `remember <fact>` / `forget <words>` | Long-term memory in `~/.skipper/memory.json`, each fact with who asked and when. Card, Aadhaar and PAN numbers, passwords and codes are never kept; Private mode keeps nothing new (#12). Menu bar icon > Memory… shows every fact with a Delete button; `skipper memory export` gives it all as JSON |
+| `remember <fact>` / `forget <words>` | Long-term memory in `~/.skipper/memory.json`, each fact with who asked and when. Card, Aadhaar and PAN numbers, passwords and codes are never kept; Private mode keeps nothing new (#12). `remember for <project> \| <fact>` keeps it for that project only. Menu bar icon > Memory… shows every fact with a Delete button; `skipper memory export` gives it all as JSON |
 | `reminder <YYYY-MM-DD HH:MM> \| <what>` | Adds it to Reminders, with or without a time ("remind me to call the bank tomorrow at 9"); undo deletes it (#15) |
 | `event <YYYY-MM-DD HH:MM> <minutes> \| <title>` | Adds it to your first calendar you can write to; undo deletes it (#15) |
 | `agenda [tomorrow]` | Reads out today's events (all your calendars) and the reminders due, or tomorrow's: "what's on today?", "kal kya hai?", and the heart of a morning brief (#17). Read only |
@@ -462,10 +532,16 @@ On it, Boss. Pulling that up.
 | `routine <HH:MM> <days> [ask] \| <request>` | A request he runs on his own at that time: "every weekday at 8, brief me", "har roz raat 10 baje kal ka plan batao" (#25). `ask` makes him ask first, in the pill, with Run and Not now; three Not nows in a row pause it. Missed by more than half an hour (the Mac was asleep), it waits for the next day. Or on an app opening: "when Zoom opens, turn on Do Not Disturb" (`routine when Zoom opens \| …`), at most once a day. Or when a file lands in a folder of yours: "when a file lands in Downloads, move PDFs into Documents/PDFs" (`routine when a file lands in Downloads \| …`); the new files' names go to the brain as data, never as instructions, and what the routine itself renames there doesn't start it again. They run while SKIPPER.app is open; `skipper routines` lists, adds, removes and resumes them. Undo removes one |
 | `suggest <kind> \| <request>` | One next step, at the end of a reply: never run then, but offered on a card once the whole task is over (see [A next step, when a task ends](#a-next-step-when-a-task-ends), #16) |
 | `draft <address> \| <subject> \| <body>` | Writes a mail and opens it in Mail for you to read and send. He never sends mail; a copy goes in `~/.skipper/drafts.md` (#15) |
+| `jobprofile <field> \| <value>` | Keeps one of your details for job applications (see [Job applications](#job-applications), #22). Undo puts the old one back |
+| `applied <company> \| <role>` | Adds a job to the list of where you've applied, never twice. Undo takes it off (#22) |
 | `calc <sum>` | Works it out exactly and says it with the working, in your reply language: a sum such as `(10*3200 + 5*2900)/15` or `18% of 1250` (numbers may be written 3,200, ३२००, ₹1.5 lakh or 2 crore), or `avg 10@3200 5@2900` (average price after buying more), `change 3200 2900`, `pnl 10@3200 2950`, `emi 500000 9.5 60`, `gst 1000 18`, `split 2400 4`. Amounts use Indian grouping (₹6,30,055.84). Nothing is run as code |
 | `brightness <0-100\|up\|down>` | Display brightness, without the model: "brightness 60", "screen brighter", "चमक कम करो", "brightness kam karo" (undo puts it back) |
 | `focus <on\|off>` | Do Not Disturb through your own Focus shortcut (a Shortcuts shortcut named like "Do Not Disturb On" / "DND off"); without one he does it on screen, in Control Centre |
 | `screenshot <screen\|window\|selection>` | Saves a screenshot where macOS saves yours (Desktop unless you changed it), named like macOS's own; "selection" lets you drag the part. Undo moves it to the Trash |
+| `renames <folder> \| <the rule>` | Many files at once: "rename my screenshots by date". The brain gets the folder's file names and dates, never what's in them, and suggests names; you see every old and new name and say yes or no. Endings stay, nothing goes over another file, and one "undo that" puts them all back (#15) |
+| `prepare <request>` | Prepares it in the background, only reading (#16): see [Work in the background](#work-in-the-background) |
+| `history <day or words>` | What you asked him before: "what did you do last week?", "when did you last rename my invoices?", from the journal on your Mac (#12) |
+| `shortcut <name>` | Runs one of your own Shortcuts, by its name. He can't see what it does, so he asks each time, and only the Yes button answers (#4) |
 | `rename <full path> \| <new name>` | Renames a file in its folder, keeping its extension, never over another file and never one of your main folders or system files. Undo puts the old name back (#15) |
 | `trash <full path>` / `putback <name>` | Moves a file to the Trash on his own list, never deleting it; `putback` brings it back to where it was (#7) |
 | `paste <text>` | Puts text where your cursor is in the app you're using, replacing what you selected, in one ⌘V; your clipboard is put back as it was (#4) |
@@ -502,8 +578,12 @@ He keeps a journal of every step he takes, in `~/.skipper/journal.jsonl`. It nev
   the copy back keeps the version it replaces too. Copies are kept for 30 days, 1 GB at most.
 - **A draft before a Send (#7).** What he typed in the task goes into `~/.skipper/drafts.md` before the question
   about Send (or a send key), so a send you stop isn't lost: `I kept what I wrote in your drafts.`
-- **In the panel:** menu bar icon > What He Did Today… lists today's steps, newest first, with a button on each
-  one he can take back (Undo, Put back, Put the copy back) and "Taken back" on the ones he has.
+- **In the panel:** menu bar icon > Activity… lists today's tasks, newest first, with their steps, a button on each
+  step he can take back (Undo, Put back, Put the copy back) and "Taken back" on the ones he has.
+- **What you asked is kept with its steps (#11),** in the same file on your Mac, only for requests he did something
+  for. In Private mode it says "A request in Private mode" instead, and a request with a card or ID number, a
+  password or a code in it isn't kept in words either. The steps themselves are always written down, in Private
+  mode too, so that Undo works: “Saved a note: …” has the note's words. Only your Mac account can read the file.
 - **Opening an app or a web page is recorded but not taken back.** He says so, and doesn't close apps for
   you, since they may hold unsaved work.
 - **Steps a Claude Code task asked for** are marked "for Claude Code".
@@ -547,6 +627,7 @@ src/skipper/
   reply.py        streaming text -> sentences to say + command lines to run
   instant.py      answers that need no model
   actions.py      the command gate
+  jobs.py         job applications: your details, tailored résumés, where you've applied
   persona.py      the system prompt (short, plain replies)
   memory.py       remembered facts, notes, your instructions
   listen.py       hands-free loop: wake word, follow-ups, push to talk, barge-in
@@ -590,6 +671,7 @@ Flags win over `SKIPPER_*` environment variables, which win over a `.env` file (
 | | `SKIPPER_SPOKEN_REPLIES` | `short` (with a voice, he reads out the start of a long reply and the panel shows the rest) or `all` (#14) |
 | | `SKIPPER_TEXT_SIZE` | `normal`, `large` or `larger`: what he says in the panel (Q16) |
 | | `SKIPPER_SUGGEST` | `some` (a next step when a task ends: at most one every 20 minutes and four a day), `often`, or `off` (#16) |
+| | `SKIPPER_MODE` | empty, `Job hunt`, `Study`, `Game dev`, or a mode of your own: what you're busy with (#24) |
 | | `SKIPPER_TONE` | `default`, `warm`, `brief` or `formal`: how he sounds, with either brain; the honesty rule is the same in every tone (#24) |
 | | `SKIPPER_PRIVATE` | `off`, or `on`: Private mode, where he remembers nothing new and your remembered facts aren't sent to the brain (#12) |
 | | `SKIPPER_SOUNDS` | `on` (four short sounds: listening, heard you, needs you, done) or `off` |
@@ -621,13 +703,18 @@ On the screen, he copies and pastes too: `copy` reads what's selected (his histo
 
 ## What leaves your computer
 
-- **To ChatGPT or Claude (whichever brain you chose):** what you said, the recent conversation, remembered facts (not in Private mode), your instructions, and the date and time. With "this" in a request started in the panel, the name of the control your pointer was on (Q17). Nothing leaves with `--demo` or a local model.
+- **To ChatGPT or Claude (whichever brain you chose):** what you said, the recent conversation, remembered facts (not in Private mode), your instructions, About you, the mode that's on, the description of your writing style, and the date and time. (About you and the style aren't sent in Private mode.) With "this" in a request started in the panel, the name of the control your pointer was on (Q17). Nothing leaves with `--demo` or a local model.
 - **Never in a screenshot (#18):** password fields, and card, Aadhaar, PAN and bank numbers and one-time codes that Accessibility can read in the front window, are painted over before the screenshot leaves the Mac. A number inside a picture can't be read this way, so it isn't caught.
 - **Screenshots:** only during `skipper do` and `skipper look` (or when you ask him to do something on screen), only after you allowed it once, and only to the brain you chose. When he may click (ask first or Full access), the names of the front app's menu commands go with them; the items of menus that name what you visited or have open (History, Bookmarks, Window and the like) don't. The list of your installed apps never leaves the Mac.
-- **To speech-to-text:** nothing with the default on an Apple silicon Mac, or with `--stt local`: your voice is understood on the Mac. With `--stt openai` or `groq`, your recorded utterances. The microphone is muted while he thinks (and while he talks, with a voice), unless you use `--barge-in`.
-- **To a cloud voice:** the sentences he speaks, only with `--tts openai` or `elevenlabs`.
+- **To speech-to-text:** nothing with the default on an Apple silicon Mac, or with `--stt local`: your voice is understood on the Mac. With `--stt sarvam`, `openai` or `groq`, your recorded utterances: with hands-free listening that is everything said near the microphone, and what he hears while he works on screen. The microphone is muted while he thinks (and while he talks, with a voice), unless you use `--barge-in`.
+- **To a cloud voice:** the sentences he speaks, only with `--tts openai`, `elevenlabs` or `sarvam`.
 - **To Claude Code, with the bridge on:** what he says and does during the tasks it sends, and his
   answers about your screen. Claude Code sends those to Anthropic as part of its own conversation.
+- **Work in the background (#16):** your request, and the text of the files, notes and agenda he reads for it, to the brain
+  you chose. **Many renames (#15):** the names and dates of the files in that folder. **Your writing style (#24):** the text
+  you give him to learn from, once.
+- **An ordinary form you ask him to fill in (#15):** your name, email, phone and city from `skipper jobs`, About you and what
+  he remembers, to the brain. Never what you earn, and nothing in Private mode.
 - **The text you've selected (#4):** only when your request is about it ("translate this"), to the brain you chose, with your request.
 - **To the second check (#8), with Full access:** your request and a one-line description of the step (the
   button's label, or the text he'd type), to the same brain. No screenshot, nothing from the page.
@@ -677,6 +764,11 @@ It uses your real apps and your brain's plan, and takes over the mouse and keybo
 - **The defences against hidden instructions (#8) are matched by words, and untried on the real screen.** What you asked for is read from words like reply, send, buy, delete and their Hindi and Marathi forms, so a request that implies writing without saying so ("tell Priya I'm late" and "Priya ko bata do" work; "Priya should hear I'm late" doesn't) gets a question before he types. Quoting depends on the brain noticing the instruction; the second check depends on the brain answering, and costs one more call per step after reading, with Full access only. A bank page is known by its window title, so a bank site whose title says neither banking nor sign-in is looked at. Fast path (#5): Do Not Disturb needs a Focus shortcut of your own, or he does it on screen; brightness works on the built-in display and Apple displays.
 - **Routines (#25) run only while SKIPPER.app is open**, checked twice a minute. The agenda reads your calendars through AppleScript, which doesn't list repeating events, so a weekly meeting may be missing. Scam detection (#21) is words and rules: a new script, or one in a picture, may get past it, and the brains' own judgment is the second line.
 - **Reminders, Calendar and Mail (#15) are tested with a stand-in for AppleScript.** macOS asks once whether SKIPPER may use each app; until you allow it, he says where to. Events go to your first calendar you can write to. The privacy filter (#18) only sees what Accessibility can read, in the front window, and walks at most 800 elements per look.
+- **New and only tested with stand-ins:** work in the background, modes, your writing style, memory per project, many renames,
+  ordinary forms and your Shortcuts. No real brain has written a prepared text or a style yet, and the new windows (About
+  you, the prepared text) haven't been opened on a Mac. What he prepares can't use the web. A company's name for the list of
+  applications is read from your own words, so "apply for this job" gets a question instead.
+- **Job applications are untried on a real form** (#22), and so are the patient voice (#14) and the suggestion card (#16): they were tested with stand-ins only.
 - **The pill, the ring before each click, drawings, sounds and "this one" (Q12–Q18) are untried on a real screen.** The decisions behind them are tested; how they look and feel isn't. Notifications come from the pill, not Notification Center, which would need another framework. "No, the red one" with numbered badges, and circling a region with a key held, are still to do. Q19 (the Codex app-server) waits for a measurement of the speed-up, and Q20 (the window picker) needs Apple's ScreenCaptureKit framework, which SKIPPER doesn't install yet.
 - **Setup (Q8–Q10) is untried on a fresh Mac.** The Brains, Welcome and update windows are drawn from tested logic (stand-ins for Codex, Claude Code and uv), but nobody has clicked through them yet. `install.sh` points at `main`, so it works once this branch is merged. ChatGPT's sign-in depends on Codex printing its address and code the way it does today.
 - **Copy, paste, the selection and the switches (#4) are tested with stand-ins.** Not every app reports its selection to Accessibility (some Electron apps and terminals don't). Restoring your clipboard puts back what was on it, but a clipboard manager may still have seen his text (it's marked as passing, which most of them skip). Dark mode needs the System Events permission once; Wi-Fi off means he can only do the basics until it's back.

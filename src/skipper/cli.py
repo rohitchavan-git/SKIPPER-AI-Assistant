@@ -8,10 +8,16 @@
   skipper do "task"             he does it on screen (with --control live or full; guide mode points)
   skipper look ["question"]     he looks at the screen and answers
   skipper instructions ["..."]  show or set your standing instructions (--clear to remove)
+  skipper about ["..."]         show or set who you are, so his answers fit (--clear to remove)
+  skipper modes [set|remove]    Job hunt, Study, Game dev, or your own (#24)
+  skipper style [learn|use|share|clear]   your way of writing, for what he writes for you (#24)
   skipper memory [reset|export] show what he remembers (and who asked), forget it all, or export it
   skipper routines [add|remove|resume]   requests he runs on his own at a time you choose (#25)
+  skipper jobs [set|resume|biodata|tailor|applied]   your details, résumé and list for job applications (#22)
   skipper suggestions [reset]   next steps he offers when a task ends: what you've turned off, or bring it back
   skipper key [set|remove] <vendor>      keep an API key in your login Keychain, not a file (#18)
+  skipper prepared              what he prepared in the background, only reading (#16)
+  skipper activity              what's coming up, and today's tasks with their steps (#11)
   skipper journal [--days N]    what he did today, step by step (--clear starts a new journal)
   skipper undo [N]              take back his last step, or step N of the journal
   skipper say "text"            hear his voice
@@ -44,11 +50,11 @@ def _options() -> argparse.ArgumentParser:
     g.add_argument("--demo", action="store_true", help="scripted replies: no key, no network")
     g.add_argument("--effort", choices=["low", "medium", "high"], help="Claude thinking effort (default low)")
     g.add_argument("--tts", help="how he replies: screen (text on screen, the default) | system | "
-                   "openai[:voice] | elevenlabs[:voice id] (spoken) | off (terminal only)")
+                   "openai[:voice] | elevenlabs[:voice id] | sarvam[:speaker] (spoken) | off (terminal only)")
     g.add_argument("--voice", help="voice name (macOS: Rishi, Daniel, Aman, Samantha...; OpenAI: ash, onyx, coral...)")
     g.add_argument("--rate", type=int, help="speaking rate in words per minute (system voice)")
     g.add_argument("--stt", help="speech to text: auto (default) | mlx[:turbo|small] (on this Mac, any language) "
-                                 "| openai[:model] | groq[:model] | local[:size]")
+                                 "| openai[:model] | groq[:model] | sarvam (Hindi, Marathi) | local[:size]")
     g.add_argument("--language", help="your language: an ISO code (en, hi, mr, es...) or hinglish (default: auto)")
     g.add_argument("--reply-language", dest="reply_language",
                    help="the language he answers in: en (default, whatever you speak), same (the language you "
@@ -98,9 +104,19 @@ def build_parser() -> argparse.ArgumentParser:
     ins = sub.add_parser("instructions", parents=[opts], help="show or set your standing instructions")
     ins.add_argument("text", nargs="*")
     ins.add_argument("--clear", action="store_true", help="remove them")
+    ab = sub.add_parser("about", parents=[opts], help="who you are, in your words, so his answers fit")
+    ab.add_argument("text", nargs="*")
+    ab.add_argument("--clear", action="store_true", help="remove it")
+    md = sub.add_parser("modes", parents=[opts], help="Job hunt, Study, Game dev, and your own")
+    md.add_argument("action", nargs="?", choices=["list", "set", "remove"], default="list")
+    md.add_argument("name", nargs="?", default="")
+    md.add_argument("lines", nargs="*", help="set: how he should help in that mode")
+    st = sub.add_parser("style", parents=[opts], help="your way of writing, for what he writes for you")
+    st.add_argument("action", nargs="?", choices=["show", "learn", "use", "share", "clear"], default="show")
+    st.add_argument("files", nargs="*", help="learn: things you wrote; use: a style file; share: where to save a copy")
     ky = sub.add_parser("key", parents=[opts], help="keep an API key in your login Keychain instead of a file")
     ky.add_argument("action", nargs="?", choices=["list", "set", "remove"], default="list")
-    ky.add_argument("vendor", nargs="?", default="", help="openai, anthropic, groq, openrouter, gemini, elevenlabs")
+    ky.add_argument("vendor", nargs="?", default="", help="openai, anthropic, groq, openrouter, gemini, elevenlabs, sarvam")
     rt = sub.add_parser("routines", parents=[opts], help="requests he runs on his own at a time you choose")
     rt.add_argument("action", nargs="?", choices=["list", "add", "remove", "resume"], default="list")
     rt.add_argument("rest", nargs="*", help="add: HH:MM \"request\"; remove / resume: its number")
@@ -108,10 +124,16 @@ def build_parser() -> argparse.ArgumentParser:
     rt.add_argument("--ask", action="store_true", help="ask first each time")
     rt.add_argument("--app", default="", help="run when this app opens (once a day) instead of at a time")
     rt.add_argument("--folder", default="", help="run when a new file lands in this folder, like ~/Downloads")
+    jb = sub.add_parser("jobs", parents=[opts], help="job applications: your details, your résumé, where you've applied")
+    jb.add_argument("action", nargs="?", choices=["show", "set", "resume", "biodata", "tailor", "applied"], default="show")
+    jb.add_argument("rest", nargs="*", help="set: FIELD VALUE; resume: FILE; tailor: a text file with the posting; "
+                    "applied: COMPANY ROLE")
     sg = sub.add_parser("suggestions", parents=[opts], help="next steps he offers when a task ends: what's off")
     sg.add_argument("action", nargs="?", choices=["list", "reset"], default="list")
     mem = sub.add_parser("memory", parents=[opts], help="show what he remembers, or reset it")
     mem.add_argument("action", nargs="?", choices=["show", "reset", "export"], default="show")
+    sub.add_parser("prepared", parents=[opts], help="what he prepared in the background, from the last three days")
+    sub.add_parser("activity", parents=[opts], help="what's coming up, and today's tasks with their steps")
     jr = sub.add_parser("journal", parents=[opts], help="what he did today, step by step, and what can be taken back")
     jr.add_argument("--days", type=int, default=1, help="the last N days instead of today")
     jr.add_argument("--clear", action="store_true", help="start a new journal (the old one is kept as .bak)")
@@ -211,6 +233,80 @@ def cmd_instructions(cfg: Config, args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_about(cfg: Config, text: list[str], clear: bool) -> int:
+    """Who you are, in your words (#24)."""
+    from .memory import Memory
+
+    memory = Memory(cfg.home)
+    if clear or text:
+        left = memory.set_about("" if clear else " ".join(text))
+        print("Removed." if clear else "Not saved: it looks like it has a card, ID or bank number, or a code in it."
+              if left else "Saved. He'll keep it in mind.")
+        return 1 if left else 0
+    print(memory.about() or dim('Nothing yet. Tell him: skipper about "I\'m a Java developer in Pune."'))
+    return 0
+
+
+def cmd_modes(cfg: Config, action: str, name: str, lines: list[str]) -> int:
+    """Modes (#24): list them, make your own, or change what one says."""
+    from .modes import BUILT_IN, ModeError, Modes
+
+    modes = Modes(cfg.home)
+    if action == "set":
+        try:
+            print(f"Saved. Say \u201c{modes.set(name, ' '.join(lines))} mode\u201d, or choose it in Settings > Mode.")
+        except ModeError as e:
+            print(f"Couldn't: {e}.")
+            return 1
+        return 0
+    if action == "remove":
+        gone = modes.remove(name)
+        print("Removed." if gone else "You haven't made a mode with that name.")
+        return 0 if gone else 1
+    now = modes.find(cfg.mode)
+    for known, said in modes.all().items():
+        mark = "  (on)" if known == now else ""
+        print(f"  {known}{mark}" + dim(f"  {said}" + ("" if known in BUILT_IN else "  (yours)")))
+    print(dim('Make one: skipper modes set "Exam prep" "Quiz me, one question at a time."'))
+    return 0
+
+
+def cmd_style(cfg: Config, action: str, files: list[str], out: Console) -> int:
+    """Your writing style (#24): learn it from files, show it, share it, or use someone's."""
+    from pathlib import Path
+
+    from .prepare import CantRead, file_text
+    from .providers import ProviderError, create_provider
+    from .style import Style, StyleError
+
+    style = Style(cfg.home)
+    if action == "clear":
+        print("Removed." if style.clear() else "There was none.")
+        return 0
+    if action == "show":
+        print(style.text() or dim("None yet. Learn it from things you wrote: skipper style learn letter.docx mails.txt"))
+        return 0
+    if not files:
+        print("Which file?")
+        return 2
+    try:
+        if action == "learn":
+            if (cfg.private or "off").lower() == "on":
+                raise StyleError("Private mode is on")
+            sample = "\n\n".join(file_text(Path(f).expanduser()) for f in files)
+            print("Your writing goes to the brain once, to be described.")
+            print(style.learn(create_provider(cfg), sample))
+        elif action == "use":
+            kept, dropped = style.use(Path(files[0]))
+            print(kept + (dim(f"\n({dropped} lines left out: they didn't only say how writing sounds)") if dropped else ""))
+        else:
+            print(f"Saved a copy to share: {style.share(Path(files[0]))}")
+    except (StyleError, CantRead, ProviderError, OSError) as e:
+        print(f"Couldn't: {e}.")
+        return 1
+    return 0
+
+
 def cmd_key(action: str, vendor: str, run=subprocess.run) -> int:
     """API keys in your login Keychain (#18). The key is typed into `security`'s own prompt, never shown."""
     from .config import KEY_ENV, keychain_key, keychain_remove, keychain_set_command
@@ -281,6 +377,71 @@ def cmd_routines(cfg: Config, action: str, rest: list[str], days: str = "daily",
     return 0
 
 
+def cmd_jobs(cfg: Config, action: str, rest: list[str], out: Console) -> int:
+    """Job applications (#22): show or set your details, read in your résumé, tailor it, list where you've applied."""
+    from pathlib import Path
+
+    from .jobs import FIELDS, PERSONAL, JobError, Jobs, tailor
+
+    jobs = Jobs(cfg.home)
+    usage = {"set": 'skipper jobs set notice "60 days"', "resume": "skipper jobs resume ~/Documents/Resume.pdf",
+             "tailor": "skipper jobs tailor posting.txt"}
+    if action in usage and len(rest) < (2 if action == "set" else 1):
+        print(f"Usage: {usage[action]}")
+        if action == "set":
+            print(dim("Fields: " + ", ".join(FIELDS)))
+            print(dim("Only for a biodata: " + ", ".join(PERSONAL)))
+        return 2
+    try:
+        if action == "set":
+            key, kept, _before = jobs.set(rest[0], " ".join(rest[1:]))
+            print(f"{({**FIELDS, **PERSONAL})[key]}: {kept}")
+        elif action == "resume":
+            n = jobs.import_resume(Path(rest[0]))
+            print(f"Read {n} words into {jobs.resume_path}. Check it there: tailored résumés use only what it says.")
+        elif action == "biodata":
+            path, missing = jobs.save_biodata()
+            print(f"Saved: {path}")
+            if missing:
+                print(f"Not in it, because it isn't saved: {', '.join(missing)}")
+        elif action == "tailor":
+            from .providers import ProviderError, create_provider
+
+            if not jobs.resume():
+                raise JobError(f"I need your résumé first: {usage['resume']}")
+            posting = Path(rest[0]).expanduser().read_text(encoding="utf-8", errors="replace")
+            try:
+                made = tailor(create_provider(cfg), jobs.resume(), posting)
+            except ProviderError as e:
+                out.error(str(e))
+                return 1
+            print(f"Saved in {jobs.save_tailored(made)}")
+            if made.check:
+                print(f"Check these, they aren't in your résumé: {', '.join(made.check)}")
+        elif action == "applied" and rest:
+            entry, new = jobs.add_applied(rest[0], " ".join(rest[1:]))
+            print(("Added: " if new else "Already there: ") + entry.describe())
+        elif action == "applied":
+            for a in jobs.applied():
+                print(f"  {a.describe()}")
+            if not jobs.applied():
+                print(dim('Nothing yet. Add one: skipper jobs applied "Acme" "Java Developer"'))
+        else:
+            profile = jobs.profile()
+            for key, label in FIELDS.items():
+                print(f"  {key:<13} {profile.get(key) or dim('-  ' + label)}")
+            personal = jobs.personal()
+            print(dim("Only for a biodata, never sent or put in a form:"))
+            for key, label in PERSONAL.items():
+                print(f"  {key:<13} {personal.get(key) or dim('-  ' + label)}")
+            print(dim(f"Résumé text: {'saved' if jobs.resume() else 'none yet (' + usage['resume'] + ')'}. "
+                      f"Set a detail: {usage['set']}"))
+    except (JobError, OSError) as e:
+        print(f"Couldn't: {e}.")
+        return 1
+    return 0
+
+
 def cmd_suggestions(cfg: Config, action: str) -> int:
     """Help at the right moment (#16): how often, which kinds you turned off or rested, and bringing them back."""
     from datetime import datetime
@@ -324,10 +485,35 @@ def cmd_memory(cfg: Config, action: str) -> int:
         print(dim("He doesn't remember anything about you yet."))
     for e in entries:
         when = time.strftime("%d %b %Y", time.localtime(e.when)) if e.when else ""
-        about = ", ".join(x for x in (e.source, when) if x)
+        about = ", ".join(x for x in (e.project and f"for {e.project}", e.source, when) if x)
         print(f"  • {e.text}" + (dim(f"  ({about})") if about else ""))
     if entries:
         print(dim("Forget one: say \"forget <words>\", or use Memory… in the menu bar icon."))
+    return 0
+
+
+def cmd_prepared(cfg: Config) -> int:
+    """What he prepared in the background (#16), the newest last."""
+    import time
+
+    from .prepare import Preparer
+
+    items = Preparer(cfg.home, None, None).items  # type: ignore[arg-type]  # only the list: nothing is prepared here
+    for p in items:
+        print(dim(f"{time.strftime('%d %b, %H:%M', time.localtime(p.t))}  {p.request}"))
+        print(f"{p.text}\n")
+    if not items:
+        print(dim("He has nothing prepared. Ask him: \"get a summary of my notes ready\"."))
+    return 0
+
+
+def cmd_activity(cfg: Config) -> int:
+    """The Activity window, in a terminal (#11). What the app is doing now, and its timers, are only in the app."""
+    from .activity import Activity, as_text, coming_up, finished
+    from .journal import Journal
+
+    lines = as_text(Activity(None, tuple(coming_up(cfg.home)), tuple(finished(Journal(cfg.home)))))
+    print("\n".join(lines) if lines else dim("Nothing coming up, and he hasn't done anything yet today."))
     return 0
 
 
@@ -463,6 +649,9 @@ def cmd_chat(cfg: Config, text: list[str], out: Console) -> int:
     if text:
         try:
             assistant.handle(" ".join(text))
+            if assistant.preparer.going():  # "get a summary of X ready": it would end with this command
+                assistant.preparer.wait()
+                assistant.show_prepared()
             speaker.wait()
         except KeyboardInterrupt:
             speaker.stop()
@@ -630,14 +819,26 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_screen(cfg, args.text, out, look=command == "look")
         if command == "instructions":
             return cmd_instructions(cfg, args)
+        if command == "about":
+            return cmd_about(cfg, args.text, args.clear)
+        if command == "modes":
+            return cmd_modes(cfg, args.action, args.name, args.lines)
+        if command == "style":
+            return cmd_style(cfg, args.action, args.files, out)
         if command == "key":
             return cmd_key(args.action, args.vendor)
         if command == "routines":
             return cmd_routines(cfg, args.action, args.rest, args.days, args.ask, args.app, args.folder)
         if command == "memory":
             return cmd_memory(cfg, args.action)
+        if command == "jobs":
+            return cmd_jobs(cfg, args.action, args.rest, out)
         if command == "suggestions":
             return cmd_suggestions(cfg, args.action)
+        if command == "prepared":
+            return cmd_prepared(cfg)
+        if command == "activity":
+            return cmd_activity(cfg)
         if command == "journal":
             return cmd_journal(cfg, args.days, args.clear)
         if command == "brains":

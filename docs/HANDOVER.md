@@ -3,29 +3,50 @@
 The current state on one page. Update it at the end of every piece of work: replace what is out of date
 instead of adding to it. History belongs in git, plans in `DEVELOPMENT_PLAN.md`.
 
-**Last updated:** 25 Dec 2026
+**Last updated:** 26 Dec 2026
 
 ## Current state
 
-- Version 0.15.0. `main` on GitHub has everything up to pull request #4.
-- `feature/claude-bridge` is ahead of it, with no pull request yet: help at the right moment (plan #16), the
-  suggestion card shown when a task ends, and the project setup for Claude (`CLAUDE.md`, this file).
-- `feature/patient-voice` is that branch plus the patient voice (plan #14), which was written separately in
-  pull request #5. The two are combined and tested together here, so this branch replaces #5.
+- Version 0.15.0. `main` on GitHub has everything up to pull request #6: help at the right moment (plan #16), the
+  project setup for Claude and the patient voice (plan #14).
+- `claude/project-thread-4rgit0` is `main` plus the first slice of job applications (plan #22, draft pull request #7)
+  and Sarvam for Hindi and Marathi (plan #19), the Activity view (plan #11), a PDF
+  résumé and the biodata (plan #22), and then the rest of the plan that needs no install and no real Mac: work in the
+  background (#16), modes, About you and a writing style (#24), memory per project and past tasks (#12), many renames and
+  ordinary forms (#15), the applied list that keeps itself (#22) and a second slice of the router (#4).
 - The local `main` branch is behind GitHub's: update it before starting a new branch from it.
 
 ## Open
 
-- The suggestion card is tested with stand-ins only: try it on a real screen before merging.
-- The patient voice has not been tried with a real microphone or voice.
-- Plan #16's second half, background work that prepares things, is not built.
-- The app installed on the owner's Mac is still FRIDAY 0.14.0. Moving to 0.15 is the owner's decision;
-  the steps are in the README under "Upgrading from FRIDAY".
+- Tested on Linux with stand-ins only, not run on the Mac yet: everything named last above. Look first at the new windows
+  (About you, the prepared text with Copy and Close) and at the card's Show button.
+- Tested with stand-ins only: the suggestion card, waiting through pauses, short spoken replies, and filling in a
+  real job form. Try them before merging.
+- Pull request #7, up to `eca4973`, was checked on the Mac and the fixes are in it.
+  The full test suite passes there (1,658 tests; one is skipped, since it is only for computers without AppKit), and
+  so does lint.
+- Fixed in that check: a request about a position in shares counted as a job application (it got your details, and
+  Confirm was no longer held back); Return or Space could submit a job form; a password or code stayed in the
+  journal's words; Sarvam's ears stayed open until the task ended after switching back; the list of where you've
+  applied went to the brain with the next request.
+- Fixed in a second check, on Linux and not yet tried on the Mac: a timer vanished from Activity (and from Undo) after
+  a setting changed; "show me your activity" while he worked stopped the task; a spoken yes through Sarvam got no
+  answer, and now he says to use the button.
+- The Mac's PDF reader (PDFKit) read made-up résumés well: two pages, two columns, locked, scanned and damaged ones.
+- In Private mode the journal still has the words of the steps (a saved note's text), because Undo needs them.
+- Sarvam (`--stt sarvam`, `--tts sarvam`): tested with a stand-in for its service, never with a real key or voice.
+  Offline Indian-language models need installs, so they wait for the owner's OK.
+- The Activity window was drawn with the Mac's AppKit and made-up data, off screen, and its layout is fine in light
+  mode. Not tried: dark mode, and the window open in the running app.
+- SKIPPER 0.15.0 was installed on the owner's Mac on 25 Dec 2026 from `main` (without #6 and #7), and moved `~/.friday` to
+  `~/.skipper`.
 - Much of 0.15 has not been tried on a real screen: see "Limits" in the README. The real-task check has not
   been run on it.
 
 ## Next
 
-1. Try the suggestion card and the patient voice, open a pull request for `feature/patient-voice`, and close #5.
-2. Install 0.15 and run the real-task check while the Mac is free.
-3. Take the next item from `DEVELOPMENT_PLAN.md`.
+1. Reinstall from `main`, and try the patient voice and the suggestion card. Then try #7's features and merge it.
+2. Run the real-task check on 0.15 while the Mac is free.
+3. What's left in `DEVELOPMENT_PLAN.md` needs the owner: installs (EventKit, Vision for numbers inside pictures, ScreenCaptureKit
+   for Q20, offline voices for #19), a real Mac (Q1, Q17's badges and circling, Q19's measurement, #27), money (Q21, $99 a year)
+   or a decision (#1's spoken yes, #28, #30).

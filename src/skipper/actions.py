@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import threading
+import time
 import urllib.parse
 import uuid
 import webbrowser
@@ -33,7 +34,8 @@ from .memory import Memory
 
 VERBS = {"open_app", "open_url", "search", "youtube", "volume", "timer", "battery", "note", "remember", "forget",
          "calc", "brightness", "focus", "screenshot", "findfile", "trash", "putback", "paste", "toggle", "clear",
-         "reminder", "event", "draft", "agenda", "routine", "rename", "recap"}
+         "reminder", "event", "draft", "agenda", "routine", "rename", "renames", "shortcut", "recap", "history", "jobprofile", "applied",
+         "prepare"}
 ALIASES = {
     "open": "open_app", "launch": "open_app", "app": "open_app", "openapp": "open_app",
     "url": "open_url", "browse": "open_url", "openurl": "open_url", "web": "search", "google": "search",
@@ -43,15 +45,18 @@ ALIASES = {
     "find_file": "findfile", "locate": "findfile", "bright": "brightness",
     "delete": "trash", "remove": "trash", "bin": "trash", "rm": "trash", "put_back": "putback", "restore": "putback",
     "untrash": "putback", "reminders": "reminder", "add_reminder": "reminder", "calendar": "event",
-    "add_event": "event", "mv": "rename", "rename_file": "rename", "today": "agenda", "brief": "agenda", "summary": "recap", "done_today": "recap", "schedule": "routine", "routines": "routine",
+    "add_event": "event", "mv": "rename", "rename_file": "rename", "rename_many": "renames", "rename_files": "renames",
+    "run_shortcut": "shortcut", "shortcuts": "shortcut", "today": "agenda", "brief": "agenda", "summary": "recap", "past": "history", "pasttasks": "history", "done_today": "recap", "schedule": "routine", "routines": "routine",
+    "job_profile": "jobprofile", "jobdetail": "jobprofile", "applied_to": "applied",
     "maildraft": "draft", "mail_draft": "draft", "email": "draft", "mail": "draft",
+    "background": "prepare", "get_ready": "prepare",
     "clear_screen": "clear", "cleardrawings": "clear", "clear_drawings": "clear",
 }
 _APP_NAME = re.compile(r"^[\w\u0900-\u097F][\w\u0900-\u097F .&'+-]{0,59}$")  # Hindi and Marathi names too
 _DOMAIN = re.compile(r"^[a-z0-9-]+(\.[a-z0-9-]+)+(/\S*)?$", re.I)
 MAX_TEXT = {"search": 200, "youtube": 200, "note": 1000, "remember": 300, "forget": 100, "calc": 200, "findfile": 80,
             "putback": 80, "paste": 20000, "reminder": 260, "event": 260, "draft": 5400,
-            "routine": 360}
+            "routine": 360, "applied": 220, "prepare": 400, "history": 100, "shortcut": 80}
 # System switches he flips with one line of AppleScript or a system tool (#4): what you say -> his name for it
 TOGGLES = {"dark mode": "dark", "dark": "dark", "dark theme": "dark",
            "wifi": "wifi", "wi-fi": "wifi", "wi fi": "wifi", "wireless": "wifi"}
@@ -132,6 +137,12 @@ def check(a: Action) -> Action:
         if not name or "/" in name or name in {".", ".."} or name.startswith(".") or len(name) > 255:
             raise ActionRefused("the new name must be a plain file name, without folders")
         return Action("rename", f"{path}|{name}")
+    if a.verb == "renames":  # "<folder> | <the rule for the new names>": he shows every new name and asks (#15)
+        folder, _, rule = arg.partition("|")
+        folder, rule = folder.strip().strip("\"'").rstrip("/"), rule.strip()
+        if not folder or not rule or len(folder) > 500 or len(rule) > 300 or ".." in folder.split("/"):
+            raise ActionRefused("renames needs a folder, then | and how the new names should be")
+        return Action("renames", f"{folder}|{rule}")
     if a.verb == "putback" and not arg:
         return Action("putback", "")
     if a.verb == "clear":  # his drawings on screen (Q15): nothing else is cleared; "last": only the newest
@@ -146,6 +157,17 @@ def check(a: Action) -> Action:
         if not thing:
             raise ActionRefused("toggle takes dark mode or wifi, then on or off")
         return Action("toggle", f"{thing} {m.group(2)}")
+    if a.verb == "jobprofile":  # "<field> | <value>": one detail for job applications (#22)
+        from .jobs import JobError, field_name
+
+        name, _, value = arg.partition("|")
+        try:
+            key = field_name(name)
+        except JobError as e:
+            raise ActionRefused(str(e)) from None
+        if not value.strip():
+            raise ActionRefused("jobprofile needs a field, then | and the value")
+        return Action("jobprofile", f"{key}|{value.strip()}")
     if a.verb in MAX_TEXT:
         if not arg:
             raise ActionRefused(f"{a.verb} needs some text")
@@ -191,7 +213,7 @@ def check(a: Action) -> Action:
 # Why a command can't be taken back (journal.py). Not listed: he can take it back (see Actions.undo).
 _WHY = {"open_app": "app", "open_url": "web", "search": "web", "youtube": "web", "calc": "nothing",
         "findfile": "nothing", "putback": "nothing", "paste": "screen", "clear": "nothing", "draft": "draft",
-        "agenda": "nothing", "recap": "nothing"}
+        "agenda": "nothing", "recap": "nothing", "history": "nothing", "shortcut": "other", "prepare": "nothing"}
 
 
 def _run(argv: list[str], timeout: float = 10) -> subprocess.CompletedProcess:
@@ -222,6 +244,7 @@ class Actions:
         self.system = platform.system()
         self.timers: list[threading.Timer] = []
         self._timers: dict[str, threading.Timer] = {}  # by key, so a timer can be taken back
+        self._rings: dict[str, tuple[str, float]] = {}  # by key: its label and when it rings (Activity, #11)
         self.lang = "en"  # the language of his replies to the request running now (the assistant sets it)
         self.journal = None  # journal.Journal: every command he runs, and how to take it back
         self._undo: dict | None = None  # set by a command that can be taken back
@@ -233,6 +256,10 @@ class Actions:
         self.keep = None  # keep.Keep: what he moved to the Trash, copies, drafts (#7); the assistant sets it
         self.private_mode: Callable[[], bool] = lambda: False  # Settings > Private: no new memories (#12)
         self.clear_drawings = None  # () -> how many: his circles, arrows and notes on screen (Q15); the assistant
+        self.prepare: Callable[[str], object] | None = None  # work in the background, reading only (#16); the assistant
+        self.rename_many: Callable[[Path, str], list[dict] | str] | None = None  # shows the new names and asks (#15)
+        self.ask: Callable[[str], bool] = lambda question: False  # Yes or No, before one of your Shortcuts runs (#4)
+        self.cancel_prepare: Callable[[str], bool] | None = None
         self.home = Path.home()
 
     def run(self, line: str) -> str | None:
@@ -254,11 +281,14 @@ class Actions:
         if self.dry_run and action.verb != "calc":  # a sum changes nothing: worked out even in a dry run
             self.log(f"dry run, would run: {desc}")
             return None
-        if action.verb != "calc":  # a sum logs its line once it's worked out
+        later = {"calc", "renames", "shortcut"}  # a sum logs its own line; the others ask first
+        if action.verb not in later:
             self.log(done)
         self._undo, self._record, self.needs_screen = None, action.verb != "battery", ""
         try:
             result = getattr(self, f"_run_{action.verb}")(action)
+            if self._record and action.verb in later - {"calc"}:
+                self.log(done)
             if self._record and self.journal is not None:
                 self.journal.add(done, undo=self._undo, why=_WHY.get(action.verb, "other"))
             return result
@@ -327,6 +357,14 @@ class Actions:
                 current = int(now) if now.isdigit() else 50
                 level = str(max(0, min(100, current + (10 if a.arg == "up" else -10))))
             _run(["osascript", "-e", f"set volume output volume {int(level)}"])
+
+            def heard() -> bool:  # some outputs (HDMI, a few headsets) have a volume of their own (#4)
+                now = self._volume_now()
+                return now is None or abs(now["level"] - int(level)) <= 3
+
+            if not self._took(heard):
+                self._record = False
+                return phrase("volume_failed", self.lang)
             return None
         if shutil.which("pactl"):
             sink = "@DEFAULT_SINK@"
@@ -350,6 +388,7 @@ class Actions:
 
         def ring() -> None:
             self._timers.pop(key, None)
+            self._rings.pop(key, None)
             done()
 
         t = threading.Timer(a.seconds, ring)
@@ -357,8 +396,33 @@ class Actions:
         t.start()
         self.timers.append(t)
         self._timers[key] = t
+        self._rings[key] = (f"Timer: {label}" if label else f"Timer for {say_duration(a.seconds)}", time.time() + a.seconds)
         self._undo = {"kind": "timer", "key": key}
         return None
+
+    def running_timers(self) -> list[tuple[str, str, float]]:
+        """Timers that haven't gone off: (key, label, when it rings)."""
+        return [(key, *self._rings[key]) for key in list(self._timers) if key in self._rings]
+
+    def keep_timers(self, old: "Actions") -> None:
+        """Timers set before a setting changed: the same ones, so they still leave the list when they ring."""
+        self.timers, self._timers, self._rings = old.timers, old._timers, old._rings
+
+    def cancel_timer(self, key: str) -> bool:
+        """Cancel, in the Activity window: the same as undoing the step that set it. False when it has gone off."""
+        if self.journal is not None:
+            step = next((s for s in self.journal.steps() if (s.undo or {}).get("key") == key), None)
+            if step is not None:
+                return self.undo(step)[0]
+        return self._stop_timer(key)
+
+    def _stop_timer(self, key: str) -> bool:
+        t = self._timers.pop(key, None)
+        self._rings.pop(key, None)
+        alive = t is not None and t.is_alive()
+        if t is not None:
+            t.cancel()
+        return alive
 
     def _chime(self) -> None:
         sound = Path("/System/Library/Sounds/Glass.aiff")
@@ -488,6 +552,44 @@ class Actions:
         self._undo = {"kind": "rename", "now": str(new), "was": str(path)}
         return phrase("renamed", self.lang, old=path.name, new=new.name)
 
+    def _run_renames(self, a: Action) -> str | None:
+        """Many files in one folder, once you've seen their new names and said yes (#15). One undo for all."""
+        from .prepare import allowed
+
+        name, rule = a.arg.split("|", 1)
+        folder = Path(name).expanduser() if name.startswith(("/", "~")) else self.home / name
+        self._record = False
+        if not folder.is_dir():
+            return phrase("trash_missing", self.lang, name=folder.name)
+        if not allowed(folder, self.home):
+            return phrase("rename_refused", self.lang, name=folder.name)
+        if self.rename_many is None:
+            return phrase("rename_failed", self.lang, name=folder.name)
+        done = self.rename_many(folder.resolve(), rule)
+        if isinstance(done, str):  # why nothing was renamed
+            return done
+        self._record = True
+        self._undo = {"kind": "renames", "items": done}
+        return phrase("renamed_many", self.lang, n=len(done), folder=folder.name)
+
+    def _run_shortcut(self, a: Action) -> str | None:
+        """One of your Shortcuts, by its name (#4). What it does is up to you, so he asks each time, and a spoken
+        yes isn't enough: it may send something, or pay."""
+        from .routes import find_shortcut, shortcut_names
+
+        self._record = False
+        names = shortcut_names(_run) if self.system == "Darwin" else []
+        name, like = find_shortcut(a.arg, names)
+        if not name:
+            more = phrase("shortcut_like", self.lang, names=", ".join(like)) if like else ""
+            return " ".join(x for x in (phrase("shortcut_none", self.lang, name=a.arg), more) if x)
+        if not self.ask(f"{phrase('shortcut_ask', self.lang, name=name)} {phrase('no_undo', self.lang)}"):
+            return phrase("wont", self.lang)
+        if _run(["shortcuts", "run", name], timeout=120).returncode != 0:
+            return phrase("shortcut_failed", self.lang, name=name)
+        self._record = True
+        return phrase("shortcut_ran", self.lang, name=name)
+
     def _run_putback(self, a: Action) -> str | None:
         keep = self._keeper()
         item = keep.find(a.arg)
@@ -569,16 +671,20 @@ class Actions:
 
     def _run_agenda(self, a: Action) -> str | None:
         """Today's events and the reminders due, read aloud: the heart of a morning brief (#17)."""
+        self._record = False
+        return self.agenda_text(a.arg)
+
+    def agenda_text(self, day: str = "") -> str:
+        """`day`: "" for today, or "tomorrow". Only reads, so work in the background may use it too."""
         from .everyday import EverydayError, agenda
 
-        self._record = False
         try:
             if self.system != "Darwin":
                 raise EverydayError("Calendar and Reminders are on the Mac")
-            events, reminders = agenda(_run_input, 1 if a.arg == "tomorrow" else 0)
+            events, reminders = agenda(_run_input, 1 if day == "tomorrow" else 0)
         except (EverydayError, OSError, subprocess.SubprocessError) as e:
             return phrase("everyday_failed", self.lang, what="Calendar", why=str(e))
-        later = "_tomorrow" if a.arg == "tomorrow" else ""
+        later = "_tomorrow" if day == "tomorrow" else ""
         if not events and not reminders:
             return phrase("agenda_empty" + later, self.lang)
         listed = ", ".join(f"{m // 60:02d}:{m % 60:02d} {t}" for m, t in events[:12])
@@ -593,11 +699,40 @@ class Actions:
     def _run_recap(self, a: Action) -> str | None:
         """What he did for you today (the journal), for an end-of-day summary (#17)."""
         self._record = False
+        return self.recap_text()
+
+    def recap_text(self) -> str:
         done = [s for s in self.journal.today() if not s.undid] if self.journal is not None else []
         if not done:
             return phrase("did_none", self.lang)
         last = "; ".join(s.what for s in done[-5:][::-1])
         return phrase("did_today" if len(done) > 1 else "did_one", self.lang, n=len(done), last=last)
+
+    def _run_history(self, a: Action) -> str | None:
+        """What you asked him on earlier days, from the journal: by day, or by words (#12)."""
+        self._record = False
+        return self.history_text(a.arg)
+
+    def history_text(self, about: str, now: float | None = None) -> str:
+        from .journal import past_tasks
+
+        if self.journal is None:
+            return phrase("past_none", self.lang)
+        found, day = past_tasks(self.journal, about, now)
+        if not found:
+            return phrase("past_none", self.lang)
+        listed = "; ".join(f"{t.text}" if day else f"{t.text} ({time.strftime('%d/%m/%Y', time.localtime(t.t))})"
+                           for t in found[:6])
+        return phrase("past_tasks" if len(found) > 1 else "past_one", self.lang, n=len(found), what=listed)
+
+    def _run_prepare(self, a: Action) -> str | None:
+        """Work in the background that only reads, ready on a card when it's done (#16)."""
+        item = self.prepare(a.arg) if self.prepare is not None else None
+        if item is None:
+            self._record = False
+            return phrase("prepare_full" if self.prepare is not None else "prepare_cant", self.lang)
+        self._undo = {"kind": "prepare", "id": getattr(item, "id", "")}
+        return phrase("preparing", self.lang)
 
     def _run_routine(self, a: Action) -> str | None:
         """A routine he runs on his own ("every weekday at 8, brief me", #25). Undo removes it."""
@@ -612,6 +747,44 @@ class Actions:
             return phrase("routine_failed", self.lang, why=str(e))
         self._undo = {"kind": "routine", "id": r.id}
         return phrase("routine_added", self.lang, what=r.describe())
+
+    def _jobs(self):
+        from .jobs import Jobs
+
+        return Jobs(self.memory.home, self.home)
+
+    def _run_jobprofile(self, a: Action) -> str | None:
+        """One of your details for job applications (#22). Undo puts the old one back."""
+        from .jobs import FIELDS, PERSONAL, JobError
+
+        if self.private_mode():
+            self._record = False
+            return phrase("private_no_memory", self.lang)
+        name, value = a.arg.split("|", 1)
+        try:
+            key, kept, before = self._jobs().set(name, value)
+        except (JobError, OSError) as e:
+            self._record = False
+            return phrase("job_failed", self.lang, why=str(e))
+        self._undo = {"kind": "jobprofile", "field": key, "before": before}
+        return phrase("job_saved", self.lang, what={**FIELDS, **PERSONAL}[key], value=kept)
+
+    def _run_applied(self, a: Action) -> str | None:
+        """A job you've applied for, on the list (#22). Undo takes it off."""
+        from .jobs import JobError
+
+        company, _, role = a.arg.partition("|")
+        before = self._jobs().filled_entry(company, role)  # filled in, and now sent: undo makes it "filled in" again
+        try:
+            entry, new = self._jobs().add_applied(company, role)
+        except (JobError, OSError) as e:
+            self._record = False
+            return phrase("job_failed", self.lang, why=str(e))
+        if not new:
+            self._record = False
+            return phrase("job_applied_already", self.lang, what=entry.describe())
+        self._undo = {"kind": "applied", "id": entry.id, "was": before}
+        return phrase("job_applied", self.lang, what=entry.describe())
 
     def _run_clear(self, a: Action) -> str | None:
         """Take his drawings off the screen ("clear my screen", Q15). Nothing to undo: he can draw them again."""
@@ -631,10 +804,23 @@ class Actions:
         if not set_switch(thing, state == "on", _run):
             self._record = False
             return phrase("toggle_failed", self.lang, what=phrase(f"switch_{thing}", self.lang))
+        if not self._took(lambda: get_switch(thing, _run) in {None, state == "on"}):  # said done only when it is (#4)
+            self._record = False
+            return phrase("toggle_failed", self.lang, what=phrase(f"switch_{thing}", self.lang))
         if before is not None:
             self._undo = {"kind": "toggle", "thing": thing, "on": before}
         say = phrase(f"switch_{thing}_{state}", self.lang)
         return say
+
+    @staticmethod
+    def _took(check: Callable[[], bool], tries: int = 6, every: float = 0.25) -> bool:
+        """Read a setting back until it says what was asked, for a moment: some take a while to change."""
+        for i in range(tries):
+            if check():
+                return True
+            if i + 1 < tries:
+                time.sleep(every)
+        return False
 
     def _run_note(self, a: Action) -> str | None:
         self._undo = {"kind": "note", "line": self.memory.add_note(a.arg)}
@@ -650,21 +836,24 @@ class Actions:
         if self.private_mode():
             self._record = False
             return phrase("private_no_memory", self.lang)
-        before = self.memory.facts()
+        from .memory import split_project
+
+        before, origins = self.memory.facts(), self.memory._about()
+        project, fact = split_project(a.arg)  # "for Skipper | ...": only when that project comes up (#12)
         by = getattr(self.journal, "by", "") if self.journal is not None else ""
-        self.memory.remember(a.arg, source=f"{by} asked" if by else "you asked")
-        self._undo = _facts_change(before, self.memory.facts())
+        self.memory.remember(fact, source=f"{by} asked" if by else "you asked", project=project)
+        self._undo = _facts_change(before, self.memory.facts(), origins)
         if "XXXX XXXX " in a.arg:  # an Aadhaar number, masked at the gate (#23)
             return phrase("remembered_masked", self.lang, what=a.arg)
         return None
 
     def _run_forget(self, a: Action) -> str | None:
-        before = self.memory.facts()
+        before, origins = self.memory.facts(), self.memory._about()
         n = self.memory.forget(a.arg)
         if not n:
             self._record = False
             return "I didn't have anything like that remembered."
-        self._undo = _facts_change(before, self.memory.facts())
+        self._undo = _facts_change(before, self.memory.facts(), origins)
         return None
 
     # ---- taking a step back -------------------------------------------
@@ -678,7 +867,8 @@ class Actions:
             if kind == "note":
                 ok = self.memory.remove_note(str(u.get("line", "")))
             elif kind == "facts":
-                self.memory.put_back([str(f) for f in u.get("added", [])], [str(f) for f in u.get("removed", [])])
+                self.memory.put_back([str(f) for f in u.get("added", [])], [str(f) for f in u.get("removed", [])],
+                                     u.get("origins"))
                 ok = True
             elif kind == "volume":
                 ok = self._set_volume(u)
@@ -704,10 +894,19 @@ class Actions:
                 ok = now.exists() and not was.exists()
                 if ok:
                     now.rename(was)
+            elif kind == "renames":  # every name back, except where another file has taken one since
+                from .renames import put_back
+
+                ok = put_back(list(u.get("items", []))) > 0
             elif kind == "routine":
                 from .routines import Routines
 
                 ok = Routines(self.memory.home).remove(str(u.get("id", ""))) is not None
+            elif kind == "jobprofile":
+                self._jobs().put_back(str(u.get("field", "")), str(u.get("before", "")))
+                ok = True
+            elif kind == "applied":
+                ok = self._jobs().remove_applied(str(u.get("id", "")), u.get("was"))
             elif kind == "reminder":
                 from .everyday import delete_reminder
 
@@ -722,11 +921,10 @@ class Actions:
                 ok = set_switch(str(u.get("thing", "")), bool(u.get("on")), _run)
             elif kind == "restore_copy":  # the copy he kept before changing a file, put back over it
                 ok = not self._keeper().restore(u)
+            elif kind == "prepare":
+                ok = self.cancel_prepare is not None and self.cancel_prepare(str(u.get("id", "")))
             elif kind == "timer":
-                t = self._timers.pop(str(u.get("key", "")), None)
-                ok = t is not None and t.is_alive()
-                if t is not None:
-                    t.cancel()
+                ok = self._stop_timer(str(u.get("key", "")))
             else:
                 return False, step.why or "other"
         except (OSError, subprocess.SubprocessError, ValueError) as e:
@@ -773,9 +971,10 @@ def trash(path: Path) -> bool:
         return False
 
 
-def _facts_change(before: list[str], after: list[str]) -> dict:
-    return {"kind": "facts", "added": [f for f in after if f not in before],
-            "removed": [f for f in before if f not in after]}
+def _facts_change(before: list[str], after: list[str], origins: dict) -> dict:
+    removed = [f for f in before if f not in after]
+    return {"kind": "facts", "added": [f for f in after if f not in before], "removed": removed,
+            "origins": {f: origins[f] for f in removed if f in origins}}
 
 
 def read_battery(system: str | None = None) -> tuple[int | None, str]:
