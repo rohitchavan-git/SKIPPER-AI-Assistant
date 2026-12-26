@@ -26,6 +26,7 @@ from typing import Callable, Protocol
 from ..config import KEY_ENV, Config, split_spec
 from ..languages import HINGLISH, marathi_or_hindi
 from .audio import pcm_to_wav
+from .one_thread import OneThread
 
 CLOUD = {
     "openai": ("https://api.openai.com/v1", "gpt-4o-mini-transcribe"),
@@ -275,6 +276,9 @@ EARS_PROMPTS = {
 }
 
 
+GPU = OneThread("skipper-whisper")  # every MLX call goes through here, also after the settings change the model
+
+
 class MLXWhisper:  # pragma: no cover - needs Apple silicon and the model; see tests for the helpers
     """Whisper on the Mac's graphics chip. One pass of the heavy audio encoder serves both
     language detection and writing it out: about 2 s a command on an M1.
@@ -283,7 +287,8 @@ class MLXWhisper:  # pragma: no cover - needs Apple silicon and the model; see t
 
     With no model chosen, the first time (before the 464 MB model is on this Mac) he starts with a small
     one (`starter_repo`), so voice works within a minute, and gets the best one in the background, which
-    he switches to once it has loaded. `progress` (set by the panel) hears how the downloads go.
+    he switches to once it has loaded. Loading and reading happen on one thread (`GPU`), whichever thread
+    asks: MLX refuses otherwise. `progress` (set by the panel) hears how the downloads go.
     """
 
     def __init__(self, model: str = "", language: str = "", name: str = "Rohit") -> None:  # name: the wake word
@@ -315,31 +320,35 @@ class MLXWhisper:  # pragma: no cover - needs Apple silicon and the model; see t
         """Load the model now. The first time it downloads: a small one first when none was chosen."""
         with self._lock:
             if self._model is None:
-                import mlx.core as mx
-                from mlx_whisper.load_models import load_model
-
                 repo = self.repo
                 if self.auto and not is_cached(repo):
                     repo = starter_repo(self.language)
                 fetch = None if is_cached(repo) else DownloadNote(self._say, "Getting his ears")
                 self.path = model_folder(repo, fetch)
-                self._model = load_model(self.path, dtype=mx.float16)
+                self._model = GPU.run(self._read_model, self.path)
                 self.loaded = repo
                 if fetch is not None:
                     self._say("His ears are ready: press the microphone and talk.")
                 if repo != self.repo:
                     threading.Thread(target=self._get_the_best, name="skipper-stt-best", daemon=True).start()
 
+    @staticmethod
+    def _read_model(path: str):
+        """On the GPU thread: the model in that folder, in memory."""
+        import mlx.core as mx
+        from mlx_whisper.load_models import load_model
+
+        return load_model(path, dtype=mx.float16)
+
+    def _switch_to(self, path: str) -> None:
+        """On the GPU thread, so never in the middle of reading something with the other model."""
+        self._model, self.path, self.loaded = self._read_model(path), path, self.repo
+
     def _get_the_best(self) -> None:
         """In the background: download the best model, load it, and switch to it."""
         try:
-            import mlx.core as mx
-            from mlx_whisper.load_models import load_model
-
             path = model_folder(self.repo, DownloadNote(self._say, "Getting his better ears, in the background"))
-            model = load_model(path, dtype=mx.float16)
-            with self._lock:
-                self._model, self.path, self.loaded = model, path, self.repo
+            GPU.run(self._switch_to, path)
             self._say("His better ears are ready: he understands Hindi and Marathi best now.")
         except Exception as e:  # he keeps the small one, and tries again next time he starts
             self._say(f"He couldn't get his better ears ({e}); he'll try again next time.")
@@ -360,27 +369,30 @@ class MLXWhisper:  # pragma: no cover - needs Apple silicon and the model; see t
         (a "हो", "nako", "stop"), a second reading follows: decoded in each of your languages, primed
         with the short words his ears listen for, the most confident one. Whisper often misses such
         words otherwise (हो -> "Bye.", थांब -> "Time.")."""
+        self.load()
+        return GPU.run(self._read_for_ears, pcm, rate, among)
+
+    def _read_for_ears(self, pcm: bytes, rate: int, among: tuple[str, ...]) -> list[tuple[str, str, float]]:
         from mlx_whisper import decoding
 
-        text = self.transcribe(pcm, rate, among=among)
+        text = self._read(pcm, rate, among)
         heard = [(text, self.last_language, self.last_confidence)] if text else []
         if not text or len(pcm) / 2 / rate > 1.6 or self._last_feats is None:
             return heard  # noise (no second reading of that), or long enough for the first to be right
         best = None
-        with self._lock:
-            for lang in among:
-                prompt = EARS_PROMPTS.get(lang)
-                if not prompt:
-                    continue
-                opts = decoding.DecodingOptions(language=lang, temperature=0.0, without_timestamps=True, fp16=True,
-                                                prompt=prompt)
-                r = decoding.decode(self._model, self._last_feats, opts)[0]
-                said = r.text.strip()
-                if (not said or r.avg_logprob < PRIMED_MIN_CONFIDENCE or r.no_speech_prob > 0.5
-                        or r.compression_ratio > 2.0):  # unsure (noise), silence, or "नाही. नाही. नाही. ..."
-                    continue
-                if best is None or r.avg_logprob > best[2]:
-                    best = (said, lang, r.avg_logprob)
+        for lang in among:
+            prompt = EARS_PROMPTS.get(lang)
+            if not prompt:
+                continue
+            opts = decoding.DecodingOptions(language=lang, temperature=0.0, without_timestamps=True, fp16=True,
+                                            prompt=prompt)
+            r = decoding.decode(self._model, self._last_feats, opts)[0]
+            said = r.text.strip()
+            if (not said or r.avg_logprob < PRIMED_MIN_CONFIDENCE or r.no_speech_prob > 0.5
+                    or r.compression_ratio > 2.0):  # unsure (noise), silence, or "नाही. नाही. नाही. ..."
+                continue
+            if best is None or r.avg_logprob > best[2]:
+                best = (said, lang, r.avg_logprob)
         if best and best[0] != text:
             heard.append(best)
         return heard
@@ -388,11 +400,14 @@ class MLXWhisper:  # pragma: no cover - needs Apple silicon and the model; see t
     def transcribe(self, pcm: bytes, rate: int, among: tuple[str, ...] = ()) -> str:
         """`among`: for one-word answers ("हो", "रुको"), which Whisper often takes for Japanese or
         Indonesian, choose the language only from the ones you speak."""
+        self.load()  # here, not on the GPU thread: the first time, it downloads
+        return GPU.run(self._read, pcm, rate, among)
+
+    def _read(self, pcm: bytes, rate: int, among: tuple[str, ...]) -> str:
         import mlx.core as mx
         from mlx_whisper import audio as wa
         from mlx_whisper import decoding
 
-        self.load()
         audio = pcm_to_float16k(pcm, rate)
         if len(audio) > 29 * 16000:  # longer than one window: the library's own loop
             import mlx_whisper
@@ -402,22 +417,21 @@ class MLXWhisper:  # pragma: no cover - needs Apple silicon and the model; see t
                                        condition_on_previous_text=False)
             self.last_language = self.language or str(r.get("language") or "")
             return str(r.get("text", "")).strip()
-        with self._lock:
-            mel = wa.log_mel_spectrogram(audio, n_mels=self._model.dims.n_mels)
-            mel = wa.pad_or_trim(mel, wa.N_FRAMES, axis=-2).astype(mx.float16)
-            feats = self._model.embed_audio(mel[None])  # the heavy part, once
-            self._last_feats = feats
-            language = self.language
-            if not language:
-                _, probs = decoding.detect_language(self._model, feats)
-                choices = {k: v for k, v in probs[0].items() if k in among} or probs[0]
-                language = max(choices, key=choices.get)
-            result = self._decode(feats, language)
-            if not self.language and language in {"hi", "mr", "ne"}:
-                guess = marathi_or_hindi(result.text)
-                if guess and guess != language:
-                    language = guess
-                    result = self._decode(feats, language)
+        mel = wa.log_mel_spectrogram(audio, n_mels=self._model.dims.n_mels)
+        mel = wa.pad_or_trim(mel, wa.N_FRAMES, axis=-2).astype(mx.float16)
+        feats = self._model.embed_audio(mel[None])  # the heavy part, once
+        self._last_feats = feats
+        language = self.language
+        if not language:
+            _, probs = decoding.detect_language(self._model, feats)
+            choices = {k: v for k, v in probs[0].items() if k in among} or probs[0]
+            language = max(choices, key=choices.get)
+        result = self._decode(feats, language)
+        if not self.language and language in {"hi", "mr", "ne"}:
+            guess = marathi_or_hindi(result.text)
+            if guess and guess != language:
+                language = guess
+                result = self._decode(feats, language)
         if result.no_speech_prob > 0.6 and result.avg_logprob < -1.0:
             return ""  # noise, not speech: Whisper would otherwise make something up
         self.last_language = language
