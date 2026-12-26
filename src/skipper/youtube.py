@@ -51,6 +51,15 @@ def wants(text: str) -> tuple[str, str] | None:
     t = " ".join(re.sub(r"[,;:।]+|\.(?=\s|$)", " ", text).split())
     named = re.search(rf"(?<!\S){_B}(?!\S)", t)
     browser = BROWSERS[named.group()] if named else ""
+    t = re.sub(r"\bplaysongs?\b", "play song", t)
+    t = re.sub(rf"\s+(?:{_AND}\s+)?(?:search|find|look)(?: for)? (?:that|it|this)(?: (?:on|in) (?:{_YT}|{_B}))*$",
+               lambda m: " on youtube" if re.search(_YT, m.group()) else "", t)
+    # "play song on safari youtube from aashiqui 2": where to play it, said in the middle, goes to the end
+    if m := re.match(rf"^(play .*?)\s+(?:on|in)\s+((?:(?:{_B}|{_YT}|on|in|and)\s+)+)(?!(?:{_B}|{_YT}|on|in)(?:\s|$))(\S.*)$", t):
+        if re.search(_YT, m.group(2)) and not re.search(_YT, m.group(3)):
+            t = f"{m.group(1)} {m.group(3)} on youtube"
+        elif re.search(_YT, m.group(2)):
+            t = f"{m.group(1)} {m.group(3)}"
     if not re.search(_YT, t):
         song = _SONG.match(t)
         if song and not named and not _PLAYER.search(t) and not _MORE.search(t) and len(t) <= 150:

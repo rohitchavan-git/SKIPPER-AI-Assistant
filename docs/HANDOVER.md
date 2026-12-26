@@ -15,8 +15,9 @@ instead of adding to it. History belongs in git, plans in `DEVELOPMENT_PLAN.md`.
 - `claude/project-thread-4rgit0` is `main` plus the rest of Q17: numbered badges (`screen/choices.py`) and circling with
   the pointer (`circle.py`), and `play` (`youtube.py`): "play ... on YouTube" opens the first video. Reading YouTube's
   page was tested with a made-up page only: try it on the Mac, with Safari's Auto-Play setting.
-- Reported by the owner on 26 Dec 2026, still to be explained: a problem with speech
-  mode in the installed app. One cause found and fixed with made-up sound: a fan already on kept him listening for 25 s.
+- Also there, after the owner's reports of 26 Dec 2026: SKIPPER.app never listened for the wake word while idle (only
+  `skipper listen` in Terminal did); now it can (`app/wake_watch.py`, off by default). A loud room no longer keeps him
+  listening for 25 s: checked on the Mac with synthetic voices, but the longer pause in a loud room only on Linux.
 - The local `main` branch is behind GitHub's: update it before starting a new branch from it.
 
 ## Open

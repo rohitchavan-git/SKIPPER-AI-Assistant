@@ -143,6 +143,7 @@ class Config:
     pointer: str = "keep"  # keep: press buttons and fill fields without moving your pointer, when he can | move
     # The panel (`skipper app`)
     shortcut: str = "ctrl+space"  # opens the panel from any app
+    hands_free: str = "off"  # on | off: SKIPPER.app listens for the wake word all the time, on this Mac only
     listen_while_working: str = "on"  # on | off: while he works, "stop" or "Rohit, ..." stops or redirects him,
     #                                   and you can answer his questions by voice
     act_while_talking: str = "on"  # on | off: read your words as you speak, and open the app you name before you finish

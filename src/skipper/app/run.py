@@ -241,6 +241,8 @@ def run_app(cfg: Config, out: Console) -> int:  # pragma: no cover - needs a Mac
     # Ctrl+C in the terminal, or macOS asking us to quit: stop him, then quit.
     def quit_now(*_):
         controller.stop()
+        if controller._wake is not None:
+            controller._wake.close()
         bridge.close()
         app.terminate_(None)
 
@@ -249,6 +251,7 @@ def run_app(cfg: Config, out: Console) -> int:  # pragma: no cover - needs a Mac
 
     _KEEP.extend([app, ui, controller, hotkey, esc_key, log_file, lock, observer, bridge])
     controller.warm_up()
+    controller.listen_for_name()  # Settings > Listen for the wake word
 
     key = shortcut_label(shortcut) if not problem else "the menu bar icon"
     where = "" if bundle.in_app() else " Ctrl+C here quits."

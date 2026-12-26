@@ -17,6 +17,7 @@ PAGE = ('{"adSlotRenderer":{"videoId":"adadadadada"}},{"videoRenderer":{"videoId
 @pytest.mark.parametrize("said, line", [
     ("open the safari and youtube play song from ashique 2 movie", "play song from ashique 2 movie | Safari"),
     ("open safari search youtube and play song from ashique 2 movie", "play song from ashique 2 movie | Safari"),
+    ("playsong on safari youtube from ashique 2 search that on youtube", "play song from ashique 2 | Safari"),
     ("play song from ashique 2 movie", "play song from ashique 2 movie"),
     ("play a hindi song by arijit singh", "play hindi song by arijit singh"),
     ("Rohit, open Safari, go to YouTube and play Tum Hi Ho.", "play tum hi ho | Safari"),

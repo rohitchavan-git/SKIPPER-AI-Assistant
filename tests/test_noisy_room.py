@@ -24,13 +24,25 @@ def listen(room, talk=(60, 130), frames=300):
 @pytest.mark.parametrize("room", [10, 130, 200, 350, 500])
 def test_your_sentence_ends_when_you_do(room):
     ends = [at for kind, at in listen(room) if kind == "end"]
-    assert len(ends) == 1 and 4.4 < ends[0] < 5.1  # you stop at 3.9 s
+    assert len(ends) == 1 and 4.4 < ends[0] < 5.6  # you stop at 3.9 s
 
 
 @pytest.mark.parametrize("room", [200, 500])
 def test_talking_at_once_over_a_fan(room):
     ends = [at for kind, at in listen(room, talk=(0, 80)) if kind == "end"]
-    assert len(ends) == 1 and 2.9 < ends[0] < 3.6  # you stop at 2.4 s
+    assert len(ends) == 1 and 2.9 < ends[0] < 4.1  # you stop at 2.4 s
+
+
+@pytest.mark.parametrize("before", [0, 60])
+def test_a_pause_in_a_loud_room_doesnt_lose_the_rest(before):
+    """On the Mac, at -38 dB: "Open Notes and", 1.2 s of pause, "write buy milk" was cut at the pause."""
+    rng, vad, ends = random.Random(1), EnergyVAD(), []
+    for i in range(before + 250):
+        n = i - before
+        talking = 0 <= n < 40 or 80 <= n < 130
+        amp = 3000 * (0.3 + abs((i % 14) - 7) / 7) if talking else 412
+        ends += [n * 0.03 for kind, _ in vad.push(frame(rng, amp)) if kind == "end"]
+    assert len(ends) == 1 and ends[0] > 3.9
 
 
 def test_a_fan_alone_is_never_a_sentence():

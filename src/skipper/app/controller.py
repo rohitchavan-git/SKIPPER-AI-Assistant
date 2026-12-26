@@ -116,6 +116,8 @@ class Controller:
         self._answer: list[bool] = []
         self._answered = threading.Event()
         self._ears = None  # listening while he acts
+        self._wake = None  # listening for the wake word, any time (wake_watch.py)
+        self._waiting_for_you = False  # you said only his name: he waits for the request
         self._ears_mic = None
         self._pending: tuple[str, str] | None = None  # a new task said while he worked: (words, language)
         self._question = ""  # what he is asking now
@@ -407,6 +409,74 @@ class Controller:
             return True
         self.wait(2.0)  # the task that offered it may still be closing
         return self.submit(text)
+
+    # ---- the wake word, any time (Settings > Listen for the wake word) ---------------------
+
+    def listen_for_name(self) -> None:
+        """Start or stop listening for the wake word, as Settings says."""
+        on = (self.cfg.hands_free or "off").lower() == "on"
+        if not on:
+            watch, self._wake = self._wake, None
+            if watch is not None:
+                watch.close()
+            return
+        if self._wake is None:
+            from .wake_watch import WakeWatch
+
+            self._wake = WakeWatch(self.cfg, lambda level: (self._make_mic or default_mic)(self._wake_level(level)),
+                                   self.stt, self._not_now, self._called_with, on_called=self._called,
+                                   stop_waiting=self._stop_listening.is_set, note=self.view.note, log=self.log,
+                                   on_working=self._mic_works)
+        self._wake.start()  # again, if it had ended (his ears were a service's)
+
+    def _wake_level(self, heard: Callable[[float], None]) -> Callable[[float], None]:
+        def level(value: float) -> None:
+            heard(value)
+            if self._waiting_for_you:
+                self.view.level(value)
+
+        return level
+
+    def _mic_works(self) -> None:
+        try:
+            self.mic_marker().touch()
+        except OSError:
+            pass
+
+    def _not_now(self) -> bool:
+        """Not while he's busy, asking, or talking: he'd hear himself."""
+        speaker = getattr(self._assistant, "speaker", None)
+        return (self.busy or bool(getattr(speaker, "busy", False))
+                or time.monotonic() - getattr(speaker, "last_spoke", float("-inf")) < 0.4)
+
+    def _called(self, on: bool) -> None:
+        """You said only his name: the panel comes up listening, and goes back if you say nothing."""
+        self._waiting_for_you = on
+        if on:
+            self._stop_listening.clear()
+            self._come_up()
+            self._set("listening")
+        else:
+            self.view.level(0.0)
+            if not self.busy:
+                self._set("idle")
+
+    def _come_up(self) -> None:
+        called = getattr(self.view, "called", None)
+        if called is not None:
+            called()
+
+    def _called_with(self, request: str, language: str) -> None:
+        """"Rohit, open Notes", said with nothing pressed."""
+        def work() -> None:
+            self._set("thinking")
+            self.view.you(request)
+            if self.log:
+                self.log(f"you (called him, {language or '?'}): {request}")
+            self.assistant().handle(request, heard_style(language, request))
+
+        if self._start(work):
+            self._come_up()
 
     # ---- his ears, while he acts --------------------------------------------------------
 
@@ -942,9 +1012,12 @@ class Controller:
 
                 self.view.note(f"{NO_KEY}.")
             else:
+                self.listen_for_name()  # it stops with ears that aren't on this Mac
                 self.warm_up()  # the model on the Mac may need loading again
         elif field in {"control", "tts", "speed", "mouse_speed", "pointer", "model"}:
             self._rebuild()
+        elif field == "hands_free":
+            self.listen_for_name()
         elif field == "wake_word":
             self._listen_for(value)
         if field == "control" and self.on_control is not None:

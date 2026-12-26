@@ -833,6 +833,16 @@ class PanelUI(NSObject):
             self.panel.makeFirstResponder_(self.field)
 
     @objc.python_method
+    def called(self) -> None:
+        """You called him by name: the panel comes up, and the keyboard stays with your app."""
+        def run() -> None:
+            self.layout()
+            self.seen()
+            self.panel.orderFrontRegardless()
+
+        on_main(run)
+
+    @objc.python_method
     def toggle_panel(self) -> None:
         if self.state in {"acting", "guiding"}:  # the keyboard to his bar and back, without stopping him
             if self._typing:
@@ -977,7 +987,8 @@ class PanelUI(NSObject):
         view = FlippedView.alloc().initWithFrame_(NSMakeRect(0, 0, SETTINGS_W, 100))
         self.popups = {}
         y = 24
-        for s in (with_your_modes(s, self.controller.cfg.home) for s in SETTINGS):
+        home = self.controller.cfg.home if self.controller is not None else None
+        for s in (with_your_modes(s, home) if home is not None else s for s in SETTINGS):
             name = label(s.label, 13, (255, 255, 255, 1.0), NSFontWeightSemibold)
             name.setTextColor_(NSColor.labelColor())
             name.setAlignment_(2)  # right

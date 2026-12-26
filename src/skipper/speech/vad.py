@@ -40,6 +40,8 @@ class EnergyVAD:
     min_db: float = -50.0
     start_ms: float = 120.0
     hangover_ms: float = 700.0
+    loud_room_db: float = -42.0  # in a room louder than this, Whisper misreads the word a pause follows, so a
+    loud_room_ms: float = 700.0  # ... sentence gets this much longer before it counts as over
     preroll_ms: float = 300.0
     min_utterance_ms: float = 350.0
     max_utterance_s: float = 25.0
@@ -80,6 +82,9 @@ class EnergyVAD:
     @property
     def active(self) -> bool:
         return self._active
+
+    def hangover(self) -> float:
+        return self.hangover_ms + (self.loud_room_ms if self.noise_db > self.loud_room_db else 0.0)
 
     def threshold(self) -> float:
         return max(self.noise_db + self.margin_db, self.min_db) + self.boost_db
@@ -140,14 +145,14 @@ class EnergyVAD:
             self.paused = False
         else:
             self._silent_ms += ms
-        if self.offers and self._silent_ms < self.hangover_ms:
+        if self.offers and self._silent_ms < self.hangover():
             pause = not self.paused and self._silent_ms >= self.pause_ms
             first = not self._offered and voiced and self.spoken_ms >= self.first_offer_ms
             if pause or first:
                 self.paused = self.paused or pause
                 self._offered = True
                 events.append(("so_far", bytes(self._buf)))
-        if self._silent_ms >= self.hangover_ms or self._utter_ms >= self.max_utterance_s * 1000:
+        if self._silent_ms >= self.hangover() or self._utter_ms >= self.max_utterance_s * 1000:
             speech_ms = self._utter_ms - self._silent_ms
             utterance = bytes(self._buf)
             self.reset()
