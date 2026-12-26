@@ -15,7 +15,8 @@ instead of adding to it. History belongs in git, plans in `DEVELOPMENT_PLAN.md`.
 - `claude/project-thread-4rgit0` is `main` plus the rest of Q17: numbered badges (`screen/choices.py`) and circling with
   the pointer (`circle.py`), and `play` (`youtube.py`): "play ... on YouTube" opens the first video. Reading YouTube's
   page was tested with a made-up page only: try it on the Mac, with Safari's Auto-Play setting.
-- Reported by the owner on 26 Dec 2026, not understood yet: a problem with speech mode in the installed app.
+- Reported by the owner on 26 Dec 2026, still to be explained: a problem with speech
+  mode in the installed app. One cause found and fixed with made-up sound: a fan already on kept him listening for 25 s.
 - The local `main` branch is behind GitHub's: update it before starting a new branch from it.
 
 ## Open

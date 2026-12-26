@@ -16,6 +16,9 @@ PAGE = ('{"adSlotRenderer":{"videoId":"adadadadada"}},{"videoRenderer":{"videoId
 
 @pytest.mark.parametrize("said, line", [
     ("open the safari and youtube play song from ashique 2 movie", "play song from ashique 2 movie | Safari"),
+    ("open safari search youtube and play song from ashique 2 movie", "play song from ashique 2 movie | Safari"),
+    ("play song from ashique 2 movie", "play song from ashique 2 movie"),
+    ("play a hindi song by arijit singh", "play hindi song by arijit singh"),
     ("Rohit, open Safari, go to YouTube and play Tum Hi Ho.", "play tum hi ho | Safari"),
     ("open safari and play tum hi ho on youtube", "play tum hi ho | Safari"),
     ("play arijit singh on youtube", "play arijit singh"),
@@ -35,6 +38,7 @@ def test_a_song_to_play(said, line):
 
 @pytest.mark.parametrize("said", [
     "open safari", "open youtube", "play it on youtube", "play the next video on youtube", "play some music",
+    "play the songs from my library", "play a song by arijit singh on spotify",
     "open safari and play tum hi ho on youtube and send it to rahul", "open notes and play tum hi ho on youtube",
     "how do i play videos from youtube offline", "play", "youtube", "search youtube for pav bhaji",
     "open the youtube video i was watching",
@@ -100,3 +104,12 @@ def test_a_long_ramble_is_read_quickly():
     assert not instant.asks_play("open " + "and then " * 300 + "youtube x play y")
     assert not instant.asks_play("youtube par " * 300 + "x")
     assert time.monotonic() - start < 1
+
+
+def test_the_brain_is_told_that_playing_is_not_copying(tmp_path):
+    """On the Mac the brain said "I can't fetch copyrighted songs" and played nothing."""
+    from skipper.config import Config
+    from skipper.persona import build_system_prompt
+
+    system = build_system_prompt(Config(home=tmp_path), [])
+    assert ">> play <song" in system and "never refuse it for copyright" in system

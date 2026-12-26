@@ -26,13 +26,18 @@ _OPEN_AFTER = (r"(?:kholo|kholiye|khol do|khol ke|kholkar|khol kar|open karo|ख
                r"उघड|उघडा|उघडून)")
 _ON = r"(?:par|pe|per|mein|me|पर|पे|में|वर|मध्ये)"
 # What may come before "play" in English: only opening the browser or YouTube
-_LEAD = re.compile(rf"^(?:(?:open|launch|start|go|to|up|the|my|a|new|tab|app|website|browser|on|in|{_AND}|{_B}|{_YT})\s+)*$")
+_LEAD = re.compile(rf"^(?:(?:open|launch|start|go|visit|search|find|to|up|the|my|a|new|tab|app|website|browser|on|in|{_AND}|{_B}|{_YT})\s+)*$")
 _TAIL = re.compile(rf"\s+(?:on|in|from|using|with)\s+(?:the\s+|my\s+)?(?P<w>{_YT}|{_B}|(?:the )?browser)$")
 # "Safari kholo aur", "YouTube par": what may come before the song in Hindi, Hinglish and Marathi
 _FRONT = re.compile(rf"^(?:{_AND}\s+|(?:{_B}|{_YT})(?:\s*{_ON}|\s+{_OPEN_AFTER})\s+|(?:mera|meri|zara|मेरा|ज़रा|जरा)\s+)")
 _VERB = re.compile(r"\s+(?:play karo|play kar do|play kar|bajao|baja do|bajaiye|chalao|chala do|chalaiye|lagao|laga do|"
                    r"lagaiye|sunao|suna do|lav|lava|vajav|प्ले करो|प्ले कर दो|प्ले कर|बजाओ|बजा दो|बजाइए|चलाओ|चला दो|चलाइए|"
                    r"लगाओ|लगा दो|लगाइए|सुनाओ|सुना दो|लाव|लावा|वाजव|वाजवा|चालव|चालवा)$")
+# "play a song from Aashiqui 2": a song by name with no player named is looked for on YouTube
+_SONG = re.compile(r"^play (?:me |a |an |the |some |any |one )*(?P<w>(?:[\w-]+ )?(?:songs?|gaana|gaane|gana|gane|music video|"
+                   r"trailer) (?:from|of|by|called|named) \S.*)$")
+_PLAYER = re.compile(r"\b(?:spotify|music app|apple music|itunes|library|playlists?|downloads?|folder|files?|vlc|jiosaavn|"
+                     r"saavn|gaana app|wynk|hotstar|netflix|prime|my|on|in)\b")
 # More work after the song, or nothing named: the brain's to work out
 _MORE = re.compile(r"\b(?:and|then)\s+(?:then\s+)?(?:open|send|set|turn|make|write|search|close|tell|remind|add|share|"
                    r"download|pause|stop|go|put|lower|raise|mute|message|call)\b|\b(?:aur|phir) .*\b(?:karo|do|bhejo)$")
@@ -47,6 +52,9 @@ def wants(text: str) -> tuple[str, str] | None:
     named = re.search(rf"(?<!\S){_B}(?!\S)", t)
     browser = BROWSERS[named.group()] if named else ""
     if not re.search(_YT, t):
+        song = _SONG.match(t)
+        if song and not named and not _PLAYER.search(t) and not _MORE.search(t) and len(t) <= 150:
+            return song.group("w"), ""
         return None
     before, play, what = t.partition("play ") if t.startswith("play ") else t.partition(" play ")
     if play and _LEAD.match(f"{before.strip()} ".lstrip()):
