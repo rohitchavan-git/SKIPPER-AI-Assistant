@@ -32,6 +32,8 @@ SKIPPER reads this after an update to tell you what's new (menu bar icon > Check
 - "Open Safari and play Tum Hi Ho on YouTube" opens the video itself, not only the search page, and needs no screen control.
 - A fan or AC that is already on when you press the microphone no longer keeps him listening for 25 seconds.
 - Settings > Listen for the wake word: say "Rohit, open Notes" any time, with the panel closed. Off until you turn it on.
+- The panel's buttons work on the first click while another app is in front, and he hears quieter voices.
+- When he can't hear you he says why: the Microphone switch is off, no sound comes from it, or it's very quiet. Earphones you connect later are found.
 - Circle something with the pointer while you talk, and say "add these up" or "what does this say?".
 - Rename many files at once after seeing every new name, and fill in ordinary forms from what he knows about you.
 - The list of applications keeps itself: a form he filled in is on it, and "I sent it" marks it as applied.

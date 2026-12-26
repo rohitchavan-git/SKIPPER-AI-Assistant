@@ -22,6 +22,20 @@ class MicUnavailable(RuntimeError):
     pass
 
 
+_opening = threading.Lock()
+_open_now = [0]  # microphones open in this process: the list of devices is only read again when there are none
+
+
+def _refresh_devices(sd) -> None:
+    """PortAudio lists the devices once, when SKIPPER starts. Earphones connected or gone since then would leave him
+    listening to the wrong microphone, or to none, until he's restarted."""
+    try:
+        sd._terminate()
+        sd._initialize()
+    except Exception:  # an old list is better than no microphone
+        pass
+
+
 class Utterance(bytes):
     """One thing you said. It carries how much speech it holds: by the time it's read, the voice detector may be
     counting the next one."""
@@ -30,6 +44,8 @@ class Utterance(bytes):
 
 
 class Microphone:
+    peak_db = -120.0  # the loudest it has heard: -120 is no signal at all, not a quiet room
+
     def __init__(
         self,
         rate: int = RATE,
@@ -66,18 +82,23 @@ class Microphone:
             pass
 
     def start(self) -> None:
-        try:
-            self._stream = self.sd.RawInputStream(
-                samplerate=self.rate,
-                channels=1,
-                dtype="int16",
-                blocksize=int(self.rate * FRAME_MS / 1000),
-                device=self.device,
-                callback=self._callback,
-            )
-            self._stream.start()
-        except Exception as e:
-            raise MicUnavailable(f"could not open the microphone: {e}") from e
+        with _opening:
+            if not _open_now[0]:
+                _refresh_devices(self.sd)
+            try:
+                self._stream = self.sd.RawInputStream(
+                    samplerate=self.rate,
+                    channels=1,
+                    dtype="int16",
+                    blocksize=int(self.rate * FRAME_MS / 1000),
+                    device=self.device,
+                    callback=self._callback,
+                )
+                self._stream.start()
+            except Exception as e:
+                self._stream = None
+                raise MicUnavailable(f"could not open the microphone: {e}") from e
+            _open_now[0] += 1
         self.vad.offers = self.on_so_far is not None
         self._running.set()
         self._thread = threading.Thread(target=self._loop, name="skipper-mic", daemon=True)
@@ -85,12 +106,15 @@ class Microphone:
 
     def stop(self) -> None:
         self._running.clear()
-        if self._stream is not None:
-            try:
-                self._stream.stop()
-                self._stream.close()
-            except Exception:
-                pass
+        stream, self._stream = self._stream, None
+        if stream is not None:
+            with _opening:
+                try:
+                    stream.stop()
+                    stream.close()
+                except Exception:
+                    pass
+                _open_now[0] -= 1
         thread = getattr(self, "_thread", None)
         if thread is not None and thread is not threading.current_thread():
             thread.join(timeout=1)
@@ -116,6 +140,7 @@ class Microphone:
             if self.muted.is_set():
                 self._reset.set()
                 continue
+            self.peak_db = max(self.peak_db, rms_db(frame))
             if self.on_level is not None:
                 try:
                     self.on_level(level(frame))

@@ -18,6 +18,9 @@ instead of adding to it. History belongs in git, plans in `DEVELOPMENT_PLAN.md`.
 - Also there, after the owner's reports of 26 Dec 2026: SKIPPER.app never listened for the wake word while idle (only
   `skipper listen` in Terminal did); now it can (`app/wake_watch.py`, off by default). A loud room no longer keeps him
   listening for 25 s: checked on the Mac with synthetic voices, but the longer pause in a loud room only on Linux.
+- "Doesn't hear me, can't click" (owner, 26 Dec 2026): two tries at the microphone ended without a request and nothing in
+  the log said why. Now app.log and the panel say why, quieter speech counts, new earphones are found, macOS's question is waited for,
+  and the panel's buttons take the first click. None of it tried on the Mac; the cause there isn't known.
 - The local `main` branch is behind GitHub's: update it before starting a new branch from it.
 
 ## Open

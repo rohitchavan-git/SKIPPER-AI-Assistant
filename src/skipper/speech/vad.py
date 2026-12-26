@@ -37,7 +37,7 @@ def rms_db(pcm: bytes) -> float:
 class EnergyVAD:
     rate: int = 16000
     margin_db: float = 12.0
-    min_db: float = -50.0
+    min_db: float = -56.0  # a quiet voice, or one across the room, in a quiet room
     start_ms: float = 120.0
     hangover_ms: float = 700.0
     loud_room_db: float = -42.0  # in a room louder than this, Whisper misreads the word a pause follows, so a

@@ -37,6 +37,7 @@ from ..speech.patience import hear_out, join, patient
 from ..suggest import SHOW_S, Suggestions
 from ..wake import find_wake
 
+SILENT_DB = -90.0  # quieter than any room: the microphone is off, muted or a device without sound
 LISTEN_FOR_S = 10.0  # how long to wait for you to start talking
 _READY = "\u2713 prepared"  # a card for what he prepared, not a next step (no kind of suggestion looks like this)
 ASK_TIMEOUT_S = 120.0  # an unanswered question counts as no
@@ -117,6 +118,8 @@ class Controller:
         self._answered = threading.Event()
         self._ears = None  # listening while he acts
         self._wake = None  # listening for the wake word, any time (wake_watch.py)
+        self.mic_access: Callable[[], bool | None] = lambda: True  # run.py: does macOS let him hear you?
+        self.on_mic_blocked = None  # () -> None, run.py: opens the Microphone page of System Settings
         self._waiting_for_you = False  # you said only his name: he waits for the request
         self._ears_mic = None
         self._pending: tuple[str, str] | None = None  # a new task said while he worked: (words, language)
@@ -423,11 +426,40 @@ class Controller:
         if self._wake is None:
             from .wake_watch import WakeWatch
 
-            self._wake = WakeWatch(self.cfg, lambda level: (self._make_mic or default_mic)(self._wake_level(level)),
+            self._wake = WakeWatch(self.cfg, lambda level: self._open_mic(self._wake_level(level)),
                                    self.stt, self._not_now, self._called_with, on_called=self._called,
                                    stop_waiting=self._stop_listening.is_set, note=self.view.note, log=self.log,
                                    on_working=self._mic_works)
         self._wake.start()  # again, if it had ended (his ears were a service's)
+
+    def _open_mic(self, on_level: Callable[[float], None]):
+        """The microphone, once macOS allows it. MicUnavailable says what to do."""
+        from ..speech.mic import MicUnavailable
+
+        allowed = self.mic_access()
+        if allowed is None:
+            raise MicUnavailable("macOS is still asking whether I may use the microphone. Click Allow, then try again.")
+        if not allowed:
+            raise MicUnavailable("macOS isn't letting me use the microphone. In System Settings > Privacy & Security > "
+                                 "Microphone, turn SKIPPER on, then try again.")
+        return (self._make_mic or default_mic)(on_level)
+
+    def _heard_nothing(self, mic) -> str:
+        """What to say when nothing came, and why, when the microphone's own level tells."""
+        peak = getattr(mic, "peak_db", None)
+        if peak is None:
+            return "I didn't hear anything."
+        from ..speech.mic import input_device_name
+
+        name = input_device_name() or "the microphone"
+        if self.log:
+            self.log(f"heard nothing: {name}, loudest {peak:.0f} dB, needed {mic.vad.threshold():.0f} dB")
+        where = "Choose your microphone in System Settings > Sound > Input."
+        if peak < SILENT_DB:
+            return f"No sound at all came from {name}. {where}"
+        if peak < mic.vad.threshold():
+            return f"I heard only something very quiet from {name}. Talk closer to it, or raise its input volume. {where}"
+        return "I didn't hear anything."
 
     def _wake_level(self, heard: Callable[[float], None]) -> Callable[[float], None]:
         def level(value: float) -> None:
@@ -738,9 +770,13 @@ class Controller:
         self._set("listening")
         self._note_pointer()  # what your pointer is on as you start talking: maybe "this" (Q17)
         try:
-            mic = (self._make_mic or default_mic)(self.view.level)
+            mic = self._open_mic(self.view.level)
         except MicUnavailable as e:
             self.view.note(str(e))
+            if self.log:
+                self.log(f"microphone: {e}")
+            if self.on_mic_blocked is not None and self.mic_access() is False:
+                self.on_mic_blocked()
             return
         opened: list[str] = []  # the app opened while you talked
         held: list[str] = []  # what you said before a pause he is waiting through (#14)
@@ -815,6 +851,8 @@ class Controller:
             while pcm is None:
                 pcm = mic.get(timeout=0.1)
                 if self._quiet.is_set():
+                    if self.log:
+                        self.log("listening: stopped before you finished")
                     return
                 if self._stop_listening.is_set():
                     break
@@ -838,7 +876,7 @@ class Controller:
                 elif more:
                     text = join(text, read(more)[0])
         if not pcm:
-            self.view.note("I didn't hear anything.")
+            self.view.note(self._heard_nothing(mic))
             return
         self._set("thinking")
         if not text:
@@ -846,6 +884,8 @@ class Controller:
         if not text or self._quiet.is_set():
             if not text:
                 self.view.note("I couldn't make out any words.")
+                if self.log:
+                    self.log(f"listening: no words in what was heard (loudest {getattr(mic, 'peak_db', 0.0):.0f} dB)")
             return
         try:
             self.mic_marker().touch()  # the microphone works here: his ears may listen while he acts
