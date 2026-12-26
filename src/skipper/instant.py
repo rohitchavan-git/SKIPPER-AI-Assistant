@@ -25,6 +25,7 @@ import time
 from dataclasses import dataclass, field
 
 from .durations import parse_duration, say_duration
+from .youtube import wants as wants_video
 
 
 @dataclass
@@ -56,7 +57,7 @@ _BATTERY = re.compile(r"^(?:(?:what(?:'s| is) (?:my |the )?)?battery(?: level| s
 _SEARCH = re.compile(r"^(?:search|google|look up)(?: the web)?(?: for)? (.+)$")
 # A web address in it ("look up the total on localhost:8765/orders"): something to read on that page, not a search
 _ADDRESS = re.compile(r"localhost|https?://|\b[\w-]+\.(?:com|in|org|net|io|dev|app|co)\b|:\d{2,5}\b")
-_YOUTUBE = re.compile(r"^(?:play (.+?) on youtube|youtube (.+)|search youtube for (.+))$")
+_YOUTUBE = re.compile(r"^(?:youtube (.+)|search youtube for (.+))$")
 
 # The basics (#5), in English, Hinglish, Hindi and Marathi. Up and down words first: बढ़ाओ, वाढव, kam karo...
 _UP = r"(?:badhao|badha do|badhaao|tez karo|zyada karo|बढ़ाओ|बढाओ|बढ़ा दो|बढा दो|ज़्यादा करो|ज्यादा करो|वाढव|वाढवा|जास्त कर)"
@@ -193,6 +194,11 @@ _ACTIVITY = re.compile(
     r"(?:दिखाओ|दिखा दो|दिखाइए|खोलो|दाखव|दाखवा|उघड|उघडा)$")
 
 
+def asks_play(text: str, wake_word: str = "rohit") -> bool:
+    """ "Open Safari and YouTube, play a song from Aashiqui 2": a video to start, not work on screen."""
+    return wants_video(_normalize(text, wake_word)) is not None
+
+
 def asks_activity(text: str, wake_word: str = "rohit") -> bool:
     return bool(_ACTIVITY.match(_normalize(text, wake_word)))
 
@@ -324,6 +330,9 @@ def match(text: str, title: str = "Boss", wake_word: str = "rohit", now: float |
             return Instant(f"Timer set for {say_duration(seconds)}{named}.", [f"timer {seconds}s {label}".strip()])
     if _BATTERY.match(t):
         return Instant("", ["battery"])
+    if (play := wants_video(t)) is not None:
+        what, browser = play
+        return Instant("", [f"play {what}" + (f" | {browser}" if browser else "")])
     if m := _YOUTUBE.match(t):
         query = next(g for g in m.groups() if g)
         if not re.search(r"\b(and|then)\b", query):

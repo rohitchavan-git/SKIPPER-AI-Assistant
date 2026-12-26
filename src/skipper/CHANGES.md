@@ -29,6 +29,7 @@ SKIPPER reads this after an update to tell you what's new (menu bar icon > Check
 - Modes (Job hunt, Study, Game dev, or your own), About you, and your own writing style learned from text you select.
 - Memory per project, and "what did you do last week?".
 - "No, the red one": when several things fit, he puts a number on each, and you click it or say which.
+- "Open Safari and play Tum Hi Ho on YouTube" opens the video itself, not only the search page, and needs no screen control.
 - Circle something with the pointer while you talk, and say "add these up" or "what does this say?".
 - Rename many files at once after seeing every new name, and fill in ordinary forms from what he knows about you.
 - The list of applications keeps itself: a form he filled in is on it, and "I sent it" marks it as applied.

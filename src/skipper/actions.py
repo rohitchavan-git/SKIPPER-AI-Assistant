@@ -32,14 +32,14 @@ from .durations import parse_duration, say_duration
 from .languages import phrase
 from .memory import Memory
 
-VERBS = {"open_app", "open_url", "search", "youtube", "volume", "timer", "battery", "note", "remember", "forget",
+VERBS = {"open_app", "open_url", "search", "youtube", "play", "volume", "timer", "battery", "note", "remember", "forget",
          "calc", "brightness", "focus", "screenshot", "findfile", "trash", "putback", "paste", "toggle", "clear",
          "reminder", "event", "draft", "agenda", "routine", "rename", "renames", "shortcut", "recap", "history", "jobprofile", "applied",
          "prepare"}
 ALIASES = {
     "open": "open_app", "launch": "open_app", "app": "open_app", "openapp": "open_app",
     "url": "open_url", "browse": "open_url", "openurl": "open_url", "web": "search", "google": "search",
-    "play": "youtube", "yt": "youtube", "vol": "volume", "remind": "timer", "save_note": "note",
+    "yt": "youtube", "vol": "volume", "remind": "timer", "save_note": "note",
     "calculate": "calc", "math": "calc", "compute": "calc",
     "dnd": "focus", "donotdisturb": "focus", "do_not_disturb": "focus", "screencapture": "screenshot",
     "find_file": "findfile", "locate": "findfile", "bright": "brightness",
@@ -54,7 +54,7 @@ ALIASES = {
 }
 _APP_NAME = re.compile(r"^[\w\u0900-\u097F][\w\u0900-\u097F .&'+-]{0,59}$")  # Hindi and Marathi names too
 _DOMAIN = re.compile(r"^[a-z0-9-]+(\.[a-z0-9-]+)+(/\S*)?$", re.I)
-MAX_TEXT = {"search": 200, "youtube": 200, "note": 1000, "remember": 300, "forget": 100, "calc": 200, "findfile": 80,
+MAX_TEXT = {"search": 200, "youtube": 200, "play": 230, "note": 1000, "remember": 300, "forget": 100, "calc": 200, "findfile": 80,
             "putback": 80, "paste": 20000, "reminder": 260, "event": 260, "draft": 5400,
             "routine": 360, "applied": 220, "prepare": 400, "history": 100, "shortcut": 80}
 # System switches he flips with one line of AppleScript or a system tool (#4): what you say -> his name for it
@@ -211,7 +211,7 @@ def check(a: Action) -> Action:
 
 
 # Why a command can't be taken back (journal.py). Not listed: he can take it back (see Actions.undo).
-_WHY = {"open_app": "app", "open_url": "web", "search": "web", "youtube": "web", "calc": "nothing",
+_WHY = {"open_app": "app", "open_url": "web", "search": "web", "youtube": "web", "play": "web", "calc": "nothing",
         "findfile": "nothing", "putback": "nothing", "paste": "screen", "clear": "nothing", "draft": "draft",
         "agenda": "nothing", "recap": "nothing", "history": "nothing", "shortcut": "other", "prepare": "nothing"}
 
@@ -281,7 +281,7 @@ class Actions:
         if self.dry_run and action.verb != "calc":  # a sum changes nothing: worked out even in a dry run
             self.log(f"dry run, would run: {desc}")
             return None
-        later = {"calc", "renames", "shortcut"}  # a sum logs its own line; the others ask first
+        later = {"calc", "renames", "shortcut", "play"}  # play says what it found; a sum logs its own line; the others ask first
         if action.verb not in later:
             self.log(done)
         self._undo, self._record, self.needs_screen = None, action.verb != "battery", ""
@@ -344,6 +344,31 @@ class Actions:
     def _run_youtube(self, a: Action) -> str | None:
         webbrowser.open("https://www.youtube.com/results?" + urllib.parse.urlencode({"search_query": a.arg}))
         return None
+
+    def _run_play(self, a: Action) -> str | None:
+        """Start a video: the first one YouTube finds, in the browser named after | (else your usual one)."""
+        from .youtube import first_video
+
+        what, _, browser = (part.strip() for part in a.arg.partition("|"))
+        found = first_video(what)
+        if found is None:  # the results, at least, and he says it isn't playing
+            url = "https://www.youtube.com/results?" + urllib.parse.urlencode({"search_query": what})
+        else:
+            url = f"https://www.youtube.com/watch?v={found[0]}"
+        if not (browser and self.system == "Darwin" and self._open_in(browser, url)):
+            webbrowser.open(url)
+        if found is None:
+            return phrase("play_results", self.lang, what=what)
+        return phrase("playing", self.lang, what=found[1] or what)
+
+    @staticmethod
+    def _open_in(browser: str, url: str) -> bool:
+        """Open an address in the browser you named. False when it isn't one, or isn't installed."""
+        from .screen.safety import browser as is_browser
+        from . import apps
+
+        name = apps.resolve(browser) or browser
+        return is_browser(name) and _run(["open", "-a", name, url]).returncode == 0
 
     def _run_volume(self, a: Action) -> str | None:
         if self.system == "Darwin":

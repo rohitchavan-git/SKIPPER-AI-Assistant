@@ -515,7 +515,8 @@ class Assistant:
         self._asked = text
         self._said_now = []  # what he says about this request (the screen agent won't say it again)
         try:
-            start = self.opening(text)
+            # "open Safari and play ... on YouTube" starts with an app too, but needs no clicking
+            start = None if instant.asks_play(text, self.cfg.wake_word) else self.opening(text)
             if start is not None:
                 self.last_request = text
                 return self._handle_opening(text, start, language, opened)

@@ -30,7 +30,7 @@ def test_time_and_date_without_a_model():
         ("how much battery is left", "battery"),
         ("search for pav bhaji recipe", "search pav bhaji recipe"),
         ("look up the weather in pune", "search the weather in pune"),
-        ("play arijit singh on youtube", "youtube arijit singh"),
+        ("play arijit singh on youtube", "play arijit singh"),
     ],
 )
 def test_instant_commands(text, action):

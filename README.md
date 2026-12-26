@@ -442,7 +442,7 @@ He knows you followed a step when you click within about 48 points of its centre
 
 Ctrl+C stops him mid-sentence; press it again to quit. Saying "stop" or "never mind" also works, and "goodbye" ends the session.
 
-Things he understands without a model: *what time is it, what's the date, open Safari, open github.com, volume 40, volume up, mute, set a 10 minute timer for tea, how much battery is left, search for pav bhaji recipe, play lo-fi on YouTube, what did you do today, undo that, what will you never do, stop, goodbye*. Everything else goes to ChatGPT, which can use the same commands, plus the screen.
+Things he understands without a model: *what time is it, what's the date, open Safari, open github.com, volume 40, volume up, mute, set a 10 minute timer for tea, how much battery is left, search for pav bhaji recipe, play lo-fi on YouTube, open Safari and YouTube and play a song from Aashiqui 2, YouTube par lofi chalao, what did you do today, undo that, what will you never do, stop, goodbye*. Everything else goes to ChatGPT, which can use the same commands, plus the screen.
 
 ## How he replies
 
@@ -524,6 +524,7 @@ On it, Boss. Pulling that up.
 | `open_app <name>` | Opens an installed app by the name you use: "chrome" is Google Chrome, "vs code" Visual Studio Code, "सेटिंग्ज" System Settings, "व्हॉट्सॲप" WhatsApp; a close spelling finds it, and a miss says "Did you mean …?". The list of your apps stays on your Mac |
 | `open_url <address>` | Opens an http(s) address in the browser |
 | `search <query>` / `youtube <query>` | Web or YouTube search in the browser |
+| `play <song or video> \| <browser>` | Opens the first video YouTube finds, in the browser you named or your usual one. He reads YouTube's search page for this, with no account or key; if he can't, he opens the results and says so. Whether it starts by itself is up to the browser: in Safari, Settings > Websites > Auto-Play > youtube.com > Allow All Auto-Play |
 | `volume <0-100\|up\|down\|mute\|unmute>` | System volume |
 | `timer <duration> <label>` | Chimes and tells you when it is done (while SKIPPER is running) |
 | `battery` | Tells you the battery level |

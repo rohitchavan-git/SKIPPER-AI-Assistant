@@ -1328,6 +1328,18 @@ PHRASES: dict[str, dict[str, str]] = {
         "mr": "यानंतर: {text}",
         "hinglish": "Iske baad: {text}",
     },
+    "playing": {
+        "en": "Opened {what} on YouTube.",
+        "hi": "YouTube पर {what} खोल दिया।",
+        "mr": "YouTube वर {what} उघडलं.",
+        "hinglish": "YouTube par {what} khol diya.",
+    },
+    "play_results": {
+        "en": "I couldn't pick a video for {what}, so I opened the YouTube results. Click the one you want.",
+        "hi": "{what} के लिए मैं वीडियो नहीं चुन पाया, इसलिए YouTube के नतीजे खोल दिए। जो चाहिए उस पर क्लिक कीजिए।",
+        "mr": "{what} साठी मी व्हिडिओ निवडू शकलो नाही, म्हणून YouTube चे निकाल उघडले. हवा तो क्लिक करा.",
+        "hinglish": "{what} ke liye main video nahi chun paya, isliye YouTube ke results khol diye. Jo chahiye us par click kijiye.",
+    },
     "opening": {
         "en": "Opening {app}.",
         "hi": "{app} खोल रहा हूँ।",
