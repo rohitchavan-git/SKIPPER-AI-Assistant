@@ -4,6 +4,7 @@ SKIPPER reads this after an update to tell you what's new (menu bar icon > Check
 
 ## 0.15.0
 
+- He can read what you say again: on Macs with a recent MLX (the engine under his hearing), every spoken request failed.
 - FRIDAY is now SKIPPER: the command, the app, the settings and his folder (~/.skipper), with your old settings moved over.
 - He asks before what can't be undone, in every mode, and the question comes up beside the button too.
 - He never types passwords, codes, PINs or card numbers, never presses Submit, never approves UPI payments or places trades, and leaves CAPTCHAs to you.

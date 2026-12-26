@@ -21,6 +21,9 @@ instead of adding to it. History belongs in git, plans in `DEVELOPMENT_PLAN.md`.
 - "Doesn't hear me, can't click" (owner, 26 Dec 2026): two tries at the microphone ended without a request and nothing in
   the log said why. Now app.log and the panel say why, quieter speech counts, new earphones are found, macOS's question is waited for,
   and the panel's buttons take the first click. None of it tried on the Mac; the cause there isn't known.
+- MLX 0.33 ties a model to the thread that loaded it: Whisper was loaded on one thread and read from others, so the
+  installed app could read nothing. All of Whisper's work now goes through one thread (`speech/one_thread.py`).
+  Never call MLX outside `GPU.run`; `tests/test_speech_thread.py` also tries the real model, on a Mac only.
 - The local `main` branch is behind GitHub's: update it before starting a new branch from it.
 
 ## Open
