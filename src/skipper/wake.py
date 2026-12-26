@@ -16,7 +16,7 @@ DEFAULT_WAKE_WORD = "rohit"
 # Ways speech-to-text spells a wake word it half-heard, in Latin letters and in Devanagari
 # (how Whisper writes the name inside a Hindi or Marathi sentence).
 _SOUNDALIKES = {
-    "rohit": ["rohit", "rohith", "rohit's", "rohits", "rohet", "rohitt", "ro hit",
+    "rohit": ["rohit", "rohith", "rohit's", "rohits", "rohet", "rohitt", "ro hit", "row hit", "roe hit", "rowhit",
               "रोहित", "रोहीत", "रोहिट", "रोहित्", "रोहितजी", "रोहित जी"],
     "skipper": ["skipper", "skiper", "skipper's", "skippers", "skip him", "skippar", "skip per",
                 "स्किपर", "स्कीपर", "स्किप्पर", "स्कीप्पर"],
