@@ -21,6 +21,10 @@ instead of adding to it. History belongs in git, plans in `DEVELOPMENT_PLAN.md`.
 - "Doesn't hear me, can't click" (owner, 26 Dec 2026): two tries at the microphone ended without a request and nothing in
   the log said why. Now app.log and the panel say why, quieter speech counts, new earphones are found, macOS's question is waited for,
   and the panel's buttons take the first click. None of it tried on the Mac; the cause there isn't known.
+- `claude/siri-panel` is `main` plus the owner's wish of 26 Dec 2026 to look, answer and be set up like Siri: dark glass and
+  an orb (`app/orb.py` has its movements, `app/ui.py` draws it), Settings > Responses and Voice, settings in parts, Delete
+  history. The default changed: a spoken request is answered aloud. Written on Linux: the drawing, the glass and the
+  voices have never run on a Mac, and `tests/test_look.py` is skipped on Linux. Look there first.
 - The local `main` branch is behind GitHub's: update it before starting a new branch from it.
 
 ## Open

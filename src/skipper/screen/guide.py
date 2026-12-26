@@ -216,13 +216,13 @@ def render_png(steps: list[GuideStep], followed: int, screen_w: float, screen_h:
                 lx = cx - RING - 10 - box_w if label_left(cx, box_w, screen_w) else cx + RING + 10
                 lx = max(8.0, min(lx, screen_w - 8 - box_w))
                 ly = max(8.0, min(cy - box_h / 2, H - 8 - box_h))
-                box = NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(  # a glass capsule, as in Skydive
+                box = NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(  # a glass capsule
                     NSMakeRect(lx, ly, box_w, box_h), box_h / 2, box_h / 2)
                 outline(box, 0.5, s.halo)
                 if now:
                     _glass(box)
                 else:  # steps still to come: fainter
-                    _rgba((33, 41, 74, 215)).setFill()
+                    _rgba((20, 21, 26, 215)).setFill()
                     box.fill()
                 _draw(attr, lx + 11, H - (ly + box_h / 2) - th / 2, tw + 2, th, H)
     return canvas.png()

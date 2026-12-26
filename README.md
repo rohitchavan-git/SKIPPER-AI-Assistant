@@ -10,7 +10,7 @@ A personal assistant on ChatGPT that sees your screen and uses your apps. Talk o
 - **Sees and acts:** "Rohit, start a new note called Groceries" opens Notes, clicks and types. "Rohit, where's dark mode?" points at the switch.
 - **Runs on your ChatGPT plan or your Claude plan:** through OpenAI's Codex CLI or Anthropic's Claude Code, so there is no API key and no per-token bill. An OpenAI API key works too, and is faster.
 - **Hindi, Marathi, Hinglish and ~100 more languages:** speak in any of them and he understands. He answers in English unless you pick another reply language (or "Same as you speak"), on screen in the right script. Speech is understood on the Mac itself, with no key.
-- **A Skydive-style panel:** `skipper app` puts a floating bar on screen. Press ⌃Space in any app, talk or type, and his answer appears in the bar. His icon in the menu bar (his dot and a small waveform) opens it and its settings.
+- **A panel like Siri's:** `skipper app` puts a floating bar of dark glass on screen, with an orb that listens, thinks and speaks. Press ⌃Space in any app, talk or type, and his answer appears in the bar, and aloud when you spoke. His icon in the menu bar (his dot and a small waveform) opens it and its settings.
 - **Full access, if you want it:** `--control full` lets him act on your voice commands without asking first, the way you would use the Mac yourself. He still asks before spending money, sending, posting or sharing, accepting terms or giving permission, changing a security or account setting, and anything that can't be taken back.
 - **Real-life tasks, in any app on your Mac:** "what's my average if I buy 5 more?", an EMI, GST or a bill split get an exact answer with the working, never mental arithmetic; he opens any installed app by the name you use ("chrome", "व्हॉट्सॲप"), chooses its menu commands by name, sets price alerts and reads charts. Trades stay yours: he fills the order in and you press Buy or Sell.
 - **Shows you how, step by step:** in guide mode he draws numbered steps with arrows on screen, ticks each one off as you click it, and shows what comes next.
@@ -185,9 +185,9 @@ A floating bar appears near the bottom of the screen, and his icon in the menu b
 
 **Permissions, once:** as an app, SKIPPER has his own permissions, apart from the terminal's. The panel says what's missing. Open menu bar icon > **Permissions…** and turn SKIPPER on under Accessibility (clicking and typing) and Screen Recording (seeing the screen); macOS asks about the microphone the first time you press it. **menu bar icon > Start at Login** opens him when you log in.
 
-- **Type** a request and press Return, or **press the microphone** and talk. While you talk, a waveform moves; click it when you're done (he also stops listening when you pause). Hindi, Marathi, Hinglish and the rest work here too.
+- **Type** a request and press Return, or **press the microphone** or the orb and talk. While you talk, the orb grows and the colours in it follow your voice, with your words under it; click it, or Done, when you're finished; Cancel drops it (he also stops listening when you pause). Hindi, Marathi, Hinglish and the rest work here too.
 - **Or just call him:** turn on Settings > **Listen for the wake word**, then say "Hi Rohit, open Notes" any time, with the panel closed ("Rohit, open Notes" works too). "Hi Rohit" on its own brings the panel up listening for six seconds. It is off until you turn it on, because the microphone then stays on (macOS shows its orange dot, and Bluetooth earphones may switch to call sound). Everything said near the Mac is read by Whisper on the Mac itself; what doesn't have the wake word is dropped at once, never logged, saved or sent, so it doesn't work with Sarvam or another service for ears. He doesn't listen while he is busy or talking, or while the Mac is locked.
-- **His answer appears in the bar**, under what you asked, with what he has done ticked off below it ("✓ Opened Notes", "✓ Typed “Groceries”"). While he works he speaks up only to start, to tell you something unexpected, and with the result, and calls you Boss (बॉस in Hindi and Marathi) once, not in every sentence. With Replies set to Spoken aloud he also says it.
+- **His answer appears in the bar**, under what you asked, with what he has done ticked off below it ("✓ Opened Notes", "✓ Typed “Groceries”"). While he works he speaks up only to start, to tell you something unexpected, and with the result, and calls you Boss (बॉस in Hindi and Marathi) once, not in every sentence. He also says it when you spoke to him; a typed request is answered on screen only (Settings > Responses: Automatic, Prefer spoken or Prefer silent).
 - **Stop** (the round button, or Esc) stops him listening, talking or acting. While he uses your apps, Esc twice stops him too.
 - **Take over any time:** move the mouse or type in another app and he lets go at once (“Go ahead. I'll carry on when you're done.”), and the bar says *Your turn · Carry on (Return) or Stop*. Once you've been still for 2 seconds with his app still in front and no password field focused, he counts down (“Carrying on in 3…”; moving the mouse cancels it) and takes a fresh look. If you've switched to another app or are typing a password, he takes no screenshot at all until you click Carry on, press Return, or say “carry on”; then he brings his app forward first. Say “wait”, “hold on”, “ruko” or “थांबा” and he waits for Carry on the same way. If you're still busy after two minutes (ten when it's your turn) he hands the screen back. Settings > When you take over can make him stop instead.
 - **Questions get Yes and No buttons**, such as "Shall I place the order for ₹4,999?". Moving the mouse to click them doesn't count as taking over.
@@ -293,13 +293,20 @@ prepared" and Activity do too, and `skipper prepared` prints it. It stays for th
 - A routine does it too when its request starts with `prepare:` ("every weekday at 8, prepare: my agenda and notes for
   today"): no panel, only the card.
 
-### How he looks: Skydive's
+### How he looks: Siri's
 
-The panel, his captions, the pointer's label and the guide's numbered steps are drawn the way Skydive
-looks: deep blue glass with a bright edge. Before you've said anything the panel is just a glass capsule,
-"Talk or type", with a round white microphone at its right end; it grows to show what you asked, him
-answer and what he's doing, and the round button becomes Stop while he works. The pointer and the
-numbered steps are Skydive blue.
+The panel is dark, nearly colourless glass (the Mac's own Liquid Glass from macOS 26, a dark blur before that, solid
+with Reduce Transparency), as Siri is on macOS 27. The colour is in the orb: a wave that follows your voice while he
+listens and moves while he speaks, and a ring of light that goes round while he thinks. Before you've said anything the
+panel is just a bar, "Ask anything", with the orb at its left end and a round white microphone at its right; it grows
+to show what you asked, his answer and what he's doing, and the round button becomes Stop while he works. With Reduce
+Motion on the orb changes without moving. The pointer and the numbered steps stay blue.
+
+**Settings, as Siri's:** the first part of his settings has what Siri's settings on the Mac have: listening for the wake
+word ("Hi Rohit"), the keyboard shortcut, language, voice (the voices on your Mac), Responses, suggestions, and, at the
+end, Delete SKIPPER's history. "Allow Siri when locked" has no match on purpose: he never listens while the Mac is
+locked. Deleting the history removes what you asked and what he did (`journal.jsonl` and `app.log`), and with it Undo
+for those steps; what he remembers about you stays.
 
 Everything he draws (the panel, captions, rings and numbered steps) is left out of the screenshots he
 takes, so the model sees your screen as it is: never his own caption, or a ring it might take for a
@@ -453,7 +460,7 @@ Things he understands without a model: *what time is it, what's the date, open S
 | `system` | The computer's own voice. On macOS he uses **Rishi** (Indian English) if installed, else Daniel | nothing |
 | `openai[:voice]` | `gpt-4o-mini-tts` (voice ash), instructed to sound like a calm, witty Indian English AI | `OPENAI_API_KEY` |
 | `elevenlabs[:voice_id]` | Any ElevenLabs voice, including a custom one you make | `ELEVENLABS_API_KEY` |
-| `sarvam[:speaker]` | Sarvam's `bulbul:v3` (speaker shubh): Hindi, Marathi, eight other Indian languages and Indian English, each sentence in the language it's written in. Also in Settings > Replies | `SARVAM_API_KEY` |
+| `sarvam[:speaker]` | Sarvam's `bulbul:v3` (speaker shubh): Hindi, Marathi, eight other Indian languages and Indian English, each sentence in the language it's written in. Also in Settings > Voice | `SARVAM_API_KEY` |
 | `off` | Text in the terminal only | |
 
 His replies are always printed in the terminal too.
@@ -563,8 +570,8 @@ On it, Boss. Pulling that up.
 He keeps a journal of every step he takes, in `~/.skipper/journal.jsonl`. It never leaves your computer.
 
 - **"What did you do today?"** ("aaj kya kiya", "आज क्या किया", "आज काय केलं") tells you how many steps he took and the latest three.
-- **He waits through your pauses** (#14): stop after "open Notes and…", "Rahul ko…" or "नोट्स खोलो और…" and he listens 2 seconds more for the rest. If you're already talking again when he has read the first part, he takes both as one request. A sentence that sounds finished is answered right away; clicking the waveform always ends the wait. Settings > Your pauses.
-- **Short spoken replies** (#14): with Replies spoken aloud, the panel shows a long reply whole and he reads out its first sentences, then "The rest is in the panel." A question he ends on is always read out. "Read the rest" ("baaki sunao", "बाकी पढ़ो", "बाकीचं वाच") reads the remainder; ask him to read something out loud, or pick Settings > Long replies aloud > All of it, to hear everything. `skipper listen` and `chat`, with no panel, still read out everything.
+- **He waits through your pauses** (#14): stop after "open Notes and…", "Rahul ko…" or "नोट्स खोलो और…" and he listens 2 seconds more for the rest. If you're already talking again when he has read the first part, he takes both as one request. A sentence that sounds finished is answered right away; clicking the orb or Done always ends the wait. Settings > Your pauses.
+- **Short spoken replies** (#14): when he answers aloud, the panel shows a long reply whole and he reads out its first sentences, then "The rest is in the panel." A question he ends on is always read out. "Read the rest" ("baaki sunao", "बाकी पढ़ो", "बाकीचं वाच") reads the remainder; ask him to read something out loud, or pick Settings > Long replies aloud > All of it, to hear everything. `skipper listen` and `chat`, with no panel, still read out everything.
 - **"Do it again"** ("phir se karo", "फिर से करो", "पुन्हा कर") repeats your last request, whatever it was (#12).
 - **"Undo that"** ("undo karo", "वापस करो", "परत कर") takes back his last step when it changed his own files or
   settings: a note, something he remembered or forgot, the volume, or a timer that hasn't gone off yet. He
@@ -641,7 +648,7 @@ src/skipper/
   mcp.py          `skipper mcp`: SKIPPER as an MCP tool for Claude Code
   bridge.py       the socket between `skipper mcp` and the panel
   providers/      chatgpt (Codex CLI, default), openai_compat (API key and local models), anthropic, demo
-  app/            the panel: ui.py (PyObjC windows), controller.py (its logic), hotkey.py (⌃Space), settings.py,
+  app/            the panel: ui.py (PyObjC windows), orb.py (the orb's movements), controller.py (its logic), hotkey.py (⌃Space), settings.py,
                   bundle.py (SKIPPER.app and Start at Login), permissions.py, run.py
   screen/         agent.py (the loop), capture.py, hands.py, ax.py (the button under a click, pressing it),
                   overlay.py (pointer), guide.py (numbered steps that follow your clicks), displays.py (which display he sees), caption.py (his replies),
@@ -674,6 +681,7 @@ Flags win over `SKIPPER_*` environment variables, which win over a `.env` file (
 | | `SKIPPER_RING` | `on` (a ring on the control, with what he'll do, a moment before each click) or `off` |
 | | `SKIPPER_NARRATE` | `key` (in Live and Full access, he speaks the steps that change something, and writes the rest in the panel) or `every` (#10) |
 | | `SKIPPER_PAUSES` | `wait` (pause mid-sentence and he waits for the rest) or `answer` (he answers what he has) (#14) |
+| | `SKIPPER_RESPONSES` | `automatic` (in the panel: aloud when you speak, on screen only when you type), `spoken` or `silent` |
 | | `SKIPPER_SPOKEN_REPLIES` | `short` (with a voice, he reads out the start of a long reply and the panel shows the rest) or `all` (#14) |
 | | `SKIPPER_TEXT_SIZE` | `normal`, `large` or `larger`: what he says in the panel (Q16) |
 | | `SKIPPER_SUGGEST` | `some` (a next step when a task ends: at most one every 20 minutes and four a day), `often`, or `off` (#16) |

@@ -198,7 +198,7 @@ def build(out_root: Path, pictures: bool = True, evals: Path = EVALS, today: str
         "",
         "## Pictures",
         "",
-        "pictures/ has the panel as it opens (just the \u201cTalk or type\u201d capsule), after a task, working "
+        "pictures/ has the panel as it opens (just the \u201cAsk anything\u201d bar with the orb), after a task, working "
         "and asking for a yes, a caption with Marathi and English, the pointer and numbered guide steps. SKIPPER "
         "follows Skydive's look: deep blue glass with a bright edge.",
         "",

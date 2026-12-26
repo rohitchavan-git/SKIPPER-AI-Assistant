@@ -11,7 +11,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from ..languages import LANGUAGE_NAMES
-from ..config import OLD_PREFIX, PREFIX
+from ..config import OLD_PREFIX, ON_SCREEN, PREFIX
 from ..modes import BUILT_IN, Modes
 from ..screen.hands import KEYCODES, parse_keys
 
@@ -71,9 +71,26 @@ def _reply_languages() -> tuple[tuple[str, str], ...]:
 
 REPLY_LANGUAGE = Setting("reply_language", "Reply language", _reply_languages(),
                          "He understands whatever you speak; this is the language he answers in.")
-REPLIES = Setting("tts", "Replies", (("On screen", "screen"), ("Spoken aloud", "system"),
-                                     ("Spoken aloud by Sarvam, for Hindi and Marathi", "sarvam")),
-                  "Sarvam's voice needs your Sarvam key, and what he says goes to Sarvam.")
+VOICE = Setting("tts", "Voice", (("Automatic: Rishi, or Daniel", "system"),
+                                 ("Sarvam, for Hindi and Marathi", "sarvam")),
+                "The voices on this Mac; add more in System Settings > Accessibility > Read & Speak. Sarvam's voice "
+                "needs your Sarvam key, and what he says goes to Sarvam.")
+RESPONSES = Setting("responses", "Responses", (("Automatic", "automatic"), ("Prefer spoken responses", "spoken"),
+                                               ("Prefer silent responses", "silent")),
+                    "Automatic: speak and he answers aloud, type and he answers on screen only. The panel always "
+                    "shows what he says.")
+
+
+def with_your_voices(setting: Setting, voices: list[tuple[str, str]]) -> Setting:
+    """Settings > Voice, with the voices on this Mac (speech/tts.py, mac_voices)."""
+    from ..speech.tts import voices_to_pick
+
+    if setting.field != "tts":
+        return setting
+    first, *rest = setting.choices
+    return replace(setting, choices=(first, *voices_to_pick(voices), *rest))
+
+
 EARS = Setting("stt", "Your voice is understood", (("On this Mac", "auto"), ("By Sarvam, for Hindi and Marathi", "sarvam")),
                "On this Mac: your voice never leaves it. Sarvam: your recordings go to Sarvam, on your own key "
                "(in Terminal: skipper key set sarvam).")
@@ -85,7 +102,9 @@ def shown_choice(setting: Setting, value: str) -> str | None:
         return value
     vendor = (value or "").split(":")[0]
     if setting.field == "tts":
-        return vendor if vendor == "sarvam" else "system" if vendor in {"system", "openai", "elevenlabs"} else "screen"
+        if vendor == "sarvam":
+            return vendor
+        return "system" if vendor in ON_SCREEN | {"system", "openai", "elevenlabs"} else None  # off: no voice at all
     if setting.field == "stt":  # never "On this Mac" for ears that send your voice elsewhere
         return vendor if vendor == "sarvam" else "auto" if vendor in {"mlx", "local", "whisper", "whisper-local"} else None
     return None
@@ -150,7 +169,7 @@ PAUSES = Setting("pauses", "Your pauses", (("He waits for the rest", "wait"), ("
                  "Stop in the middle of a sentence (\u201copen Notes and \u2026\u201d) and he waits 2 seconds for the "
                  "rest. A finished sentence is answered right away either way.")
 SPOKEN = Setting("spoken_replies", "Long replies aloud", (("The first sentences", "short"), ("All of it", "all")),
-                 "With Replies spoken aloud: he says the answer and the panel shows the rest. \u201cRead the "
+                 "When he answers aloud: he says the answer and the panel shows the rest. \u201cRead the "
                  "rest\u201d reads it out.")
 SOUNDS = Setting("sounds", "Sounds", (("On", "on"), ("Off", "off")),
                  "Four short sounds: he's listening, he heard you, he needs you, he's done.")
@@ -240,5 +259,13 @@ SHORTCUTS = ("ctrl+space", "alt+space", "ctrl+alt+space", "cmd+shift+space", "ct
 SHORTCUT = Setting("shortcut", "Open SKIPPER", tuple((shortcut_label(c), c) for c in SHORTCUTS),
                    "If ⌃Space switches your keyboard language, pick another shortcut.")
 
-SETTINGS = (SHORTCUT, BRAIN, CONTROL, CHECKER, LANGUAGE, REPLY_LANGUAGE, EARS, REPLIES, SPOKEN, SPEED, MOUSE, TAKEOVER, POINTER,
-            EARLY, PAUSES, KEEP, HANDS_FREE, LISTEN, SOUNDS, NARRATE, SUGGEST, TONE, MODE, TEXT_SIZE, PRIVATE, BRIDGE)
+# The settings window, part by part. The first has what Siri's settings on the Mac have, in their order; "Allow Siri
+# when locked" is left out on purpose: he never listens while the Mac is locked.
+SECTIONS: tuple[tuple[str, tuple[Setting, ...]], ...] = (
+    ("Calling him and his answers", (HANDS_FREE, SHORTCUT, LANGUAGE, REPLY_LANGUAGE, VOICE, RESPONSES, SPOKEN, SUGGEST)),
+    ("Hearing you", (EARS, EARLY, PAUSES, LISTEN)),
+    ("Using your Mac", (CONTROL, CHECKER, MOUSE, POINTER, TAKEOVER, KEEP, NARRATE, BRIDGE)),
+    ("The brain", (BRAIN, SPEED, TONE, MODE, PRIVATE)),
+    ("The panel", (TEXT_SIZE, SOUNDS)),
+)
+SETTINGS = tuple(s for _, part in SECTIONS for s in part)

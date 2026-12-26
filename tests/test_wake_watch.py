@@ -165,16 +165,16 @@ def test_its_in_settings_and_off_at_first():
     assert s.choices[0][1] == "off" == Config().hands_free and s.env == "SKIPPER_HANDS_FREE"
 
 
-@pytest.mark.parametrize("heard, request", [
+@pytest.mark.parametrize("heard, wanted", [
     ("Hi Rohit", ""), ("Hi, Rohit.", ""), ("Hi Rohit, open Notes", "open Notes"), ("Hi. Rohit. Open Notes.", "Open Notes"),
     ("High Rohit open Notes", "open Notes"), ("Hai Rohit, open Notes", "open Notes"), ("Hirohit, open Notes", "open Notes"),
     ("Hirohito, open Notes", "open Notes"), ("हाय रोहित, नोट्स उघड", "नोट्स उघड"), ("हाय रोहित", ""),
     ("हायरोहित नोट्स उघड", "नोट्स उघड"), ("Rohit, open Notes", "open Notes"), ("mausam kaisa hai Rohit", "mausam kaisa hai"),
 ])
-def test_hi_rohit_however_its_written(heard, request):
+def test_hi_rohit_however_its_written(heard, wanted):
     from skipper.wake import find_wake
 
-    assert find_wake(heard, "rohit") == (True, request)
+    assert find_wake(heard, "rohit") == (True, wanted)
 
 
 def test_hi_alone_or_to_someone_else_isnt_for_him():

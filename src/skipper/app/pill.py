@@ -29,9 +29,9 @@ class _Capsule(NSView):  # pragma: no cover - draws
         from AppKit import NSBezierPath
 
         path = NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(self.bounds(), H / 2, H / 2)
-        NSColor.colorWithSRGBRed_green_blue_alpha_(0.11, 0.12, 0.16, 0.94).setFill()
+        NSColor.colorWithSRGBRed_green_blue_alpha_(0.09, 0.09, 0.11, 0.94).setFill()
         path.fill()
-        NSColor.colorWithSRGBRed_green_blue_alpha_(0.59, 0.75, 1.0, 0.55).setStroke()
+        NSColor.colorWithSRGBRed_green_blue_alpha_(1.0, 1.0, 1.0, 0.22).setStroke()
         path.setLineWidth_(1.0)
         path.stroke()
 

@@ -45,6 +45,20 @@ def split_spec(spec: str) -> tuple[str, str]:
     return vendor.lower(), rest.strip()
 
 
+# `--tts` values without a sound: on screen, or in the terminal only
+ON_SCREEN = {"screen", "caption", "captions", "subtitles"}
+NO_VOICE = ON_SCREEN | {"off", "none", "text", "print"}
+
+
+def panel_voice(cfg: "Config") -> str:
+    """The voice the panel answers with (Settings > Responses and Voice), as a --tts value; "off" for none.
+    "screen", the default, is the Mac's own voice there: the panel shows every reply anyway."""
+    if (cfg.responses or "automatic").lower() == "silent":
+        return "off"
+    vendor = split_spec(cfg.tts)[0]
+    return "system" if vendor in ON_SCREEN else "off" if vendor in NO_VOICE else cfg.tts
+
+
 def system_name() -> str:
     return {"Darwin": "macOS", "Windows": "Windows", "Linux": "Linux"}.get(platform.system(), platform.system())
 
@@ -164,6 +178,8 @@ class Config:
     narrate: str = "key"  # key | every: in Live and Full access, speak only the steps that matter, or all (#10)
     suggest: str = "some"  # off | some | often: a next step when a task ends, never while you're idle (#16)
     pauses: str = "wait"  # wait | answer: pause mid-sentence and he waits for the rest, or answers what he has (#14)
+    responses: str = "automatic"  # automatic | spoken | silent, as Siri's: in the panel, automatic answers aloud
+    #                               when you speak and on screen only when you type
     spoken_replies: str = "short"  # short | all: with a voice, the panel shows the whole reply and he reads out
     #                                the first sentences, or everything (#14)
     ring: str = "on"  # on | off: before each click, a ring on the control with what he'll do, for a moment (Q14)

@@ -20,13 +20,14 @@ import random
 import threading
 import time
 from contextlib import contextmanager
+from dataclasses import replace
 from typing import Callable
 
 from . import instant
 from .actions import Actions
 from .checklist import short
 from .circle import for_the_brain as circle_for_the_brain
-from .config import Config, split_spec
+from .config import NO_VOICE, Config, panel_voice, split_spec
 from .console import Console
 from .selection import (
     for_the_brain,
@@ -72,7 +73,6 @@ ON_IT_S = 1.2  # no word from the brain after this long: "On it…" on screen (Q
 # Reading out only the start of a long reply (#14): two sentences, more if they're tiny ("On it, Boss."), fewer if
 # they're long. One short sentence left over is simply said: "the rest is in the panel" would take as long.
 ALOUD_SENTENCES, ALOUD_AT_LEAST, ALOUD_AT_MOST, ALOUD_ONE_MORE = 2, 80, 220, 120
-NO_VOICE = {"screen", "caption", "captions", "subtitles", "off", "none", "text", "print"}
 _CANT = {"cant_undo_app", "cant_undo_web", "cant_undo_nothing", "cant_undo_gone", "cant_undo_failed", "cant_undo_taken",
          "cant_undo_draft"}
 
@@ -132,6 +132,7 @@ class Assistant:
         self._unfinished = False  # a screen task in this request didn't finish: no suggestion after it
         self.keyboard = None  # the panel's bar, when there is one (see screen/hands.py)
         self.panel = False  # the panel shows his replies, so a long one needn't all be read out (#14)
+        self._silent = False  # this request is answered on screen only (the panel, aloud())
         self._aloud: list[str] | None = None  # sentences of this reply read out so far; None: read out everything
         self._held: list[str] = []  # sentences of this reply only shown so far
         # What you circled with the pointer as you talked, (area, names): the panel sets it (Q17)
@@ -416,9 +417,20 @@ class Assistant:
         self.out.her(text)
         return text
 
+    def aloud(self, on: bool) -> None:
+        """The panel, for the request that's coming: answer it aloud, or on screen only (Settings > Responses)."""
+        self._silent = not on
+        self.speaker.muted = not on
+
+    def _voice(self) -> str:
+        """The voice this reply is spoken with, as a --tts value."""
+        if not self.panel:
+            return self.cfg.tts
+        return "off" if self._silent else panel_voice(self.cfg)
+
     def _says_the_start(self, text: str) -> bool:
         """Whether a long reply to this request is read out only at the start (Settings > Long replies aloud)."""
-        return (self.panel and split_spec(self.cfg.tts)[0] not in NO_VOICE
+        return (self.panel and split_spec(self._voice())[0] not in NO_VOICE
                 and (getattr(self.cfg, "spoken_replies", "short") or "short").lower() == "short"
                 and not instant.asks_aloud(text))
 
@@ -877,7 +889,7 @@ class Assistant:
             recent = " ".join(m["content"] for m in self.history[-4:] if m["role"] == "user")  # "and its deadline?"
             facts, projects = self.memory.facts_for(f"{text} {recent}", mode)
             about = self.memory.about()
-        system = build_system_prompt(self.cfg, facts, instructions=self.memory.instructions(),
+        system = build_system_prompt(replace(self.cfg, tts=self._voice()), facts, instructions=self.memory.instructions(),
                                      heard=language, shown=starts, about=about, mode=(mode, self.modes.lines(mode)),
                                      style=self._how_you_write(), projects=projects)
         messages = self.history + [{"role": "user", "content": text + self._selection_for(text)

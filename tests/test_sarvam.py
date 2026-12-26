@@ -12,7 +12,7 @@ import pytest
 
 from skipper import config
 from skipper.app.controller import Controller
-from skipper.app.settings import EARS, REPLIES, SETTINGS, shown_choice
+from skipper.app.settings import EARS, SETTINGS, VOICE, shown_choice
 from skipper.config import Config
 from skipper.speech import tts
 from skipper.speech.ears import Ears
@@ -204,8 +204,8 @@ def test_settings_never_say_on_this_mac_when_your_voice_leaves_it():
     assert shown_choice(EARS, "auto") == shown_choice(EARS, "mlx:small") == shown_choice(EARS, "local:base") == "auto"
     assert shown_choice(EARS, "sarvam:saaras:v4") == "sarvam"
     assert shown_choice(EARS, "openai") is None and shown_choice(EARS, "groq") is None
-    assert shown_choice(REPLIES, "sarvam:ritu") == "sarvam" and shown_choice(REPLIES, "openai:ash") == "system"
-    assert shown_choice(REPLIES, "off") == "screen"
+    assert shown_choice(VOICE, "sarvam:ritu") == "sarvam" and shown_choice(VOICE, "openai:ash") == "system"
+    assert shown_choice(VOICE, "screen") == "system" and shown_choice(VOICE, "off") is None
 
 
 # ---- his voice -------------------------------------------------------------------------------

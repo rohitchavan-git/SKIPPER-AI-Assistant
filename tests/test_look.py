@@ -1,4 +1,4 @@
-"""Skydive's look: the panel is a blue glass capsule until something has been said. And nothing
+"""Siri's look: the panel is a dark glass bar with an orb until something has been said. And nothing
 SKIPPER draws on screen ends up in the screenshots his brain reads."""
 
 import sys
@@ -20,14 +20,56 @@ def panel():
     p.status_item.statusBar().removeStatusItem_(p.status_item)  # the menu bar icon it made
 
 
-def test_a_fresh_panel_is_just_the_talk_or_type_capsule(panel):
+def test_a_fresh_panel_is_just_the_bar_with_the_orb(panel):
     from skipper.app import ui
 
     panel.set_state("idle")
     assert panel.box.compact and panel.panel.frame().size.height == ui.INPUT_H + 10
-    assert panel.field.placeholderAttributedString().string() == "Talk or type"
+    assert panel.field.placeholderAttributedString().string() == "Ask anything"
     assert panel.name_label.isHidden() and not panel.mic_button.isHidden()
     assert panel.mic_button.superview() is panel.box  # the round button sits inside the capsule
+    orb, field = panel.orb.frame(), panel.field.frame()
+    assert orb.origin.x + orb.size.width <= panel.box.frame().origin.x + field.origin.x  # the orb isn't under the text
+
+
+def test_while_you_talk_it_is_the_orb_your_words_and_two_buttons(panel):
+    from skipper.app import ui
+
+    did = []
+    panel.controller = type("C", (), {"stop_listening": lambda self: did.append("done"),
+                                      "stop": lambda self: did.append("cancel"), "busy": True, "talking": False})()
+    panel.you("the last request")
+    panel.her("Its answer.")
+    panel.set_state("listening")
+    assert panel.orb.frame().size.width == ui.ORB_BIG and panel.box.isHidden()
+    assert panel.you_label.isHidden() and panel.reply_label.isHidden()  # room for this request
+    panel.hearing("open Notes")
+    assert not panel.you_label.isHidden() and panel.you_label.stringValue().startswith("open Notes")
+    panel.level(0.8)
+    assert panel.orb.orb.level == 0.8
+    panel.done_button.performClick_(None)
+    panel.orb.mouseDown_(None)  # clicking the orb says the same
+    panel.cancel_button.performClick_(None)
+    assert did == ["done", "done", "cancel"]
+    panel.set_state("thinking")
+    assert panel.done_button.isHidden() and panel.cancel_button.isHidden() and not panel.box.isHidden()
+    assert panel.done_button.keyEquivalent() == ""  # Return is the field's again
+
+
+def test_the_light_around_the_orb_fades_out(panel):
+    """It was a flat purple ring with a hard edge in the first pictures from a Mac."""
+    panel.set_state("listening")
+    panel.orb.orb.hear(0.8)
+    for _ in range(15):
+        panel.orb.orb.step(1 / 30)
+    rep = panel.orb.bitmapImageRepForCachingDisplayInRect_(panel.orb.bounds())
+    panel.orb.cacheDisplayInRect_toBitmapImageRep_(panel.orb.bounds(), rep)
+    wide, middle = rep.pixelsWide(), rep.pixelsHigh() // 2
+
+    def light(out: float) -> float:  # 0: the middle of the orb, 1: the edge of its view
+        return rep.colorAtX_y_(int(wide * (0.5 + out / 2)) - 1, middle).alphaComponent()
+
+    assert light(0.86) > 0.1 and light(0.98) < light(0.86) / 3
 
 
 def test_it_grows_once_you_ask_and_shows_stop_while_she_works(panel):

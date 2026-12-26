@@ -362,7 +362,7 @@ def test_everything_is_read_out(tmp_path, ask, options):
 
 
 def test_replies_on_screen_are_unchanged(tmp_path):
-    a, provider = replying(tmp_path, LONG, tts="screen")
+    a, provider = replying(tmp_path, LONG, responses="silent")
     a.handle("what's new")
     assert " ".join(a.speaker.said) == LONG and SHOWN not in provider.calls[0][0]
 

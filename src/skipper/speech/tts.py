@@ -148,6 +148,25 @@ def mac_voices() -> list[tuple[str, str]]:
 MAC_VOICES = ("Rishi", "Daniel")
 
 
+# Voices for Settings > Voice: these languages, without macOS's joke voices
+VOICE_PLACES = {"en_IN": "English, India", "en_GB": "English, UK", "en_US": "English, US", "en_AU": "English, Australia",
+                "en_IE": "English, Ireland", "en_ZA": "English, South Africa", "hi_IN": "Hindi", "mr_IN": "Marathi"}
+_JOKES = {"Albert", "Bad News", "Bahh", "Bells", "Boing", "Bubbles", "Cellos", "Fred", "Good News", "Jester", "Junior",
+          "Kathy", "Organ", "Ralph", "Superstar", "Trinoids", "Whisper", "Wobble", "Zarvox"}
+
+
+def voices_to_pick(voices: list[tuple[str, str]]) -> tuple[tuple[str, str], ...]:
+    """(what you see, the --tts value) for the voices on this Mac, the Indian ones first."""
+    places, seen, out = list(VOICE_PLACES), set(), []
+    for name, place in sorted(((voice_base(n), p.replace("-", "_")) for n, p in voices),
+                              key=lambda v: (places.index(v[1]) if v[1] in places else 99, v[0])):
+        if place not in VOICE_PLACES or name in _JOKES or name in seen:
+            continue
+        seen.add(name)
+        out.append((f"{name} ({VOICE_PLACES[place]})", f"system:{name}"))
+    return tuple(out)
+
+
 class SystemVoice:
     name = "system"
 
@@ -405,6 +424,7 @@ class Speaker:
         self._gen = 0
         self._pending = 0
         self._current: Clip | None = None
+        self.muted = False  # this request is answered on screen only: what is said now makes no sound
         self.last_spoke = 0.0  # time.monotonic() when the last sentence finished
         threading.Thread(target=self._prepare_loop, name="skipper-tts-prepare", daemon=True).start()
         threading.Thread(target=self._play_loop, name="skipper-tts-play", daemon=True).start()
@@ -415,7 +435,7 @@ class Speaker:
 
     def say(self, text: str) -> None:
         text = text.strip()
-        if not text:
+        if not text or self.muted:
             return
         with self._lock:
             self._pending += 1

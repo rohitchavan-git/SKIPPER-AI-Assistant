@@ -126,12 +126,12 @@ def _tail_that_fits(text: str, size: float, width: float, max_h: float) -> str:
     return "… " + " ".join(words[lo:])
 
 
-GLASS_TOP, GLASS_BOTTOM = (58, 72, 116, 248), (33, 41, 74, 248)  # Skydive's blue glass, as in the panel
-GLASS_EDGE = (255, 255, 255, 88)
+GLASS_TOP, GLASS_BOTTOM = (44, 46, 54, 246), (20, 21, 26, 246)  # Siri's dark glass, as in the panel
+GLASS_EDGE = (255, 255, 255, 60)
 
 
 def _glass(path) -> None:
-    """Fill a path with the blue glass, lighter at the top, and give it a bright edge."""
+    """Fill a path with the dark glass, lighter at the top, and give it a bright edge."""
     from AppKit import NSGradient
 
     NSGradient.alloc().initWithStartingColor_endingColor_(_rgba(GLASS_BOTTOM), _rgba(GLASS_TOP)) \
@@ -196,7 +196,7 @@ def label_png(label: str, ring: int, accent: tuple, scale: int = 2) -> tuple[byt
         if label:
             lx = cx + ring + 10
             box = NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
-                NSMakeRect(lx, cy - box_h / 2, box_w, box_h), box_h / 2, box_h / 2)  # a capsule, as in Skydive
+                NSMakeRect(lx, cy - box_h / 2, box_w, box_h), box_h / 2, box_h / 2)  # a capsule
             _glass(box)
             _draw(attr, lx + 11, (h_pt - th) / 2, tw + 2, th, h_pt)
     return canvas.png(), w_pt, h_pt, int(cx), int(round(cy))

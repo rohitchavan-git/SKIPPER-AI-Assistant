@@ -34,10 +34,13 @@ SKIPPER reads this after an update to tell you what's new (menu bar icon > Check
 - Settings > Listen for the wake word: say "Hi Rohit, open Notes" any time, with the panel closed. Off until you turn it on.
 - The panel's buttons work on the first click while another app is in front, and he hears quieter voices.
 - When he can't hear you he says why: the Microphone switch is off, no sound comes from it, or it's very quiet. Earphones you connect later are found.
+- A new look, like Siri's on macOS 27: a bar of dark glass and an orb whose colours follow your voice, go round while he thinks and move while he speaks.
+- Speak and he answers aloud, type and he answers on screen only (Settings > Responses). Pick any voice on your Mac in Settings > Voice.
+- Settings in parts, Siri's first, and Delete SKIPPER's history.
 - Circle something with the pointer while you talk, and say "add these up" or "what does this say?".
 - Rename many files at once after seeing every new name, and fill in ordinary forms from what he knows about you.
 - The list of applications keeps itself: a form he filled in is on it, and "I sent it" marks it as applied.
 - Plain requests such as "turn on dark mode" no longer go through the screen, he checks that a setting really changed, and he can run your own Shortcuts after you click Yes.
-- Sarvam for Hindi and Marathi, if you choose it: to understand you (Settings > Your voice is understood) and as his voice (Settings > Replies), on your own key (`skipper key set sarvam`). Whisper on your Mac stays the default.
+- Sarvam for Hindi and Marathi, if you choose it: to understand you (Settings > Your voice is understood) and as his voice (Settings > Voice), on your own key (`skipper key set sarvam`). Whisper on your Mac stays the default.
 - "Do it again", an end-of-day recap and tomorrow's agenda, routines when a file lands in a folder, Settings > Narration and Text size, and Aadhaar numbers kept masked.
 - A next step when a task ends, on a card with Do it, Not now and Never for this, never while you're idle; Settings > Suggestions from Quiet to Chatty.

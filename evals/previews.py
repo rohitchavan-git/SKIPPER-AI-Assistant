@@ -31,9 +31,18 @@ def draw(out: Path) -> list[Path]:
     out.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
     panel = ui.PanelUI.alloc().init()
+    panel.tint.on_glass = False  # the Mac's glass shows only on a real screen: these are the solid look
     panel.set_state("idle")
-    written.append(out / "panel-start.png")  # nothing said yet: just the capsule
+    written.append(out / "panel-start.png")  # nothing said yet: just the bar with the orb
     _save_view(panel.panel.contentView(), written[-1])
+    panel.set_state("listening")
+    panel.hearing("put the order total in a new note")
+    panel.orb.orb.hear(0.7)
+    for _ in range(12):
+        panel.orb.orb.step(1 / 30)
+    written.append(out / "panel-listening.png")
+    _save_view(panel.panel.contentView(), written[-1])
+    panel.set_state("thinking")
     panel.you("put the order total in a new note")
     panel.her("Order #1042 comes to ₹2,345, Boss.")
     panel.her("I've written it in a new note called Order total.")
@@ -45,6 +54,8 @@ def draw(out: Path) -> list[Path]:
             panel.you("buy the blue mug")
             panel.her("Place the order for the blue mug for ₹499?")
         panel.set_state(state)
+        for _ in range(40):  # the orb gets there over time
+            panel.orb.orb.step(1 / 30)
         path = out / f"panel{suffix}.png"
         _save_view(panel.panel.contentView(), path)
         written.append(path)

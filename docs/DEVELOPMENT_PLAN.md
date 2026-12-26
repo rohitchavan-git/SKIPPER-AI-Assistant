@@ -26,7 +26,7 @@ From OpenAI's [Skydive page](https://learn.chatgpt.com/docs/features/skydive), r
 | Starts acting while you are still talking; interrupt and redirect by talking | ✓ (Start while you talk; "stop", "Rohit, …") |
 | Sees live screen video | ◐ a fresh screenshot before every step (live video: Wave 4) |
 | Shows text, annotates and draws on screen | ✓ captions, the pointer, numbered guide steps |
-| A glass capsule: "Talk or type", a waveform while listening, a round white button | ✓ the same: deep blue glass, the capsule alone until you've said something |
+| A glass capsule: "Talk or type", a waveform while listening, a round white button | ✓ since 26 Dec 2026 in Siri's look instead (the owner's wish): dark glass, "Ask anything", an orb while listening, thinking and speaking |
 | **Move the mouse or type to take over; it resumes when you pause** | ✓ **new in 0.12:** he lets go, waits until you've been still for 2 s, takes a fresh look and carries on |
 | Stop cancels; Esc twice within a second stops | ✓ |
 | Settings: shortcut, custom instructions, model speed, mouse speed, keep focus, reset memory | ✓ all six, plus language, replies, what happens when you take over |
