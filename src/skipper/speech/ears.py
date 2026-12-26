@@ -4,6 +4,7 @@ stop him or give him a new task.
     "stop", "bas", "cancel", "Rohit!"                -> on_stop()
     "wait", "hold on", "ruko", "थांबा"                -> on_pause() (he lets go until you say carry on)
     "carry on", "aage karo", "पुढे कर"                 -> on_carry_on()
+    while his badges are up: "two", "the red one"    -> on_choice(words) (which one you mean)
     "Rohit, open Safari instead"                     -> on_redirect("open Safari instead", language)
     while he asks: "haan", "हो", "no", "nako"         -> on_answer(True / False)
     anything else (people talking, the TV)            -> ignored
@@ -48,6 +49,7 @@ class Ears:
         languages: tuple[str, ...] = (),
         on_pause: Callable[[], bool] | None = None,
         on_carry_on: Callable[[], bool] | None = None,
+        on_choice: Callable[[str], bool] | None = None,
     ) -> None:
         self.mic, self.stt, self.wake_word = mic, stt, wake_word
         self.on_stop, self.on_redirect, self.on_answer = on_stop, on_redirect, on_answer
@@ -56,6 +58,7 @@ class Ears:
         self.on_refused_yes = on_refused_yes
         self.on_unsure_yes = on_unsure_yes  # a yes to these ears never counts: tell you to use the button
         self.on_pause, self.on_carry_on = on_pause, on_carry_on  # "wait" and "carry on" (review N1)
+        self.on_choice = on_choice  # "the red one", "two", while his numbered badges are up (Q17)
         self.languages = languages  # what you speak: short words are only heard as one of these
         self._expecting = False
         self._accept_yes = True
@@ -172,6 +175,9 @@ class Ears:
             self._log(f"heard stop: {text}")
             self.on_stop()
             return "stop"
+        if self.on_choice is not None and not short and words and self.on_choice(words):
+            self._log(f"heard which one: {text}")
+            return "choice"
         if addressed and not short:
             self._log(f"new task: {rest}")
             self.on_redirect(rest, heard_style(language, rest))

@@ -380,6 +380,10 @@ A task ends when it's done, when he needs your OK and you say no, when you stop 
 
 **"This one"** (Q17): when you start talking or typing in the panel, he notes the control under your pointer. If you then say "what does this do?", "click that one", "ye kya hai", "इसे खोलो" or "हे काय आहे", the brain is told what your pointer was on ('the "Add alert" button in Safari'). It's read once, as you start, and only goes with requests that say "this", "that" or "here".
 
+**Circle it** (Q17): while you talk to the panel, circle part of the screen with the pointer, with no click and no key held, and say "add these up" or "what does this say?". The brain gets the names of up to 8 controls or pieces of text inside, and when he looks at the screen he's told which part you circled. A circle counts only when you say "this", "these" or "here", and never over a password manager or a banking page.
+
+**"No, the red one"** (Q17): when two or more things fit what you said and he can't tell which, he puts a number on each and asks. Click a number, or say or type "two", "the red one", "laal wala", "दूसरा" or "शेवटचा". Anything else you type, he reads instead. Picking one only tells him which you mean: a click that needs your OK still asks. If you don't pick within two minutes, he leaves them all alone.
+
 | Control level | What he does |
 |---|---|
 | `off` | Never looks at the screen |
@@ -769,7 +773,7 @@ It uses your real apps and your brain's plan, and takes over the mouse and keybo
   you, the prepared text) haven't been opened on a Mac. What he prepares can't use the web. A company's name for the list of
   applications is read from your own words, so "apply for this job" gets a question instead.
 - **Job applications are untried on a real form** (#22), and so are the patient voice (#14) and the suggestion card (#16): they were tested with stand-ins only.
-- **The pill, the ring before each click, drawings, sounds and "this one" (Q12–Q18) are untried on a real screen.** The decisions behind them are tested; how they look and feel isn't. Notifications come from the pill, not Notification Center, which would need another framework. "No, the red one" with numbered badges, and circling a region with a key held, are still to do. Q19 (the Codex app-server) waits for a measurement of the speed-up, and Q20 (the window picker) needs Apple's ScreenCaptureKit framework, which SKIPPER doesn't install yet.
+- **The pill, the ring before each click, drawings, sounds and "this one" (Q12–Q18) are untried on a real screen.** The decisions behind them are tested; how they look and feel isn't. Notifications come from the pill, not Notification Center, which would need another framework. The numbered badges and circling with the pointer have never been drawn or followed on a Mac. Q19 (the Codex app-server) waits for a measurement of the speed-up, and Q20 (the window picker) needs Apple's ScreenCaptureKit framework, which SKIPPER doesn't install yet.
 - **Setup (Q8–Q10) is untried on a fresh Mac.** The Brains, Welcome and update windows are drawn from tested logic (stand-ins for Codex, Claude Code and uv), but nobody has clicked through them yet. `install.sh` points at `main`, so it works once this branch is merged. ChatGPT's sign-in depends on Codex printing its address and code the way it does today.
 - **Copy, paste, the selection and the switches (#4) are tested with stand-ins.** Not every app reports its selection to Accessibility (some Electron apps and terminals don't). Restoring your clipboard puts back what was on it, but a clipboard manager may still have seen his text (it's marked as passing, which most of them skip). Dark mode needs the System Events permission once; Wi-Fi off means he can only do the basics until it's back.
 - **Undo (#7) is tested with stand-ins for Finder and the Trash.** Putting a file back moves it out of the Trash

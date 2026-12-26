@@ -28,6 +28,7 @@ from datetime import datetime
 from typing import Callable, Protocol
 
 from ..checklist import short
+from ..circle import follow_pointer, named_inside
 from ..config import Config
 from ..console import Console
 from ..languages import answer_language, heard_style, is_carry_on, is_pause, is_stop, phrase, says_instead, yes_or_no
@@ -111,6 +112,7 @@ class Controller:
         self._worker: threading.Thread | None = None
         self._quiet = threading.Event()  # set by Stop: drop what the stopped request still says
         self._stop_listening = threading.Event()
+        self._trail = None  # where the pointer goes while you talk: a circle is "this" (Q17)
         self._answer: list[bool] = []
         self._answered = threading.Event()
         self._ears = None  # listening while he acts
@@ -289,6 +291,11 @@ class Controller:
         go = getattr(self._assistant, "carry_on_screen", None)
         return bool(go is not None and go())
 
+    def choose(self, words: str) -> bool:
+        """"The red one", "two", said while his numbered badges are up. False when it picks none of them."""
+        pick = getattr(self._assistant, "choose_on_screen", None)
+        return bool(pick is not None and pick(words))
+
     # ---- work in the background (#16) ------------------------------------------------------
 
     def prepare(self, request: str, by: str = "") -> bool:
@@ -426,6 +433,7 @@ class Controller:
         speaker = self.assistant().speaker
         ears = Ears(mic, self.stt(), self.cfg.wake_word, on_stop=self._voice_stop, on_redirect=self._redirect,
                     on_pause=self.pause, on_carry_on=self.carry_on,
+                    on_choice=self.choose,
                     on_answer=self.answer, log=self.log, languages=ears_languages(self.cfg.language),
                     quiet=lambda: bool(getattr(speaker, "busy", False))
                     or time.monotonic() - getattr(speaker, "last_spoke", 0.0) < 0.4,
@@ -555,6 +563,13 @@ class Controller:
         except Exception:
             pass
 
+    def _note_circle(self, trail) -> None:
+        """What you circled with the pointer while you talked, for "this" and "these" (Q17)."""
+        if trail is None or self._assistant is None:
+            return
+        area = trail.loop()
+        self._assistant.circled = None if area is None else (area, named_inside(area))
+
     def submit(self, text: str, suggest: bool = True, by: str = "") -> bool:
         """A typed request. While he is busy, see typed_while_busy. False when empty. `suggest=False`: no
         next step offered after it (a routine: you may not be there). `by`: who asked, when it wasn't you."""
@@ -674,9 +689,12 @@ class Controller:
                 live.close()
             self.view.note(str(e))
             return
+        self._trail = follow_pointer() if self.cfg.actions else None
         try:
             self._listen_and_answer(mic, stt, live, opened, held)
         finally:
+            if self._trail is not None:
+                self._trail.loop()  # you stopped him, or said nothing: stop following the pointer
             if live is not None:
                 live.close()
 
@@ -739,6 +757,8 @@ class Controller:
         finally:
             mic.stop()
             self.view.level(0.0)
+        trail, self._trail = self._trail, None
+        self._note_circle(trail)
         if self._quiet.is_set():
             return
         if self._stop_listening.is_set() and (pcm is None or patient(self.cfg)):  # what you were still saying

@@ -101,7 +101,7 @@ MEANING = {
     "ready for you": "He filled it in and stopped before Submit or Apply: the user checks it and submits it.",
     "stopped": "He was stopped.",
     "step limit": "He ran out of steps before finishing.",
-    "timeout": "The user didn't follow his steps in time.",
+    "timeout": "The user didn't follow his steps, or choose between the things he numbered, in time.",
     "needs hands": "The answer needs a click or a scroll first, which his control level doesn't allow.",
     "empty": "The task was empty.",
     "no consent": "The user hasn't agreed to send screenshots to his model.",

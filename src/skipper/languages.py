@@ -769,6 +769,18 @@ PHRASES: dict[str, dict[str, str]] = {
         "mr": "आता तुमची पाळी. तुम्ही Carry on दाबाल, तेव्हाच मी पुन्हा पाहीन.",
         "hinglish": "Ab aapki baari. Aap Carry on dabayenge, tabhi main phir dekhunga.",
     },
+    "which_one": {
+        "en": "Which one? Click its number, or say it.",
+        "hi": "कौन सा? उसके नंबर पर क्लिक कीजिए, या नंबर बोलिए।",
+        "mr": "कोणता? त्याच्या नंबरवर क्लिक करा, किंवा नंबर सांगा.",
+        "hinglish": "Kaun sa? Uske number par click kijiye, ya number boliye.",
+    },
+    "no_choice": {
+        "en": "You didn't pick one, so I've left them all alone.",
+        "hi": "आपने कोई नहीं चुना, इसलिए मैंने किसी को नहीं छुआ।",
+        "mr": "तुम्ही कोणताही निवडला नाही, म्हणून मी कशालाच हात लावला नाही.",
+        "hinglish": "Aapne koi nahi chuna, isliye maine kisi ko nahi chhua.",
+    },
     "carrying_on_in": {
         "en": "Carrying on in {n}\u2026 move the mouse to keep the computer",
         "hi": "{n} में आगे करता हूँ\u2026 कंप्यूटर अपने पास रखना हो तो माउस हिलाइए",

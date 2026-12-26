@@ -136,6 +136,24 @@ def refers_to_pointer(text: str) -> bool:
     return bool(_POINTED.search(text or ""))
 
 
+# With a circle drawn as you spoke, more words can mean what's in it
+_CIRCLED = re.compile(r"\b(?:these|those|circled?|inside|inko|inhe|in sab)\b|इन(?:्हें|को|का|की|के)?(?:\s|$)|"
+                      r"(?:यांना|यांची|यांचा|यांचे|ह्यांना)(?:\s|$)", re.IGNORECASE)
+
+
+def refers_to_circle(text: str) -> bool:
+    """Might the request mean what you circled as you asked it?"""
+    return refers_to_pointer(text) or bool(_CIRCLED.search(text or ""))
+
+
+def app_of(pid: int) -> str:  # pragma: no cover - needs macOS
+    """The name of the app with this process id, or ""."""
+    from AppKit import NSRunningApplication
+
+    app = NSRunningApplication.runningApplicationWithProcessIdentifier_(pid) if pid else None
+    return str(app.localizedName() or "") if app is not None else ""
+
+
 def under_pointer() -> tuple[str, str]:  # pragma: no cover - needs macOS and Accessibility
     """(app, what your pointer is on: 'the "Save" button'), through Accessibility; ("", "") when it can't tell,
     when the pointer is over SKIPPER's own panel, or over nothing with a label."""
@@ -150,10 +168,7 @@ def under_pointer() -> tuple[str, str]:  # pragma: no cover - needs macOS and Ac
         el = find_target(ax, x, y, os.getpid())
         if el is None or not el.title:
             return "", ""
-        from AppKit import NSRunningApplication
-
-        app = NSRunningApplication.runningApplicationWithProcessIdentifier_(el.pid) if el.pid else None
-        return (str(app.localizedName() or "") if app is not None else ""), el.describe()
+        return app_of(el.pid), el.describe()
     except Exception:  # not a Mac, no Accessibility, an app that doesn't answer
         return "", ""
 
