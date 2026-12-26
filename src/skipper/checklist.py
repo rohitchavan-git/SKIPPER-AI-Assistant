@@ -58,6 +58,7 @@ def action_line(verb: str, arg: str = "") -> str:
     line = {
         "open_app": f"Opened {arg}", "open_url": f"Opened {site(arg)}",
         "search": f"Searched the web for \u201c{short(arg)}\u201d",
+        "play": f"Opened a YouTube video for \u201c{short(arg.partition('|')[0].strip())}\u201d",
         "youtube": f"Opened YouTube for \u201c{short(arg)}\u201d", "volume": f"Volume: {arg}",
         "battery": "Checked the battery", "note": f"Saved a note: \u201c{short(arg)}\u201d",
         "remember": f"Remembered: \u201c{short(arg)}\u201d", "forget": f"Forgot: \u201c{short(arg)}\u201d",

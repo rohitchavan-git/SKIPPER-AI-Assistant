@@ -18,7 +18,7 @@ from skipper.memory import Memory
         ("search best biryani in pune", "search", "best biryani in pune"),
         ("volume 30%", "volume", "30"),
         ("battery", "battery", ""),
-        ("play lofi beats", "youtube", "lofi beats"),
+        ("play lofi beats", "play", "lofi beats"),
     ],
 )
 def test_gate_accepts(line, verb, arg):

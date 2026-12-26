@@ -769,6 +769,18 @@ PHRASES: dict[str, dict[str, str]] = {
         "mr": "आता तुमची पाळी. तुम्ही Carry on दाबाल, तेव्हाच मी पुन्हा पाहीन.",
         "hinglish": "Ab aapki baari. Aap Carry on dabayenge, tabhi main phir dekhunga.",
     },
+    "which_one": {
+        "en": "Which one? Click its number, or say it.",
+        "hi": "कौन सा? उसके नंबर पर क्लिक कीजिए, या नंबर बोलिए।",
+        "mr": "कोणता? त्याच्या नंबरवर क्लिक करा, किंवा नंबर सांगा.",
+        "hinglish": "Kaun sa? Uske number par click kijiye, ya number boliye.",
+    },
+    "no_choice": {
+        "en": "You didn't pick one, so I've left them all alone.",
+        "hi": "आपने कोई नहीं चुना, इसलिए मैंने किसी को नहीं छुआ।",
+        "mr": "तुम्ही कोणताही निवडला नाही, म्हणून मी कशालाच हात लावला नाही.",
+        "hinglish": "Aapne koi nahi chuna, isliye maine kisi ko nahi chhua.",
+    },
     "carrying_on_in": {
         "en": "Carrying on in {n}\u2026 move the mouse to keep the computer",
         "hi": "{n} में आगे करता हूँ\u2026 कंप्यूटर अपने पास रखना हो तो माउस हिलाइए",
@@ -1315,6 +1327,18 @@ PHRASES: dict[str, dict[str, str]] = {
         "hi": "इसके बाद: {text}",
         "mr": "यानंतर: {text}",
         "hinglish": "Iske baad: {text}",
+    },
+    "playing": {
+        "en": "Opened {what} on YouTube.",
+        "hi": "YouTube पर {what} खोल दिया।",
+        "mr": "YouTube वर {what} उघडलं.",
+        "hinglish": "YouTube par {what} khol diya.",
+    },
+    "play_results": {
+        "en": "I couldn't pick a video for {what}, so I opened the YouTube results. Click the one you want.",
+        "hi": "{what} के लिए मैं वीडियो नहीं चुन पाया, इसलिए YouTube के नतीजे खोल दिए। जो चाहिए उस पर क्लिक कीजिए।",
+        "mr": "{what} साठी मी व्हिडिओ निवडू शकलो नाही, म्हणून YouTube चे निकाल उघडले. हवा तो क्लिक करा.",
+        "hinglish": "{what} ke liye main video nahi chun paya, isliye YouTube ke results khol diye. Jo chahiye us par click kijiye.",
     },
     "opening": {
         "en": "Opening {app}.",

@@ -207,12 +207,20 @@ def menu_bar_icon() -> NSImage:
     return image
 
 
+class FirstClickButton(NSButton):
+    """A button that works on the first click. The panel stays up while you use another app, and there an ordinary
+    button's first click only brings the panel forward."""
+
+    def acceptsFirstMouse_(self, event):
+        return True
+
+
 def symbol_button(name: str, tip: str, target, action: str, size: float = 0) -> NSButton:
     image = NSImage.imageWithSystemSymbolName_accessibilityDescription_(name, tip)
     if size:
         image = image.imageWithSymbolConfiguration_(NSImageSymbolConfiguration.configurationWithPointSize_weight_(
             size, NSFontWeightRegular))
-    b = NSButton.buttonWithImage_target_action_(image, target, action)
+    b = FirstClickButton.buttonWithImage_target_action_(image, target, action)
     b.setBordered_(False)
     b.setContentTintColor_(NSColor.whiteColor())
     b.setToolTip_(tip)
@@ -317,6 +325,9 @@ class Waveform(NSView):
             bar = NSMakeRect(12 + i * gap, mid - h / 2, max(2.0, gap * 0.55), h)
             NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(bar, 1.5, 1.5).fill()
 
+    def acceptsFirstMouse_(self, event):
+        return True
+
     def mouseDown_(self, event):
         if self.on_click:
             self.on_click()
@@ -401,15 +412,15 @@ class PanelUI(NSObject):
         self.wave.on_click = lambda: self.controller and self.controller.stop_listening()
         self.mic_button = symbol_button("mic.circle.fill", "Talk", self, "mic:", 27)
         self.stop_button = symbol_button("stop.circle.fill", "Stop", self, "stop:", 27)
-        self.yes_button = NSButton.buttonWithTitle_target_action_("Yes", self, "yes:")
-        self.no_button = NSButton.buttonWithTitle_target_action_("No", self, "no:")
-        self.carry_on_button = NSButton.buttonWithTitle_target_action_("Carry on", self, "carryOn:")
+        self.yes_button = FirstClickButton.buttonWithTitle_target_action_("Yes", self, "yes:")
+        self.no_button = FirstClickButton.buttonWithTitle_target_action_("No", self, "no:")
+        self.carry_on_button = FirstClickButton.buttonWithTitle_target_action_("Carry on", self, "carryOn:")
         self.carry_on_button.setBezelColor_(NSColor.controlAccentColor())
         # A next step when a task ends (#16): exactly what Do it will ask him, and no key presses Do it
         self.next_label = label("", 13, (235, 240, 255, 1.0))
-        self.do_it_button = NSButton.buttonWithTitle_target_action_("Do it", self, "doIt:")
-        self.not_now_button = NSButton.buttonWithTitle_target_action_("Not now", self, "notNow:")
-        self.never_button = NSButton.buttonWithTitle_target_action_("Never for this", self, "neverThis:")
+        self.do_it_button = FirstClickButton.buttonWithTitle_target_action_("Do it", self, "doIt:")
+        self.not_now_button = FirstClickButton.buttonWithTitle_target_action_("Not now", self, "notNow:")
+        self.never_button = FirstClickButton.buttonWithTitle_target_action_("Never for this", self, "neverThis:")
         # No key presses Yes (Return never says yes, above all to paying); Esc is No. Yes stands out from No.
         self.yes_button.setBezelColor_(NSColor.controlAccentColor())
         for v in (self.dot, self.name_label, self.state_label, self.you_label, self.reply_label, self.notes_label,
@@ -833,6 +844,16 @@ class PanelUI(NSObject):
             self.panel.makeFirstResponder_(self.field)
 
     @objc.python_method
+    def called(self) -> None:
+        """You called him by name: the panel comes up, and the keyboard stays with your app."""
+        def run() -> None:
+            self.layout()
+            self.seen()
+            self.panel.orderFrontRegardless()
+
+        on_main(run)
+
+    @objc.python_method
     def toggle_panel(self) -> None:
         if self.state in {"acting", "guiding"}:  # the keyboard to his bar and back, without stopping him
             if self._typing:
@@ -977,7 +998,8 @@ class PanelUI(NSObject):
         view = FlippedView.alloc().initWithFrame_(NSMakeRect(0, 0, SETTINGS_W, 100))
         self.popups = {}
         y = 24
-        for s in (with_your_modes(s, self.controller.cfg.home) for s in SETTINGS):
+        home = self.controller.cfg.home if self.controller is not None else None
+        for s in (with_your_modes(s, home) if home is not None else s for s in SETTINGS):
             name = label(s.label, 13, (255, 255, 255, 1.0), NSFontWeightSemibold)
             name.setTextColor_(NSColor.labelColor())
             name.setAlignment_(2)  # right

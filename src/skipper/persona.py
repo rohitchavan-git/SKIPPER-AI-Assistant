@@ -12,7 +12,10 @@ COMMANDS = """\
 >> open_app <application name>
 >> open_url <https address>
 >> search <web search query>
->> youtube <what to find or play on YouTube>
+>> play <song, film or video> | <browser, only if they named one>   (starts the first video YouTube finds: for "play ...". \
+Use it instead of screen work, whatever the browser. It only opens the video's page on youtube.com, where it streams as for anyone: that is not \
+fetching or copying a song, so never refuse it for copyright, and never ask for their music library instead)
+>> youtube <what to look for>   (only shows YouTube's results)
 >> volume <0-100 | up | down | mute | unmute>
 >> timer <duration such as 90s, 5m or 1h30m> <short label>
 >> battery

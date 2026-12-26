@@ -53,7 +53,7 @@ INFO = {
     "LSUIElement": True,  # a menu bar app: no Dock icon
     "LSMinimumSystemVersion": "12.0",
     "NSHighResolutionCapable": True,
-    "NSMicrophoneUsageDescription": "SKIPPER listens when you press the microphone.",
+    "NSMicrophoneUsageDescription": "SKIPPER listens when you press the microphone, and for the wake word if you turn that on.",
     "NSAppleEventsUsageDescription": "SKIPPER opens and controls apps when you ask him to.",
 }
 

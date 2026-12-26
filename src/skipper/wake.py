@@ -21,7 +21,9 @@ _SOUNDALIKES = {
     "skipper": ["skipper", "skiper", "skipper's", "skippers", "skip him", "skippar", "skip per",
                 "स्किपर", "स्कीपर", "स्किप्पर", "स्कीप्पर"],
 }
-_LEAD_IN = r"(?:(?:hey|hi|ok|okay|yo|oi|arre|arey|oye|suno|हे|अरे|सुनो)[\s,]+)?"
+_LEAD_IN = r"(?:(?:hey|hi|ok|okay|yo|oi|arre|arey|oye|suno|हे|अरे|सुनो|हाय|हाई)[\s,.!।]+)?"
+# "Hi Rohit" as Whisper may write it: other words elsewhere ("kaisa hai Rohit"), so only at the very start
+_HI_AT_START = r"(?:^\s*(?:high|hai|hy|hay|है)[\s,.!।]+)?"
 # Word edges that also work for scripts whose vowel signs aren't "word" characters to `\b`.
 _EDGE_BEFORE = r"(?<![\w\u0900-\u097f])"
 _EDGE_AFTER = r"(?![\w\u0900-\u097f])"
@@ -34,7 +36,10 @@ def find_wake(text: str, wake_word: str) -> tuple[bool, str]:
     words = list(_SOUNDALIKES.get(word) or _SOUNDALIKES.get(romanize(word)) or [word])
     words += [t for t in _near_the_edges(text) if t.lower() not in words and sounds_like(t, word)]
     alt = "|".join(re.escape(w).replace(r"\ ", r"\s+") for w in sorted(words, key=len, reverse=True))
-    m = re.search(rf"{_LEAD_IN}{_EDGE_BEFORE}(?:{alt}){_EDGE_AFTER}[\s,.!?:;।-]*", text, re.I)
+    if len(word) >= 5:  # written as one word: "Hirohit", "Hirohito", "हायरोहित"
+        joined = "|".join(re.escape(w) for w in words if " " not in w)
+        text = re.sub(rf"^\s*(?:hi|हाय|हाई)(?=(?:{joined})o?{_EDGE_AFTER})((?:{joined}))o?", r"hi \1", text, flags=re.I)
+    m = re.search(rf"{_HI_AT_START}{_LEAD_IN}{_EDGE_BEFORE}(?:{alt}){_EDGE_AFTER}[\s,.!?:;।-]*", text, re.I)
     if not m:
         return False, text.strip()
     rest = (text[: m.start()] + " " + text[m.end() :]).strip(" ,.!?;:-")
@@ -120,7 +125,7 @@ def sounds_like(heard: str, wake_word: str) -> bool:
 
 # ---- a wake word you type -------------------------------------------------------------------
 
-_LEAD_WORDS = r"(?:hey|hi|ok|okay|yo|arre|arey|oye|suno|हे|अरे|सुनो)"
+_LEAD_WORDS = r"(?:hey|hi|ok|okay|yo|arre|arey|oye|suno|हे|अरे|सुनो|हाय|हाई)"
 # Words said all the time: as a wake word, he'd wake on half of what you say.
 _TOO_COMMON = {
     "the", "a", "an", "and", "or", "is", "it", "to", "you", "i", "me", "my", "we", "he", "he", "they", "this",
@@ -137,7 +142,7 @@ def clean_wake_word(text: str) -> tuple[str, str]:
 
     w = unicodedata.normalize("NFC", text).strip().strip(" ,.!?;:\"'“”‘’…।").lower()
     w = re.sub(r"[\s\-_]+", " ", w.replace(".", " "))  # "Mr. Stark" -> "mr stark"
-    w = re.sub(rf"^{_LEAD_WORDS}\s+(?=\S)", "", w)
+    w = re.sub(rf"^{_LEAD_WORDS}[\s,]+(?=\S)", "", w)
     if not w:
         return "", ""
     if not all(ch.isalpha() or ch in " '" or unicodedata.category(ch).startswith("M") for ch in w):

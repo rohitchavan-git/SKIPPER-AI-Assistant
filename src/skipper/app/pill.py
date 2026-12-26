@@ -9,7 +9,6 @@ from typing import Callable
 import objc
 from AppKit import (
     NSBackingStoreBuffered,
-    NSButton,
     NSColor,
     NSMakeRect,
     NSPanel,
@@ -19,7 +18,7 @@ from AppKit import (
 from Foundation import NSObject
 
 from . import status
-from .ui import _JOIN_SPACE, _PANEL_LEVEL, _SHARING_NONE, _STYLE_BORDERLESS, _STYLE_NONACTIVATING, label
+from .ui import _JOIN_SPACE, _PANEL_LEVEL, _SHARING_NONE, _STYLE_BORDERLESS, _STYLE_NONACTIVATING, FirstClickButton, label
 
 H = 34
 DONE_S = 6.0  # "Done" stays this long, then the pill goes
@@ -78,7 +77,7 @@ class Pill(NSObject):  # pragma: no cover - draws on screen; the logic is app/st
         view.addSubview_(text)
         x = 18 + tw + 10
         for b, w in zip(buttons, bw):
-            button = NSButton.buttonWithTitle_target_action_(b, self, "press:")
+            button = FirstClickButton.buttonWithTitle_target_action_(b, self, "press:")
             button.setFrame_(NSMakeRect(x, 4, w, H - 8))
             button.setBezelStyle_(1)
             view.addSubview_(button)

@@ -139,6 +139,8 @@ def run_app(cfg: Config, out: Console) -> int:  # pragma: no cover - needs a Mac
         perm_window[0].show()
 
     ui.on_permissions = show_permissions
+    controller.mic_access = permissions.mic_access
+    controller.on_mic_blocked = lambda: permissions.open_url(permissions.BY_KEY["microphone"].url)
 
     # menu bar icon > Brains… (Q8), Welcome… (Q9), Check for Updates… (Q10)
     from ..memory import Memory
@@ -241,6 +243,8 @@ def run_app(cfg: Config, out: Console) -> int:  # pragma: no cover - needs a Mac
     # Ctrl+C in the terminal, or macOS asking us to quit: stop him, then quit.
     def quit_now(*_):
         controller.stop()
+        if controller._wake is not None:
+            controller._wake.close()
         bridge.close()
         app.terminate_(None)
 
@@ -249,6 +253,7 @@ def run_app(cfg: Config, out: Console) -> int:  # pragma: no cover - needs a Mac
 
     _KEEP.extend([app, ui, controller, hotkey, esc_key, log_file, lock, observer, bridge])
     controller.warm_up()
+    controller.listen_for_name()  # Settings > Listen for the wake word
 
     key = shortcut_label(shortcut) if not problem else "the menu bar icon"
     where = "" if bundle.in_app() else " Ctrl+C here quits."

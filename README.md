@@ -186,6 +186,7 @@ A floating bar appears near the bottom of the screen, and his icon in the menu b
 **Permissions, once:** as an app, SKIPPER has his own permissions, apart from the terminal's. The panel says what's missing. Open menu bar icon > **Permissions…** and turn SKIPPER on under Accessibility (clicking and typing) and Screen Recording (seeing the screen); macOS asks about the microphone the first time you press it. **menu bar icon > Start at Login** opens him when you log in.
 
 - **Type** a request and press Return, or **press the microphone** and talk. While you talk, a waveform moves; click it when you're done (he also stops listening when you pause). Hindi, Marathi, Hinglish and the rest work here too.
+- **Or just call him:** turn on Settings > **Listen for the wake word**, then say "Hi Rohit, open Notes" any time, with the panel closed ("Rohit, open Notes" works too). "Hi Rohit" on its own brings the panel up listening for six seconds. It is off until you turn it on, because the microphone then stays on (macOS shows its orange dot, and Bluetooth earphones may switch to call sound). Everything said near the Mac is read by Whisper on the Mac itself; what doesn't have the wake word is dropped at once, never logged, saved or sent, so it doesn't work with Sarvam or another service for ears. He doesn't listen while he is busy or talking, or while the Mac is locked.
 - **His answer appears in the bar**, under what you asked, with what he has done ticked off below it ("✓ Opened Notes", "✓ Typed “Groceries”"). While he works he speaks up only to start, to tell you something unexpected, and with the result, and calls you Boss (बॉस in Hindi and Marathi) once, not in every sentence. With Replies set to Spoken aloud he also says it.
 - **Stop** (the round button, or Esc) stops him listening, talking or acting. While he uses your apps, Esc twice stops him too.
 - **Take over any time:** move the mouse or type in another app and he lets go at once (“Go ahead. I'll carry on when you're done.”), and the bar says *Your turn · Carry on (Return) or Stop*. Once you've been still for 2 seconds with his app still in front and no password field focused, he counts down (“Carrying on in 3…”; moving the mouse cancels it) and takes a fresh look. If you've switched to another app or are typing a password, he takes no screenshot at all until you click Carry on, press Return, or say “carry on”; then he brings his app forward first. Say “wait”, “hold on”, “ruko” or “थांबा” and he waits for Carry on the same way. If you're still busy after two minutes (ten when it's your turn) he hands the screen back. Settings > When you take over can make him stop instead.
@@ -380,6 +381,10 @@ A task ends when it's done, when he needs your OK and you say no, when you stop 
 
 **"This one"** (Q17): when you start talking or typing in the panel, he notes the control under your pointer. If you then say "what does this do?", "click that one", "ye kya hai", "इसे खोलो" or "हे काय आहे", the brain is told what your pointer was on ('the "Add alert" button in Safari'). It's read once, as you start, and only goes with requests that say "this", "that" or "here".
 
+**Circle it** (Q17): while you talk to the panel, circle part of the screen with the pointer, with no click and no key held, and say "add these up" or "what does this say?". The brain gets the names of up to 8 controls or pieces of text inside, and when he looks at the screen he's told which part you circled. A circle counts only when you say "this", "these" or "here", and never over a password manager or a banking page.
+
+**"No, the red one"** (Q17): when two or more things fit what you said and he can't tell which, he puts a number on each and asks. Click a number, or say or type "two", "the red one", "laal wala", "दूसरा" or "शेवटचा". Anything else you type, he reads instead. Picking one only tells him which you mean: a click that needs your OK still asks. If you don't pick within two minutes, he leaves them all alone.
+
 | Control level | What he does |
 |---|---|
 | `off` | Never looks at the screen |
@@ -438,7 +443,7 @@ He knows you followed a step when you click within about 48 points of its centre
 
 Ctrl+C stops him mid-sentence; press it again to quit. Saying "stop" or "never mind" also works, and "goodbye" ends the session.
 
-Things he understands without a model: *what time is it, what's the date, open Safari, open github.com, volume 40, volume up, mute, set a 10 minute timer for tea, how much battery is left, search for pav bhaji recipe, play lo-fi on YouTube, what did you do today, undo that, what will you never do, stop, goodbye*. Everything else goes to ChatGPT, which can use the same commands, plus the screen.
+Things he understands without a model: *what time is it, what's the date, open Safari, open github.com, volume 40, volume up, mute, set a 10 minute timer for tea, how much battery is left, search for pav bhaji recipe, play lo-fi on YouTube, open Safari and YouTube and play a song from Aashiqui 2, YouTube par lofi chalao, what did you do today, undo that, what will you never do, stop, goodbye*. Everything else goes to ChatGPT, which can use the same commands, plus the screen.
 
 ## How he replies
 
@@ -520,6 +525,7 @@ On it, Boss. Pulling that up.
 | `open_app <name>` | Opens an installed app by the name you use: "chrome" is Google Chrome, "vs code" Visual Studio Code, "सेटिंग्ज" System Settings, "व्हॉट्सॲप" WhatsApp; a close spelling finds it, and a miss says "Did you mean …?". The list of your apps stays on your Mac |
 | `open_url <address>` | Opens an http(s) address in the browser |
 | `search <query>` / `youtube <query>` | Web or YouTube search in the browser |
+| `play <song or video> \| <browser>` | Opens the first video YouTube finds, in the browser you named or your usual one. He reads YouTube's search page for this, with no account or key; if he can't, he opens the results and says so. Whether it starts by itself is up to the browser: in Safari, Settings > Websites > Auto-Play > youtube.com > Allow All Auto-Play |
 | `volume <0-100\|up\|down\|mute\|unmute>` | System volume |
 | `timer <duration> <label>` | Chimes and tells you when it is done (while SKIPPER is running) |
 | `battery` | Tells you the battery level |
@@ -769,7 +775,7 @@ It uses your real apps and your brain's plan, and takes over the mouse and keybo
   you, the prepared text) haven't been opened on a Mac. What he prepares can't use the web. A company's name for the list of
   applications is read from your own words, so "apply for this job" gets a question instead.
 - **Job applications are untried on a real form** (#22), and so are the patient voice (#14) and the suggestion card (#16): they were tested with stand-ins only.
-- **The pill, the ring before each click, drawings, sounds and "this one" (Q12–Q18) are untried on a real screen.** The decisions behind them are tested; how they look and feel isn't. Notifications come from the pill, not Notification Center, which would need another framework. "No, the red one" with numbered badges, and circling a region with a key held, are still to do. Q19 (the Codex app-server) waits for a measurement of the speed-up, and Q20 (the window picker) needs Apple's ScreenCaptureKit framework, which SKIPPER doesn't install yet.
+- **The pill, the ring before each click, drawings, sounds and "this one" (Q12–Q18) are untried on a real screen.** The decisions behind them are tested; how they look and feel isn't. Notifications come from the pill, not Notification Center, which would need another framework. The numbered badges and circling with the pointer have never been drawn or followed on a Mac. Q19 (the Codex app-server) waits for a measurement of the speed-up, and Q20 (the window picker) needs Apple's ScreenCaptureKit framework, which SKIPPER doesn't install yet.
 - **Setup (Q8–Q10) is untried on a fresh Mac.** The Brains, Welcome and update windows are drawn from tested logic (stand-ins for Codex, Claude Code and uv), but nobody has clicked through them yet. `install.sh` points at `main`, so it works once this branch is merged. ChatGPT's sign-in depends on Codex printing its address and code the way it does today.
 - **Copy, paste, the selection and the switches (#4) are tested with stand-ins.** Not every app reports its selection to Accessibility (some Electron apps and terminals don't). Restoring your clipboard puts back what was on it, but a clipboard manager may still have seen his text (it's marked as passing, which most of them skip). Dark mode needs the System Events permission once; Wi-Fi off means he can only do the basics until it's back.
 - **Undo (#7) is tested with stand-ins for Finder and the Trash.** Putting a file back moves it out of the Trash

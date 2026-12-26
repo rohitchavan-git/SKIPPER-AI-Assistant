@@ -123,6 +123,28 @@ def _mic_status() -> int:  # pragma: no cover - asks macOS
     return int(_capture_device().authorizationStatusForMediaType_("soun"))  # AVMediaTypeAudio
 
 
+def mic_access(wait_s: float = 60.0) -> bool | None:  # pragma: no cover - asks macOS
+    """May SKIPPER hear you? The first time, macOS asks you, and this waits for your answer: without waiting, he'd
+    listen to silence behind the question and say he heard nothing. None: you haven't answered."""
+    import threading
+
+    from ..screen import macos
+
+    if not macos.IS_MAC:
+        return True
+    try:
+        status = _mic_status()
+        if status != _MIC_UNASKED:
+            return status == _MIC_ALLOWED
+        answered = threading.Event()
+        _capture_device().requestAccessForMediaType_completionHandler_("soun", lambda granted: answered.set())
+        answered.wait(wait_s)
+        status = _mic_status()
+        return None if status == _MIC_UNASKED else status == _MIC_ALLOWED
+    except Exception:  # macOS doesn't say: try the microphone anyway
+        return True
+
+
 def is_on(key: str) -> bool:  # pragma: no cover - asks macOS
     from ..screen import macos
 

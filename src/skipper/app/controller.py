@@ -28,6 +28,7 @@ from datetime import datetime
 from typing import Callable, Protocol
 
 from ..checklist import short
+from ..circle import follow_pointer, named_inside
 from ..config import Config
 from ..console import Console
 from ..languages import answer_language, heard_style, is_carry_on, is_pause, is_stop, phrase, says_instead, yes_or_no
@@ -36,6 +37,7 @@ from ..speech.patience import hear_out, join, patient
 from ..suggest import SHOW_S, Suggestions
 from ..wake import find_wake
 
+SILENT_DB = -90.0  # quieter than any room: the microphone is off, muted or a device without sound
 LISTEN_FOR_S = 10.0  # how long to wait for you to start talking
 _READY = "\u2713 prepared"  # a card for what he prepared, not a next step (no kind of suggestion looks like this)
 ASK_TIMEOUT_S = 120.0  # an unanswered question counts as no
@@ -111,9 +113,14 @@ class Controller:
         self._worker: threading.Thread | None = None
         self._quiet = threading.Event()  # set by Stop: drop what the stopped request still says
         self._stop_listening = threading.Event()
+        self._trail = None  # where the pointer goes while you talk: a circle is "this" (Q17)
         self._answer: list[bool] = []
         self._answered = threading.Event()
         self._ears = None  # listening while he acts
+        self._wake = None  # listening for the wake word, any time (wake_watch.py)
+        self.mic_access: Callable[[], bool | None] = lambda: True  # run.py: does macOS let him hear you?
+        self.on_mic_blocked = None  # () -> None, run.py: opens the Microphone page of System Settings
+        self._waiting_for_you = False  # you said only his name: he waits for the request
         self._ears_mic = None
         self._pending: tuple[str, str] | None = None  # a new task said while he worked: (words, language)
         self._question = ""  # what he is asking now
@@ -289,6 +296,11 @@ class Controller:
         go = getattr(self._assistant, "carry_on_screen", None)
         return bool(go is not None and go())
 
+    def choose(self, words: str) -> bool:
+        """"The red one", "two", said while his numbered badges are up. False when it picks none of them."""
+        pick = getattr(self._assistant, "choose_on_screen", None)
+        return bool(pick is not None and pick(words))
+
     # ---- work in the background (#16) ------------------------------------------------------
 
     def prepare(self, request: str, by: str = "") -> bool:
@@ -401,6 +413,103 @@ class Controller:
         self.wait(2.0)  # the task that offered it may still be closing
         return self.submit(text)
 
+    # ---- the wake word, any time (Settings > Listen for the wake word) ---------------------
+
+    def listen_for_name(self) -> None:
+        """Start or stop listening for the wake word, as Settings says."""
+        on = (self.cfg.hands_free or "off").lower() == "on"
+        if not on:
+            watch, self._wake = self._wake, None
+            if watch is not None:
+                watch.close()
+            return
+        if self._wake is None:
+            from .wake_watch import WakeWatch
+
+            self._wake = WakeWatch(self.cfg, lambda level: self._open_mic(self._wake_level(level)),
+                                   self.stt, self._not_now, self._called_with, on_called=self._called,
+                                   stop_waiting=self._stop_listening.is_set, note=self.view.note, log=self.log,
+                                   on_working=self._mic_works)
+        self._wake.start()  # again, if it had ended (his ears were a service's)
+
+    def _open_mic(self, on_level: Callable[[float], None]):
+        """The microphone, once macOS allows it. MicUnavailable says what to do."""
+        from ..speech.mic import MicUnavailable
+
+        allowed = self.mic_access()
+        if allowed is None:
+            raise MicUnavailable("macOS is still asking whether I may use the microphone. Click Allow, then try again.")
+        if not allowed:
+            raise MicUnavailable("macOS isn't letting me use the microphone. In System Settings > Privacy & Security > "
+                                 "Microphone, turn SKIPPER on, then try again.")
+        return (self._make_mic or default_mic)(on_level)
+
+    def _heard_nothing(self, mic) -> str:
+        """What to say when nothing came, and why, when the microphone's own level tells."""
+        peak = getattr(mic, "peak_db", None)
+        if peak is None:
+            return "I didn't hear anything."
+        from ..speech.mic import input_device_name
+
+        name = input_device_name() or "the microphone"
+        if self.log:
+            self.log(f"heard nothing: {name}, loudest {peak:.0f} dB, needed {mic.vad.threshold():.0f} dB")
+        where = "Choose your microphone in System Settings > Sound > Input."
+        if peak < SILENT_DB:
+            return f"No sound at all came from {name}. {where}"
+        if peak < mic.vad.threshold():
+            return f"I heard only something very quiet from {name}. Talk closer to it, or raise its input volume. {where}"
+        return "I didn't hear anything."
+
+    def _wake_level(self, heard: Callable[[float], None]) -> Callable[[float], None]:
+        def level(value: float) -> None:
+            heard(value)
+            if self._waiting_for_you:
+                self.view.level(value)
+
+        return level
+
+    def _mic_works(self) -> None:
+        try:
+            self.mic_marker().touch()
+        except OSError:
+            pass
+
+    def _not_now(self) -> bool:
+        """Not while he's busy, asking, or talking: he'd hear himself."""
+        speaker = getattr(self._assistant, "speaker", None)
+        return (self.busy or bool(getattr(speaker, "busy", False))
+                or time.monotonic() - getattr(speaker, "last_spoke", float("-inf")) < 0.4)
+
+    def _called(self, on: bool) -> None:
+        """You said only his name: the panel comes up listening, and goes back if you say nothing."""
+        self._waiting_for_you = on
+        if on:
+            self._stop_listening.clear()
+            self._come_up()
+            self._set("listening")
+        else:
+            self.view.level(0.0)
+            if not self.busy:
+                self._set("idle")
+
+    def _come_up(self) -> None:
+        called = getattr(self.view, "called", None)
+        if called is not None:
+            called()
+
+    def _called_with(self, request: str, language: str) -> None:
+        """"Rohit, open Notes", said with nothing pressed."""
+        def work() -> None:
+            self._set("thinking")
+            self.view.you(request)
+            if self.log:
+                self.log(f"you (called him, {language or '?'}): {request}")
+            self.assistant().handle(request, heard_style(language, request))
+
+        if self._start(work):
+            self._come_up()
+
     # ---- his ears, while he acts --------------------------------------------------------
 
     def mic_marker(self):
@@ -426,6 +535,7 @@ class Controller:
         speaker = self.assistant().speaker
         ears = Ears(mic, self.stt(), self.cfg.wake_word, on_stop=self._voice_stop, on_redirect=self._redirect,
                     on_pause=self.pause, on_carry_on=self.carry_on,
+                    on_choice=self.choose,
                     on_answer=self.answer, log=self.log, languages=ears_languages(self.cfg.language),
                     quiet=lambda: bool(getattr(speaker, "busy", False))
                     or time.monotonic() - getattr(speaker, "last_spoke", 0.0) < 0.4,
@@ -555,6 +665,13 @@ class Controller:
         except Exception:
             pass
 
+    def _note_circle(self, trail) -> None:
+        """What you circled with the pointer while you talked, for "this" and "these" (Q17)."""
+        if trail is None or self._assistant is None:
+            return
+        area = trail.loop()
+        self._assistant.circled = None if area is None else (area, named_inside(area))
+
     def submit(self, text: str, suggest: bool = True, by: str = "") -> bool:
         """A typed request. While he is busy, see typed_while_busy. False when empty. `suggest=False`: no
         next step offered after it (a routine: you may not be there). `by`: who asked, when it wasn't you."""
@@ -653,9 +770,13 @@ class Controller:
         self._set("listening")
         self._note_pointer()  # what your pointer is on as you start talking: maybe "this" (Q17)
         try:
-            mic = (self._make_mic or default_mic)(self.view.level)
+            mic = self._open_mic(self.view.level)
         except MicUnavailable as e:
             self.view.note(str(e))
+            if self.log:
+                self.log(f"microphone: {e}")
+            if self.on_mic_blocked is not None and self.mic_access() is False:
+                self.on_mic_blocked()
             return
         opened: list[str] = []  # the app opened while you talked
         held: list[str] = []  # what you said before a pause he is waiting through (#14)
@@ -674,9 +795,12 @@ class Controller:
                 live.close()
             self.view.note(str(e))
             return
+        self._trail = follow_pointer() if self.cfg.actions else None
         try:
             self._listen_and_answer(mic, stt, live, opened, held)
         finally:
+            if self._trail is not None:
+                self._trail.loop()  # you stopped him, or said nothing: stop following the pointer
             if live is not None:
                 live.close()
 
@@ -727,6 +851,8 @@ class Controller:
             while pcm is None:
                 pcm = mic.get(timeout=0.1)
                 if self._quiet.is_set():
+                    if self.log:
+                        self.log("listening: stopped before you finished")
                     return
                 if self._stop_listening.is_set():
                     break
@@ -739,6 +865,8 @@ class Controller:
         finally:
             mic.stop()
             self.view.level(0.0)
+        trail, self._trail = self._trail, None
+        self._note_circle(trail)
         if self._quiet.is_set():
             return
         if self._stop_listening.is_set() and (pcm is None or patient(self.cfg)):  # what you were still saying
@@ -748,7 +876,7 @@ class Controller:
                 elif more:
                     text = join(text, read(more)[0])
         if not pcm:
-            self.view.note("I didn't hear anything.")
+            self.view.note(self._heard_nothing(mic))
             return
         self._set("thinking")
         if not text:
@@ -756,6 +884,8 @@ class Controller:
         if not text or self._quiet.is_set():
             if not text:
                 self.view.note("I couldn't make out any words.")
+                if self.log:
+                    self.log(f"listening: no words in what was heard (loudest {getattr(mic, 'peak_db', 0.0):.0f} dB)")
             return
         try:
             self.mic_marker().touch()  # the microphone works here: his ears may listen while he acts
@@ -922,9 +1052,12 @@ class Controller:
 
                 self.view.note(f"{NO_KEY}.")
             else:
+                self.listen_for_name()  # it stops with ears that aren't on this Mac
                 self.warm_up()  # the model on the Mac may need loading again
         elif field in {"control", "tts", "speed", "mouse_speed", "pointer", "model"}:
             self._rebuild()
+        elif field == "hands_free":
+            self.listen_for_name()
         elif field == "wake_word":
             self._listen_for(value)
         if field == "control" and self.on_control is not None:

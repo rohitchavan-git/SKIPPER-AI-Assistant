@@ -25,12 +25,14 @@ from typing import Callable
 from . import instant
 from .actions import Actions
 from .checklist import short
+from .circle import for_the_brain as circle_for_the_brain
 from .config import Config, split_spec
 from .console import Console
 from .selection import (
     for_the_brain,
     pointer_for_the_brain,
     read_selection,
+    refers_to_circle,
     refers_to_pointer,
     refers_to_selection,
 )
@@ -132,6 +134,10 @@ class Assistant:
         self.panel = False  # the panel shows his replies, so a long one needn't all be read out (#14)
         self._aloud: list[str] | None = None  # sentences of this reply read out so far; None: read out everything
         self._held: list[str] = []  # sentences of this reply only shown so far
+        # What you circled with the pointer as you talked, (area, names): the panel sets it (Q17)
+        self.circled: tuple[tuple[float, float, float, float], list[str]] | None = None
+        self.circled_now: tuple[float, float, float, float] | None = None
+        self._circle_names: list[str] | None = None
         self._told_rest = False  # "the rest is in the panel" was said for this reply
         self.unread: list[str] = []  # what "read the rest" reads
         self.apps: dict[str, str] | None = None  # installed apps, for "open <app>" (None: look on this Mac)
@@ -257,6 +263,11 @@ class Assistant:
         if self.journal is not None and not self.cfg.dry_run:
             self.journal.add(line, undo=undo, why="" if undo else "nothing")
 
+    def choose_on_screen(self, text: str) -> bool:
+        """Something you said while his numbered badges are up: True when it picks one of them (Q17)."""
+        agent = self._agent
+        return bool(agent is not None and agent.choose(text))
+
     def tell_screen(self, text: str) -> bool:
         """Something you typed while he works on screen: he reads it before his next step.
         False when he isn't working on screen right now."""
@@ -354,6 +365,7 @@ class Assistant:
             self.journal.by = outside  # his steps for this task were asked for by Claude Code, not you
         agent.on_turn = self.on_turn
         agent.details = "" if outside else self._job_details(task)
+        agent.circled = None if outside else self.circled_now
         agent.known = "" if outside or agent.details else self._form_details(task)
         steps = getattr(agent, "max_steps", None)
         if agent.details and steps:
@@ -369,6 +381,7 @@ class Assistant:
         finally:
             for_a_job, agent.details = bool(agent.details), ""
             agent.outside = agent.heard = agent.known = ""
+            agent.circled = None
             if steps:
                 agent.max_steps = steps
             if self.journal is not None:
@@ -476,6 +489,9 @@ class Assistant:
         if not text:
             return True
         self.next_step, self._unfinished = None, False
+        circle, self.circled = self.circled, None  # for this request, and no later one (Q17)
+        meant = circle if circle is not None and refers_to_circle(text) else (None, None)
+        self.circled_now, self._circle_names = meant
         if instant.asks_again(text, self.cfg.wake_word):  # "do it again": the last request, once more (#12)
             lang = self.reply_lang(text, language)
             if not self.last_request:
@@ -499,7 +515,8 @@ class Assistant:
         self._asked = text
         self._said_now = []  # what he says about this request (the screen agent won't say it again)
         try:
-            start = self.opening(text)
+            # "open Safari and play ... on YouTube" starts with an app too, but needs no clicking
+            start = None if instant.asks_play(text, self.cfg.wake_word) else self.opening(text)
             if start is not None:
                 self.last_request = text
                 return self._handle_opening(text, start, language, opened)
@@ -840,6 +857,10 @@ class Assistant:
         """What your pointer was on when you started talking or typing, when "this" may mean it (Q17). Taken
         once per request (the panel sets `pointed` as you start); "" when nothing with a label was under it."""
         pointed, self.pointed = getattr(self, "pointed", None), None
+        if self._circle_names is not None and not refers_to_selection(text):
+            names = self._circle_names
+            self.out.act("\u2713 You circled " + ("; ".join(names[:3]) if names else "part of the screen"))
+            return circle_for_the_brain(names)
         if pointed is None or not refers_to_pointer(text) or refers_to_selection(text):
             return ""  # None: no panel took it as you started (a terminal, a test): never read it later
         app, what = pointed

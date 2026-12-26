@@ -113,6 +113,21 @@ class Overlay:
         self.procs.append(p)
         return Card(p, on_answer)
 
+    def choices(self, spots: list[dict], on_pick: Callable[[int], None],
+                area: tuple[float, float, float, float] | None = None, timeout: float = 120.0) -> "Choices | None":
+        """Numbered badges to choose from (screen/choices.py). A click on one calls on_pick with its number.
+        None if it can't start."""
+        spec = {"spots": spots, "area": [round(v) for v in area] if area else None, "timeout": timeout}
+        try:
+            p = subprocess.Popen([sys.executable, "-m", "skipper.screen.choices"], stdin=subprocess.PIPE,
+                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+            p.stdin.write(json.dumps(spec) + "\n")  # type: ignore[union-attr]
+            p.stdin.flush()  # type: ignore[union-attr]
+        except OSError:
+            return None
+        self.procs.append(p)
+        return Choices(p, on_pick)
+
     def clear(self) -> None:
         """Rings, steps and cards of the task that ended. Drawings stay until you clear them (Q15)."""
         for p in self.procs:
@@ -202,6 +217,19 @@ class Card:
                 time.sleep(0.02)
             if self.proc.poll() is None:
                 self.proc.terminate()
+
+
+class Choices(Card):
+    """The numbered badges on screen: tells on_answer the number of the one you click."""
+
+    def _read(self) -> None:
+        try:
+            for line in self.proc.stdout:
+                word, _, n = line.strip().partition(" ")
+                if word == "picked" and n.isdigit():
+                    self.on_answer(int(n))
+        except (OSError, ValueError):
+            pass
 
 
 class NoOverlay:
