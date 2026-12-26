@@ -56,6 +56,22 @@ def test_while_you_talk_it_is_the_orb_your_words_and_two_buttons(panel):
     assert panel.done_button.keyEquivalent() == ""  # Return is the field's again
 
 
+def test_the_light_around_the_orb_fades_out(panel):
+    """It was a flat purple ring with a hard edge in the first pictures from a Mac."""
+    panel.set_state("listening")
+    panel.orb.orb.hear(0.8)
+    for _ in range(15):
+        panel.orb.orb.step(1 / 30)
+    rep = panel.orb.bitmapImageRepForCachingDisplayInRect_(panel.orb.bounds())
+    panel.orb.cacheDisplayInRect_toBitmapImageRep_(panel.orb.bounds(), rep)
+    wide, middle = rep.pixelsWide(), rep.pixelsHigh() // 2
+
+    def light(out: float) -> float:  # 0: the middle of the orb, 1: the edge of its view
+        return rep.colorAtX_y_(int(wide * (0.5 + out / 2)) - 1, middle).alphaComponent()
+
+    assert light(0.86) > 0.1 and light(0.98) < light(0.86) / 3
+
+
 def test_it_grows_once_you_ask_and_shows_stop_while_she_works(panel):
     panel.set_state("idle")
     panel.you("open Notes")

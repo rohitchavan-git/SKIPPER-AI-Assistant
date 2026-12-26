@@ -370,9 +370,10 @@ class OrbView(NSView):
             return NSBezierPath.bezierPathWithOvalInRect_(NSMakeRect(x - size, y - size, 2 * size, 2 * size))
 
         if f.glow > 0:
-            light = color((*orbs.VIOLET, 0.6 * f.glow))  # full until near the ball's edge, then gone
-            NSGradient.alloc().initWithColors_([light, light, light, light, color((*orbs.BLUE, 0.0))]) \
-                .drawInBezierPath_relativeCenterPosition_(circle(cx, cy, full), (0, 0))
+            # From the ball's edge out to nothing. (Drawn in a path, a gradient ends at its square's corners: a hard ring)
+            NSGradient.alloc().initWithStartingColor_endingColor_(
+                color((*orbs.VIOLET, 0.65 * f.glow)), color((*orbs.BLUE, 0.0))) \
+                .drawFromCenter_radius_toCenter_radius_options_((cx, cy), r * 0.95, (cx, cy), full, 0)
         ball = circle(cx, cy, r)
         NSGradient.alloc().initWithStartingColor_endingColor_(color((52, 55, 66, 1.0)), color((7, 8, 12, 1.0))) \
             .drawInBezierPath_relativeCenterPosition_(ball, (0, 0.55))

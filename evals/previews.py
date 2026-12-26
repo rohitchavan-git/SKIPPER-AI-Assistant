@@ -54,6 +54,8 @@ def draw(out: Path) -> list[Path]:
             panel.you("buy the blue mug")
             panel.her("Place the order for the blue mug for ₹499?")
         panel.set_state(state)
+        for _ in range(40):  # the orb gets there over time
+            panel.orb.orb.step(1 / 30)
         path = out / f"panel{suffix}.png"
         _save_view(panel.panel.contentView(), path)
         written.append(path)
